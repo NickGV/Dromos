@@ -25,7 +25,7 @@ Quoted from `02 - Projects/Dromos/02-Phases.md` (M5), in the user's language.
 | T3 | S2, S5, S6 | Audit: the checklist, accessibility, `minAppVersion`, the 4 lint warnings | inline | done, see L2: one real defect fixed (a regex lookbehind in the ledger reader); RED by a throwaway scan, GREEN with the lookbehind gone, 200000 random lines split alike by the old and new code, 884/884, lint 0 errors and 4 warnings, build ok | this commit |
 | T6 | S1, S3 | Correction after the verifier (L4) | inline | done: docs corrected against the code, `--verify-tag` added, retry steps in `CLAUDE.md`, changelog entry; recheck PASS (L5) | `56414a5` |
 | T4 | S7 | Android pass | by the user | done: accepted on the user's word (L7); BRAT updated Android to 0.6.1 (L8) | |
-| T5 | S8 | Q014 | by the user | pending | |
+| T5 | S8 | Q014 | by the user | done: "no por ahora" (L12); reopen after 1.0.0 | |
 
 S4 needs no task: `CHANGELOG.md` already goes back to 0.0.1.
 
@@ -48,3 +48,4 @@ S4 needs no task: `CHANGELOG.md` already goes back to 0.0.1.
 - **L9** (2026-11-02): User: "ya lo puse en este computador y bien ya confirme". Checked on disk: the files are 0.6.1, written here by BRAT at 16:58:22 and identical to the build, so S2 holds on both devices. BRAT's settings still pin `0.6.0`, unchanged since 15:35, so its next update here may need the same manual step. Not one ledger row has a skill yet: skill XP, a real unlock, the banner, the toast, habit rows and Send to Habitica with tags still have not run in real use.
 - **L10** (2026-11-02): User: "si dale, fusiona a main". Merged without squash after this entry, ahead of M4's dimming check, which changes no code. Open: that check, which closes M4; Q014, which waits for the month with BRAT.
 - **L11** (2026-12-04, user): "si dale, márcalas porfavor", to marking T4 done. The row still said pending although L7 accepted S7 on the user's word and L8 saw BRAT update Android. T5 (Q014) stays open: the month with BRAT has passed, so it is the user's decision now.
+- **L12** (2026-12-04, user): "si dale, dejémosla así en \"no por ahora\"", to the assistant's recommendation on Q014. S8 is decided: Dromos is not sent to the Obsidian community for now; the month with BRAT is met, but the plugin depends on the vault's contracts and has no configurable schemas or docs for strangers. The vault's `05-Open-Questions.md` has the decision under Q014. Reopen after 1.0.0 if the user wants to share it.
