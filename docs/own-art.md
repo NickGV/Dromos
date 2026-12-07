@@ -540,7 +540,10 @@ The stage card shows them too: its big bust and the road's twelve small niches.
 - **The objects** are the walker's: the skills' objects take their spots on the painted bust from the same
   `object-<skill>` paintings, and an object without its painting is drawn there. The shield on his back lies
   under the portrait, every other object over it. The two objects held up in his raised hand, the wax tablet
-  and the scroll of the Law, come with the drawn hand that holds them.
+  and the scroll of the Law, come with the drawn hand that holds them, or with your painting of that hand.
+- **The raised hand:** `portrait-hand-<skill>.<ext>`, for `cronista` (the wax tablet) and `exegeta` (the scroll
+  of the Law), is his raised left hand painted holding that object, in place of the drawn hand and object on a
+  painted portrait. It is the same hand at every stage. A drawn bust keeps its drawn hand.
 - **Both themes:** the niche keeps its drawn sky, and the portrait shows over it in both themes. In the dark
   theme Dromos tints the portrait and its painted objects with the night's light, the painted walker's.
 - **The lantern at night:** `portrait-<stage>-lamp.<ext>` is the light of that portrait's painted lantern, in
@@ -587,6 +590,34 @@ MUST NOT SHOW: any other person, any arch, frame or landscape, any lettering or 
 | `counsellor` | About 50: dark hair going grey at the temples, a full beard streaked with grey, one line on his brow, the rust-red himation, a rolled scroll in his hand as in the first image. |
 | `elder` | About 65: thinning grey hair, a grey beard, two lines on his brow, the rust-red himation, a rolled scroll in his hand as in the first image. |
 | `sage` | About 80: white hair around a bald crown, a long white beard, two lines on his brow, a calm and kind face, the rust-red mantle with an ochre border, a rolled scroll in his hand as in the first image. |
+
+**How to paint the raised hand.** The hand's file is not laid by the eyes but in its own frame, 32 × 48 units of
+the bust around the held object, from above the object down to where the sleeve runs off behind the level
+medallion: a transparent WebP of 256 × 384 px. For each of the two, in a new chat, attach first its guide,
+`docs/own-art/portrait/hand-<skill>.png` (the plugin's own raised hand holding that object, 20 px per unit), then
+your `object-<skill>` painting, then one of your portraits for the skin, the sleeve and the style, and paste its
+prompt alone. [tools/art](../tools/art/README.md#the-plaques-portraits) lays it in the frame as painted from the
+guide, with its sleeve on the drawn sleeve.
+
+`hand-cronista`, the wax tablet:
+
+```text
+SUBJECT: the raised left forearm and hand of the man in the THIRD attached image, holding up the wax writing tablet of the SECOND attached image: two small wooden leaves side by side with dark wax inside, and a thin stylus, exactly that object. Framed exactly as in the FIRST attached image: the hand in the same place and at the same size, its fingers in front of the lower edge of the tablet, the tablet just above the hand, and the forearm in a rust-red sleeve coming straight up from the bottom edge. The same skin and the same rust-red cloth as the man in the THIRD image. Only the forearm, the hand and the tablet.
+STYLE: paint it exactly like the THIRD attached image: the same soft painterly gouache, gentle brushwork, warm muted palette and soft daylight from the upper left. Paint no outlines: the guide's lines are not part of the painting.
+BACKGROUND: one flat, uniform, pure green colour (#00FF00) filling the whole image, with no gradient, no frame, no shadow and no texture. Keep the edges clean against it, and use no green anywhere on the hand, the sleeve or the tablet.
+COMPOSITION: vertical, 2:3, cropped as the FIRST image is: the tablet in the upper half, the sleeve running off the bottom edge, empty green around them.
+MUST NOT SHOW: any face, body or other person, any other object, any frame, any lettering or labels.
+```
+
+`hand-exegeta`, the scroll of the Law:
+
+```text
+SUBJECT: the raised left forearm and hand of the man in the THIRD attached image, holding up the scroll of the SECOND attached image: a scroll of pale parchment rolled on two wooden rods with round knobs at both ends, tied around its middle with a leather band, exactly that object. Framed exactly as in the FIRST attached image: the hand in the same place and at the same size, its fingers in front of the lower part of the scroll, the scroll rising above the hand, and the forearm in a rust-red sleeve coming straight up from the bottom edge. The same skin and the same rust-red cloth as the man in the THIRD image. Only the forearm, the hand and the scroll.
+STYLE: paint it exactly like the THIRD attached image: the same soft painterly gouache, gentle brushwork, warm muted palette and soft daylight from the upper left. Paint no outlines: the guide's lines are not part of the painting.
+BACKGROUND: one flat, uniform, pure green colour (#00FF00) filling the whole image, with no gradient, no frame, no shadow and no texture. Keep the edges clean against it, and use no green anywhere on the hand, the sleeve or the scroll.
+COMPOSITION: vertical, 2:3, cropped as the FIRST image is: the scroll in the upper half, the sleeve running off the bottom edge, empty green around them.
+MUST NOT SHOW: any face, body or other person, any other object, any frame, any lettering or labels.
+```
 
 ## Videos
 

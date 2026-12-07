@@ -6,6 +6,7 @@ import { countedEvidence, DEFAULT_STAGE_RULES, LATER_STAGE_IDS, NO_WALKER_ART, S
 import { createTranslator } from '../../../src/i18n';
 import { CharacterPortrait, PORTRAIT_FRAME, ScribePortrait } from '../../../src/ui/atoms/Portrait';
 import { bustAnchor } from '../../../src/ui/atoms/avatar/anchors';
+import { HAND_FRAME } from '../../../src/ui/atoms/avatar/BustBody';
 import { STAGE_LOOKS } from '../../../src/ui/atoms/avatar/looks';
 import { OBJECT_FRAME } from '../../../src/ui/atoms/avatar/SkillObject';
 import { CharacterCard } from '../../../src/ui/organisms/CharacterCard';
@@ -21,11 +22,14 @@ const art: WalkerArt = {
 	stages: { runner: 'app://v/walker-runner.webp' },
 	portraits: { runner: 'app://v/portrait-runner.webp', traveller: 'app://v/portrait-traveller.webp', sage: 'app://v/portrait-sage.webp' },
 	lamps: { runner: 'app://v/portrait-runner-lamp.webp', mentor: 'app://v/portrait-mentor-lamp.webp' },
-	objects: { centinela: 'app://v/object-centinela.webp', maestro: 'app://v/object-maestro.webp', atleta: 'app://v/object-atleta.webp' },
+	hands: { cronista: 'app://v/portrait-hand-cronista.webp', atleta: 'app://v/portrait-hand-atleta.webp' },
+	objects: { centinela: 'app://v/object-centinela.webp', maestro: 'app://v/object-maestro.webp', atleta: 'app://v/object-atleta.webp', exegeta: 'app://v/object-exegeta.webp' },
 };
 const RUNNER: AvatarView = { stage: 'runner', objects: [] };
 /** The shield on his back, the scroll case under the strap (unpainted), the key at his neck. */
 const RUNNER_WITH_THREE: AvatarView = { stage: 'runner', objects: ['centinela', 'lector', 'maestro'] };
+/** The two objects held up in his hand: the wax tablet, whose raised hand is painted, and the scroll of the Law, painted alone. */
+const RUNNER_HOLDING: AvatarView = { stage: 'runner', objects: ['cronista', 'exegeta'] };
 const PLACE = 'translate(-10 10) scale(1.2)';
 
 const portrait = (avatar: AvatarView, painting = bustArtView(art, avatar)): string => renderToStaticMarkup(<CharacterPortrait avatar={avatar} painting={painting} />);
@@ -42,8 +46,16 @@ describe('bustArtView: the painted portrait of the avatar\'s stage (painted-port
 			src: 'app://v/portrait-runner.webp',
 			objects: { centinela: 'app://v/object-centinela.webp', maestro: 'app://v/object-maestro.webp' },
 			lamp: 'app://v/portrait-runner-lamp.webp',
+			hands: {},
 		});
-		expect(bustArtView(art, { stage: 'sage', objects: [] })).toEqual({ src: 'app://v/portrait-sage.webp', objects: {}, lamp: null });
+		expect(bustArtView(art, { stage: 'sage', objects: [] })).toEqual({ src: 'app://v/portrait-sage.webp', objects: {}, lamp: null, hands: {} });
+		expect(bustArtView(art, RUNNER_HOLDING)).toEqual({
+			src: 'app://v/portrait-runner.webp',
+			objects: { exegeta: 'app://v/object-exegeta.webp' },
+			lamp: 'app://v/portrait-runner-lamp.webp',
+			hands: { cronista: 'app://v/portrait-hand-cronista.webp' },
+		});
+		expect(bustArtView(art, { stage: 'runner', objects: ['atleta'] })?.hands).toEqual({});
 	});
 
 	it('gives nothing for a stage without its portrait, whose bust stays drawn, even with the walker painted (S4)', () => {
@@ -87,6 +99,26 @@ describe('The painted portrait in the niche (painted-portrait S1-S4)', () => {
 		expect(lit.split('dromos-portrait-lamp')).toHaveLength(2);
 		expect(unlit).toContain(`${figure('app://v/portrait-traveller.webp')}<g transform="${PLACE}">`);
 		expect(unlit).not.toContain('dromos-portrait-lamp');
+	});
+
+	it('paints a held object with the hand that holds it where its raised hand is painted, in the hand\'s frame at the hand\'s spot, and keeps the drawn hand for the other (portrait-lantern-hand S2)', () => {
+		const html = portrait(RUNNER_HOLDING);
+		const hand = `<g transform="${bustAnchor(STAGE_LOOKS.runner, 'hand')}">`;
+		const [, cronista = '', exegeta = ''] = html.split(hand);
+
+		expect(cronista).toMatch(new RegExp(`^<image class="dromos-portrait-hand is-cronista" href="app://v/portrait-hand-cronista.webp" ${frame(HAND_FRAME)}></image></g>`));
+		expect(html).not.toMatch(/dromos-avatar-thing is-cronista|dromos-avatar-painted is-cronista/);
+		expect(exegeta).toMatch(/^<g transform="translate\(-2.6 3.4\)"><path class="dromos-portrait-himation"/);
+		expect(exegeta).toContain(painted('exegeta', 'app://v/object-exegeta.webp'));
+		expect(html.split('dromos-portrait-himation')).toHaveLength(2);
+	});
+
+	it('keeps the drawn bust\'s held objects drawn, hands painted or not, without the portrait (S4)', () => {
+		const drawn = renderToStaticMarkup(<CharacterPortrait avatar={RUNNER_HOLDING} />);
+
+		expect(portrait({ ...RUNNER_HOLDING, stage: 'mentor' })).toBe(renderToStaticMarkup(<CharacterPortrait avatar={{ ...RUNNER_HOLDING, stage: 'mentor' }} />));
+		expect(drawn).toContain('dromos-avatar-thing is-cronista');
+		expect(drawn).not.toContain('<image');
 	});
 
 	it('takes the night\'s light in the dark theme from one colour-matrix filter in the niche\'s own defs, its url handed to the stylesheet (S3)', () => {
@@ -163,7 +195,7 @@ describe('The plaque and the stage card show the painted portrait (painted-portr
 		const card = stageCardView({ ...at, stage: 'traveller' }, traveller, 'Nicolás', '2026-11-12', es, art);
 		const html = renderToStaticMarkup(<StageCard view={card} />);
 
-		expect(card.painting).toEqual({ src: 'app://v/portrait-traveller.webp', objects: { maestro: 'app://v/object-maestro.webp' }, lamp: null });
+		expect(card.painting).toEqual({ src: 'app://v/portrait-traveller.webp', objects: { maestro: 'app://v/object-maestro.webp' }, lamp: null, hands: {} });
 		expect(card.road.map((cell) => cell.painting?.src ?? null)).toEqual([
 			'app://v/portrait-runner.webp',
 			null,

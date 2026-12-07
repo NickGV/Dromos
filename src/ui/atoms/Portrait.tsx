@@ -90,8 +90,9 @@ function Niche({
  * The character's portrait on the plaque (M11 S1): the figure under his arch at the stage he has
  * reached, from the young runner of the road to the sage, with the objects of his highest skills. With
  * `painting`, the user's portrait of that stage (painted-portrait S1) takes the drawn bust's place, and his
- * objects keep their spots on it (S2), with its lantern lit at night when the light was found (portrait-lantern S1); a
- * stage without its painting keeps the drawn bust (S4).
+ * objects keep their spots on it (S2), with its lantern lit at night when the light was found (portrait-lantern S1)
+ * and the objects he holds up in his painted hand where it was painted (S2); a stage without its painting keeps the
+ * drawn bust (S4).
  */
 export function CharacterPortrait({ avatar, painting = null }: { readonly avatar: AvatarView; readonly painting?: BustPaintingView | null }) {
 	if (painting === null) {
@@ -102,7 +103,7 @@ export function CharacterPortrait({ avatar, painting = null }: { readonly avatar
 		);
 	}
 	return (
-		<Niche who="character" place={CHARACTER_PLACE} figure={painting.src} lamp={painting.lamp} over={<PaintedBustObjects avatar={avatar} paintings={painting.objects} />}>
+		<Niche who="character" place={CHARACTER_PLACE} figure={painting.src} lamp={painting.lamp} over={<PaintedBustObjects avatar={avatar} paintings={painting.objects} hands={painting.hands} />}>
 			<PaintedBustObjects avatar={avatar} paintings={painting.objects} under />
 		</Niche>
 	);

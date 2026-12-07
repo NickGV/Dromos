@@ -1,24 +1,37 @@
 import { Fragment } from 'react';
 import type { AvatarView } from '../../presenters/avatar';
 import { BUST_LAYER, bustAnchor, bustNeckY, type BustLayer } from './anchors';
-import { BustBody, BustRightHand, BustStaff, BustStrap, HoldingHand } from './BustBody';
+import { BustBody, BustRightHand, BustStaff, BustStrap, HoldingHand, PaintedHand } from './BustBody';
 import { BUST_HAT, BustHead } from './BustHead';
 import { n, STAGE_LOOKS, type StageLook } from './looks';
 import { PaintedObject, placedObjects, SkillObject, type PlacedObject } from './SkillObject';
 
 /**
  * The objects of one layer of the bust, each at its spot, painted where `paintings` has its painting and drawn
- * otherwise; a held object comes with the hand that holds it.
+ * otherwise; a held object comes with the hand that holds it, the painted hand of `hands` where it has one.
  */
-function BustObjects({ look, objects, layer, paintings = {} }: { readonly look: StageLook; readonly objects: readonly PlacedObject[]; readonly layer: BustLayer; readonly paintings?: Readonly<Record<string, string>> }) {
+function BustObjects({
+	look,
+	objects,
+	layer,
+	paintings = {},
+	hands = {},
+}: {
+	readonly look: StageLook;
+	readonly objects: readonly PlacedObject[];
+	readonly layer: BustLayer;
+	readonly paintings?: Readonly<Record<string, string>>;
+	readonly hands?: Readonly<Record<string, string>>;
+}) {
 	return objects
 		.filter((object) => BUST_LAYER[object.spot] === layer)
 		.map(({ id, spot }) => {
 			const painting = paintings[id];
+			const hand = spot === 'hand' ? hands[id] : undefined;
 			const thing = painting === undefined ? <SkillObject id={id} /> : <PaintedObject id={id} src={painting} />;
 			return (
 				<g key={id} transform={bustAnchor(look, spot)}>
-					{spot === 'hand' ? <HoldingHand>{thing}</HoldingHand> : thing}
+					{hand !== undefined ? <PaintedHand id={id} src={hand} /> : spot === 'hand' ? <HoldingHand>{thing}</HoldingHand> : thing}
 				</g>
 			);
 		});
@@ -77,9 +90,20 @@ const OVER_PAINTING: readonly BustLayer[] = ['staff', 'understrap', 'body', 'pen
  * The objects of the bust the user painted (painted-portrait S2), at the drawn bust's own anchors, which fall on the
  * painting because it is mapped by its eyes onto the drawn eyes. With `under`, what he wears behind him, the shield on
  * his back, which lies under the painting; otherwise the others, over it, in the drawn bust's order. Each is painted
- * where its painting exists and drawn otherwise; a held object comes with the hand that holds it, a pendant with its cord.
+ * where its painting exists and drawn otherwise; a held object comes with the hand that holds it, painted with it where
+ * `hands` has that hand (portrait-lantern-hand S2), and a pendant with its cord.
  */
-export function PaintedBustObjects({ avatar, paintings, under = false }: { readonly avatar: AvatarView; readonly paintings: Readonly<Record<string, string>>; readonly under?: boolean }) {
+export function PaintedBustObjects({
+	avatar,
+	paintings,
+	hands = {},
+	under = false,
+}: {
+	readonly avatar: AvatarView;
+	readonly paintings: Readonly<Record<string, string>>;
+	readonly hands?: Readonly<Record<string, string>>;
+	readonly under?: boolean;
+}) {
 	const look = STAGE_LOOKS[avatar.stage];
 	const objects = placedObjects(avatar.objects);
 	if (under) return <BustObjects look={look} objects={objects} layer="behind" paintings={paintings} />;
@@ -89,10 +113,10 @@ export function PaintedBustObjects({ avatar, paintings, under = false }: { reado
 				name === 'pendant' && objects.some((object) => object.spot === 'neck') ? (
 					<Fragment key={name}>
 						<PendantCord look={look} />
-						<BustObjects look={look} objects={objects} layer={name} paintings={paintings} />
+						<BustObjects look={look} objects={objects} layer={name} paintings={paintings} hands={hands} />
 					</Fragment>
 				) : (
-					<BustObjects key={name} look={look} objects={objects} layer={name} paintings={paintings} />
+					<BustObjects key={name} look={look} objects={objects} layer={name} paintings={paintings} hands={hands} />
 				),
 			)}
 		</>

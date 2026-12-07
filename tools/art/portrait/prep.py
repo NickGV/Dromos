@@ -26,6 +26,14 @@ in/<stage>.(jpeg|jpg|png) for each stage painted, on flat green.
    WORK_DIR/lamps.json, {"<stage>": [x, y]} in the niche's units (the out file's pixels / 4), makes the search look
    only around that point; {"<stage>": null} writes no light for the stage. probe/lamp-<stage>.png shows the light
    over the darkened portrait, to check it.
+7. Prepares the raised hands painted with the object they hold up (portrait-lantern-hand S2): in/hand-<skill>.(jpeg|
+   jpg|png) for each skill portrait-set.json's hands list, on flat green. Each is keyed and laid in the hand's frame
+   as it was painted from its guide: its width on the frame's width, its bottom, where the sleeve runs off, on the
+   frame's bottom, behind the level medallion, and shifted sideways so that the sleeve's centre there lies on the drawn
+   sleeve's. (The portraits showed a painter keeps a guide's scale well, within about 12%, and moves things more.)
+   Writes out/portrait-hand-<skill>.webp, HAND_PX pixels per unit of the frame (256 x 384), and probe/hand-<skill>.png,
+   the hand over the runner's prepared portrait as the niche lays it. The report gives the painted box against the
+   drawn one and warns when the painting leaves the frame at a side, where it is cut.
 
 Needs Pillow, OpenCV below 5 (its Haar cascades) and cwebp (CWEBP, else on PATH).
 """
@@ -58,6 +66,8 @@ HALO_R = 14
 HALO = (246, 198, 106)
 # The glass lit: its painted colour, warmed and brightened.
 LIT = (1.04, 0.95, 0.74)
+# The raised hand's pixels per unit of its frame (HAND_FRAME of BustBody.tsx).
+HAND_PX = 8
 
 
 def detect_eyes(path):
@@ -141,6 +151,62 @@ def webp(image, path):
     os.remove(png)
 
 
+def raw_of(work, name):
+    return next((os.path.join(work, 'in', f'{name}.{ext}') for ext in RAW if os.path.exists(os.path.join(work, 'in', f'{name}.{ext}'))), None)
+
+
+def hand(work, skill, hands, out_dir, probe_dir):
+    """Prepares one raised hand painting into the hand's frame, or None without its raw painting."""
+    raw = raw_of(work, f'hand-{skill}')
+    if raw is None:
+        return None
+    fx, fy, fw, fh = hands['frame']
+    drawn = hands['skills'][skill]
+    bottom = drawn['sleeve'][1]
+    cut = key(Image.open(raw))
+    alpha = numpy.asarray(cut.getchannel('A')) > OPAQUE
+    rows = numpy.nonzero(alpha.any(axis=1))[0]
+    if len(rows) == 0:
+        sys.exit(f'{skill}: nothing left of {raw} once keyed')
+    ptop, pbottom = rows[0], rows[-1] + 1
+    # The sleeve's centre where it leaves the painting: the middle of what is opaque along its last rows.
+    band = alpha[max(ptop, pbottom - max(4, (pbottom - ptop) // 50)):pbottom]
+    cols = numpy.nonzero(band.any(axis=0))[0]
+    sleeve_x = (cols[0] + cols[-1] + 1) / 2
+    scale = fw / cut.width
+    dx = drawn['sleeve'][0] - scale * sleeve_x
+    dy = bottom - scale * pbottom
+    size = (round(cut.width * scale * HAND_PX), round(cut.height * scale * HAND_PX))
+    scaled = cut.convert('RGBa').resize(size, Image.LANCZOS).convert('RGBA')
+    frame = Image.new('RGBA', (round(fw * HAND_PX), round(fh * HAND_PX)), (0, 0, 0, 0))
+    frame.paste(scaled, (round((dx - fx) * HAND_PX), round((dy - fy) * HAND_PX)))
+    out = os.path.join(out_dir, f'portrait-hand-{skill}.webp')
+    webp(frame, out)
+    cols_all = numpy.nonzero(alpha.any(axis=0))[0]
+    left, right = dx + scale * cols_all[0], dx + scale * (cols_all[-1] + 1)
+    top, bottom = dy + scale * ptop, dy + scale * pbottom
+    cut_at = [side for side, off in (('left', left < fx - 1e-6), ('right', right > fx + fw + 1e-6), ('top', top < fy - 1e-6)) if off]
+    # The probe: the runner's portrait as the niche lays it, 4 px per unit, with the hand at its place.
+    portrait = os.path.join(out_dir, 'portrait-runner.webp')
+    if os.path.exists(portrait) and 'place' in hands:
+        ox, oy, k = hands['place']
+        probe = Image.new('RGBA', Image.open(portrait).size, (207, 227, 232, 255))
+        probe.alpha_composite(Image.open(portrait).convert('RGBA'))
+        placed = frame.resize((round(fw * k * PX), round(fh * k * PX)), Image.LANCZOS)
+        layer = Image.new('RGBA', probe.size, (0, 0, 0, 0))
+        layer.paste(placed, (round((ox + fx * k) * PX), round((oy + fy * k) * PX)))
+        probe.alpha_composite(layer)
+        probe.convert('RGB').save(os.path.join(probe_dir, f'hand-{skill}.png'))
+    return {
+        'raw': os.path.basename(raw),
+        'unitsPerPx': round(scale, 5),
+        'box': [round(float(v), 2) for v in (left, top, right, bottom)],
+        'drawnBox': [round(v, 2) for v in (drawn['box'][0], drawn['box'][1], drawn['box'][0] + drawn['box'][2], drawn['box'][1] + drawn['box'][3])],
+        'cutAt': cut_at,
+        'out': os.path.relpath(out, work),
+    }
+
+
 def cut_edges(alpha, scale, dx, dy, arch_rows):
     """The painting's own edges that show inside the arch once mapped, where the figure runs off the painting: the
     niche would show it cut straight there. The niche's bottom is not the arch's, so a cut on it never shows."""
@@ -183,7 +249,7 @@ def main():
     os.makedirs(probe_dir, exist_ok=True)
     report = {}
     for stage in ps['stages']:
-        raw = next((os.path.join(work, 'in', f'{stage}.{ext}') for ext in RAW if os.path.exists(os.path.join(work, 'in', f'{stage}.{ext}'))), None)
+        raw = raw_of(work, stage)
         if raw is None:
             continue
         eyes = by_hand.get(stage) or detect_eyes(raw)
@@ -251,10 +317,18 @@ def main():
             warn += f'  WARNING: no lantern found; give it in {os.path.join(work, "lamps.json")}'
         lit = '' if lamp is None else f', lamp at ({lamp[0]:.1f}, {lamp[1]:.1f})'
         print(f'{stage:12} eyes {report[stage]["eyesFrom"]:9} width {report[stage]["width"]:.3f} shift ({dx:6.2f}, {dy:6.2f}) {f" grown x{grown:.3f} to the base" if grown != 1.0 else ""} -> {os.path.relpath(out, work)}{lit}{warn}')
+    hands = ps.get('hands', {'skills': {}})
+    for skill in hands['skills']:
+        done = hand(work, skill, hands, out_dir, probe_dir)
+        if done is None:
+            continue
+        report[f'hand-{skill}'] = done
+        warn = f'  WARNING: the painting leaves the hand\'s frame ({", ".join(done["cutAt"])})' if done['cutAt'] else ''
+        print(f'{"hand-" + skill:12} box {done["box"]} (drawn {done["drawnBox"]}) -> {done["out"]}{warn}')
     with open(os.path.join(work, 'report.json'), 'w') as f:
         json.dump(report, f, indent=1)
     if not report:
-        sys.exit(f'No painting in {os.path.join(work, "in")}: name them <stage>.jpeg after portrait-set.json\'s stages.')
+        sys.exit(f'No painting in {os.path.join(work, "in")}: name them <stage>.jpeg and hand-<skill>.jpeg after portrait-set.json.')
 
 
 if __name__ == '__main__':

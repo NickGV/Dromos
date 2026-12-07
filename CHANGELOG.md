@@ -7,6 +7,7 @@ All notable changes to Dromos are documented here. The format follows [Keep a Ch
 ### Added
 
 - **The painted portrait's lantern at night**: in the dark theme the lantern on your painted portrait glows, its glass lit warm with a soft halo, as the drawn bust's and the painted walker's do. Its light is `<folder>/Arte/portrait-<stage>-lamp`, which `tools/art` finds on each painting and writes beside the portrait; without it the painted lantern stays unlit, as in 0.31.0. [docs/own-art.md](docs/own-art.md#portrait-the-painted-portrait-on-the-plaque) has the details.
+- **The painted raised hand**: on a painted portrait, the wax tablet and the scroll of the Law can be held up in your own painting of his hand, `<folder>/Arte/portrait-hand-cronista` and `portrait-hand-exegeta`, instead of the drawn hand and sleeve. Without them the drawn hand stays, as in 0.31.0. [docs/own-art.md](docs/own-art.md#portrait-the-painted-portrait-on-the-plaque) has the guides and the prompts, and `tools/art` lays each painting in the hand's frame.
 
 ## [0.31.0] - 2026-12-07
 
