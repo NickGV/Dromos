@@ -8,15 +8,17 @@ Branch: `feat/portrait-lantern-hand`. Delivery: merge into main, release on the 
 - **S1** In the dark theme the painted portrait's lantern glows, as the drawn bust's and the painted walker's do (user, L1: "el brillo nocturno del farol pintado").
   - Each painting's lantern hangs where the painter put it (up to 20 niche units from the drawn one), so the light is found per painting by `tools/art/portrait/prep.py`, not placed at a fixed spot: `portrait-<stage>-lamp.<ext>`, the lantern's light in the niche's box, beside each portrait.
   - A portrait without its lamp file shows no light, and looks as in 0.31.0.
-- **S2** The objects held up in his hand on the painted portrait, the wax tablet and the scroll of the Law (user, L1: "los objetos que se sostienen en la mano (la tablilla y el rollo de la Ley), que siguen con la mano dibujada") read as painted. How: the user's decision, pending.
+- **S2** The objects held up in his hand on the painted portrait, the wax tablet and the scroll of the Law (user, L1: "los objetos que se sostienen en la mano (la tablilla y el rollo de la Ley), que siguen con la mano dibujada") read as painted.
+  - How (user, L4: "Pintar mano y objeto"): the user paints the raised hand holding each object, `portrait-hand-cronista` and `portrait-hand-exegeta`, from a guide; on a painted portrait each replaces the drawn hand and object. The same hand at every stage. Without them the drawn hand stays, as in 0.31.0.
 
 ## Tasks
 
 | ID | Specs | Route | Status | Evidence |
 |----|-------|-------|--------|----------|
 | T1 | S1 (prep.py finds the lantern and writes its light; the niche shows it at night; docs) | inline (one behavior: tools, code, docs) | done | `d80b78f`; L3 |
-| T2 | S2 | inline | pending, on the user's decision | |
-| T3 | release | inline | pending, on the user's go-ahead | |
+| T2 | S2 (code, tools, guides, docs, the kit) | inline (one behavior) | done | `528d3ac`; L5 |
+| T3 | S2 (the user's two hand paintings: prepare, check, place in the vault) | inline | pending, on the user's paintings | |
+| T4 | release | inline | pending, on the user's go-ahead | |
 
 ## Log
 
@@ -28,3 +30,11 @@ Branch: `feat/portrait-lantern-hand`. Delivery: merge into main, release on the 
   - **The plugin:** `walkerArtFrom` reads `portrait-<stage>-lamp` into `lamps`; `bustArtView` gives `lamp`, `null` without it; the niche lays it right after the portrait and before the objects over it; the night filter now skips it (`image:not(.dromos-portrait-lamp)`) and the light theme hides it, as the drawn bust's glow.
   - **Checks:** RED observed (10 failing), then 197 files and 2724 tests pass; lint 0 errors (the 4 warnings were already there); the build passes. Differential against main: without lamp files the 72 painted and drawn portraits (12 stages × 3 sets of objects) render byte for byte the same (305,004 bytes). The real Home in Chrome: lit in the dark theme at night, unchanged in the light theme.
   - Risk: none (additive file and field; the differential shows no change without the new files).
+- **L4** (2026-12-07, user): to "La tablilla de cera y el rollo de la Ley se sostienen en alto con una mano dibujada (manga y mano), que sobre tu retrato pintado se ve plana. ¿Cómo lo resolvemos?", with the options "Pintar mano y objeto (Recomendado)", "Objeto sin mano" and "Dejarlo como está", the user chose "Pintar mano y objeto (Recomendado)".
+- **L5** (2026-12-07): T2 is done in `528d3ac`.
+  - **The frame:** `HAND_FRAME` (BustBody.tsx), x -18 to 14 and y -14.6 to 33.4 in the hand's units around the held object's origin, 2:3: from above the object down to the end of the drawn sleeve, behind the level medallion. The niche lays it at (78.8, 68.32), 1.2 niche units per unit (measured).
+  - **The plugin:** `walkerArtFrom` reads `portrait-hand-<skill>` into `hands`; `bustArtView` gives the hands of the objects he holds up (spot `hand`) that he carries; on a painted portrait the hand layer draws `image.dromos-portrait-hand` in the frame at the hand's anchor in place of `HoldingHand` and the object; the night filter grades it like the painted objects. A drawn bust keeps its drawn hand.
+  - **The tools:** `guides.cjs` renders `guides/hand-<skill>.png` (640 × 960, the drawn raised hand with its object) and adds to `portrait-set.json` the frame, each drawn hand's box, the sleeve's centre and end, and the hand's place in the niche; the rest of the set is unchanged. `prep.py` lays `in/hand-<skill>.*` in the frame as painted from the guide (width on the frame's width, bottom on its bottom, the sleeve's centre on the drawn sleeve's: the portraits showed the painter keeps a guide's scale within about 12% but moves things) and writes `out/portrait-hand-<skill>.webp` (256 × 384) and `probe/hand-<skill>.png` over the runner's portrait. Self-test with the guides themselves on green: the boxes land within 0.15 units of the drawn ones.
+  - **The kit:** `~/Downloads/dromos-mano/`: `guias/1-tablilla.png`, `2-rollo.png`; `referencias/1-tablilla.png`, `2-rollo.png` (the user's painted objects on white) and `retrato.jpeg` (the student's raw portrait); `prompts.md`. The same prompts are in `docs/own-art.md`.
+  - **Checks:** RED observed (7 failing), then 197 files and 2727 tests pass; lint 0 errors (4 old warnings); build passes. Differential against main: without lamp or hand files the 72 portraits render byte for byte the same (305,004 bytes, the tablet in 24 of them).
+  - Risk: none (additive files and fields; no change without them).
