@@ -2,6 +2,12 @@
 
 All notable changes to Dromos are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **The painted portrait**: the character's portrait on the plaque can be your own painting too: `<folder>/Arte/portrait-<stage>` for each of the twelve stages of life (WebP, PNG or JPG), so the plaque and the walker on the road show the same painted person. The stage card shows it as well, in its big portrait and in the road's twelve small niches. The skills' objects keep their spots on the painted bust, painted from the walker's `object-<skill>` files or drawn where there is none; in the dark theme the portrait takes the night's light, as the painted walker does. A stage without its painting keeps the drawn bust, and without any the plaque is as before. [docs/own-art.md](docs/own-art.md#portrait-the-painted-portrait-on-the-plaque) has the files, the guides and the prompts, and `tools/art` lays the paintings in the niche by their eyes.
+
 ## [0.30.2] - 2026-11-27
 
 ### Fixed
