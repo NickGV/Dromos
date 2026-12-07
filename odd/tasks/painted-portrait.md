@@ -19,7 +19,7 @@ Branch: `feat/painted-portrait`. Delivery: merge into main, release on the user'
 |----|-------|-------|--------|----------|
 | T1 | S1, S5 (kit: guides, references, prompts) | inline | done | L2 |
 | T2 | S1-S5 (keying, placement and code, once the paintings arrive) | inline (one behavior: tools, code, docs) | done | `1b84a05` (plugin, docs), `cd19923` (tools); L3, L4 |
-| T3 | release | inline | pending, on the user's go-ahead | |
+| T3 | release | inline | done | 0.31.0 (`4e48995`); L5 |
 
 ## Log
 
@@ -46,3 +46,4 @@ Branch: `feat/painted-portrait`. Delivery: merge into main, release on the user'
   - **Checks:** 197 files and 2721 tests pass, lint has 0 errors (the 4 warnings were already there), the build passes.
   - **Idea, not done:** the painted lantern has no night glow, as the drawn one has.
   - **Next:** T3, the release (minor, 0.31.0), on the user's go-ahead.
+- **L5** (2026-12-07, user): to "¿Saco la release 0.31.0 (merge a main y tag, que publica en BRAT)?" the user answered "si dale porfavor". T3 is done: the changelog entry `a168864`, the feature merge `26da0b8`, `release/0.31.0` with `695496c` and `e3cc055` (`npm version minor`), the release merge `4e48995`, tag `0.31.0`. On main 2721 tests pass, lint has 0 errors and the build passes. The release run 47928408375 and the main build 47928403721 succeeded, and the release carries `main.js`, `manifest.json` and `styles.css`.
