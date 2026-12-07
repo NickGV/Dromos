@@ -19,6 +19,13 @@ in/<stage>.(jpeg|jpg|png) for each stage painted, on flat green.
 5. Reports each mapping in report.json and on stdout, and warns when a painting's own edge, where the figure runs
    off it, falls inside the arch's opening: the niche would show a straight cut there. Repaint it with more margin,
    or give eyes.json a nudge.
+6. Finds the painted lantern's glass and writes its light at night, out/portrait-<stage>-lamp.webp, in the same box:
+   the glass lit warm, keeping its brushwork, and a soft halo around it (portrait-lantern S1). Each painter hangs the
+   lantern elsewhere, so it is found per painting: in the upper left, left of the face, the brightest panes that
+   stand out most from what surrounds them (the lantern's dark frame), grown to the whole glass inside that frame.
+   WORK_DIR/lamps.json, {"<stage>": [x, y]} in the niche's units (the out file's pixels / 4), makes the search look
+   only around that point; {"<stage>": null} writes no light for the stage. probe/lamp-<stage>.png shows the light
+   over the darkened portrait, to check it.
 
 Needs Pillow, OpenCV below 5 (its Haar cascades) and cwebp (CWEBP, else on PATH).
 """
@@ -40,6 +47,17 @@ from key_green import key  # noqa: E402
 PX = 4
 OPAQUE = 96
 RAW = ('jpeg', 'jpg', 'png')
+# Where the lantern is looked for, in the niche's units: above the shoulders and left of the face, whose left eye the
+# mapping lays at x 43 (portrait-set.json's eyes).
+LAMP_SEARCH = (0, 0, 35, 70)
+# Around a point given in lamps.json, how far the search reaches.
+LAMP_NEAR = 6
+# The halo's radius in the niche's units, and its colour: the dark theme's lamp (--dromos-scene-lamp). Its opacity
+# falls as the painted walker's glow does (FigureShading's lamp gradient): 0.7 at the glass, 0.22 at 45%, none at the edge.
+HALO_R = 14
+HALO = (246, 198, 106)
+# The glass lit: its painted colour, warmed and brightened.
+LIT = (1.04, 0.95, 0.74)
 
 
 def detect_eyes(path):
@@ -62,6 +80,65 @@ def detect_eyes(path):
     if abs(ly - ry) > (rx - lx) / 3 or rx - lx < max(aw, bw):
         return None
     return [list(pair[0]), list(pair[1])]
+
+
+def find_glass(frame, near=None):
+    """The lantern's glass in the prepared frame (an RGBA array, PX pixels per unit), as a mask, or None.
+
+    Among the brightest opaque pixels of the search box, the pane that stands out most from its ring (glass inside a
+    dark frame, where a highlight of hair or skin sits among light pixels), with the panes beside it, grown through
+    the light pixels joined to them up to the frame."""
+    rgb, alpha = frame[..., :3].astype(float), frame[..., 3]
+    lum = rgb @ [0.3, 0.6, 0.1]
+    x0, y0, x1, y1 = LAMP_SEARCH if near is None else (near[0] - LAMP_NEAR, near[1] - LAMP_NEAR, near[0] + LAMP_NEAR, near[1] + LAMP_NEAR)
+    box = numpy.zeros(alpha.shape, bool)
+    box[max(0, round(y0 * PX)):max(0, round(y1 * PX)), max(0, round(x0 * PX)):max(0, round(x1 * PX))] = True
+    solid = box & (alpha > 230)
+    if solid.sum() < 50:
+        return None
+    top = numpy.percentile(lum[solid], 98)
+    n, labels, stats, centres = cv2.connectedComponentsWithStats((solid & (lum >= top - 10)).astype(numpy.uint8), 8)
+    panes = []
+    for i in range(1, n):
+        if stats[i, cv2.CC_STAT_AREA] < 12:
+            continue
+        pane = (labels == i).astype(numpy.uint8)
+        ring = (cv2.dilate(pane, numpy.ones((7, 7), numpy.uint8)) > 0) & (pane == 0) & (alpha > 230)
+        if ring.any():
+            panes.append((lum[pane > 0].mean() - lum[ring].mean(), i, centres[i]))
+    if not panes:
+        return None
+    panes.sort(key=lambda p: -p[0])
+    best, _, at = panes[0]
+    seed = numpy.isin(labels, [i for score, i, c in panes if numpy.hypot(*(c - at)) < 4 * PX and score > 0.6 * best])
+    ys, xs = numpy.nonzero(seed)
+    m = 3 * PX
+    near_seed = numpy.zeros(alpha.shape, bool)
+    near_seed[max(0, ys.min() - m):ys.max() + m + 1, max(0, xs.min() - m):xs.max() + m + 1] = True
+    _, grown = cv2.connectedComponents((solid & near_seed & (lum >= 0.72 * top)).astype(numpy.uint8), connectivity=4)
+    return numpy.isin(grown, numpy.unique(grown[seed]))
+
+
+def lamp_light(frame, glass):
+    """The lantern's light over the frame: the glass lit, over a halo around it; and the glass's centre in units."""
+    h, w = glass.shape
+    ys, xs = numpy.nonzero(glass)
+    cx, cy = xs.mean(), ys.mean()
+    yy, xx = numpy.mgrid[0:h, 0:w]
+    halo = numpy.interp(numpy.hypot(xx - cx, yy - cy) / (HALO_R * PX), [0, 0.45, 1], [0.7, 0.22, 0])
+    lit = cv2.GaussianBlur(cv2.dilate(glass.astype(numpy.float32), numpy.ones((3, 3), numpy.uint8)), (0, 0), 1.2) * 0.85
+    glow = numpy.clip(frame[..., :3].astype(float) * LIT, 0, 255)
+    a = lit + halo * (1 - lit)
+    rgb = (glow * lit[..., None] + numpy.array(HALO, float) * (halo * (1 - lit))[..., None]) / numpy.maximum(a, 1e-6)[..., None]
+    light = numpy.dstack([rgb, a * 255]).clip(0, 255).round().astype(numpy.uint8)
+    return Image.fromarray(light, 'RGBA'), (cx / PX, cy / PX)
+
+
+def webp(image, path):
+    png = path[:-len('.webp')] + '.png'
+    image.save(png)
+    subprocess.run([cwebp(), '-quiet', '-q', '85', '-alpha_q', '90', png, '-o', path], check=True)
+    os.remove(png)
 
 
 def cut_edges(alpha, scale, dx, dy, arch_rows):
@@ -95,9 +172,15 @@ def main():
     if os.path.exists(os.path.join(work, 'eyes.json')):
         with open(os.path.join(work, 'eyes.json')) as f:
             by_hand = json.load(f)
+    lamps = {}
+    if os.path.exists(os.path.join(work, 'lamps.json')):
+        with open(os.path.join(work, 'lamps.json')) as f:
+            lamps = json.load(f)
     vx, vy, vw, vh = ps['viewBox']
     out_dir = os.path.join(work, 'out')
+    probe_dir = os.path.join(work, 'probe')
     os.makedirs(out_dir, exist_ok=True)
+    os.makedirs(probe_dir, exist_ok=True)
     report = {}
     for stage in ps['stages']:
         raw = next((os.path.join(work, 'in', f'{stage}.{ext}') for ext in RAW if os.path.exists(os.path.join(work, 'in', f'{stage}.{ext}'))), None)
@@ -135,11 +218,22 @@ def main():
             last = frame.crop((0, end - 1, frame.width, end))
             for y in range(end, frame.height):
                 frame.paste(last, (0, y))
-        png = os.path.join(out_dir, f'portrait-{stage}.png')
-        webp = os.path.join(out_dir, f'portrait-{stage}.webp')
-        frame.save(png)
-        subprocess.run([cwebp(), '-quiet', '-q', '85', '-alpha_q', '90', png, '-o', webp], check=True)
-        os.remove(png)
+        out = os.path.join(out_dir, f'portrait-{stage}.webp')
+        webp(frame, out)
+        lamp_out = os.path.join(out_dir, f'portrait-{stage}-lamp.webp')
+        if os.path.exists(lamp_out):
+            os.remove(lamp_out)
+        lamp = None
+        if not (stage in lamps and lamps[stage] is None):
+            pixels = numpy.asarray(frame)
+            glass = find_glass(pixels, lamps.get(stage))
+            if glass is not None:
+                light, lamp = lamp_light(pixels, glass)
+                webp(light, lamp_out)
+                probe = Image.new('RGBA', frame.size, (34, 38, 56, 255))
+                probe.alpha_composite(Image.fromarray(numpy.dstack([(pixels[..., :3] * 0.4).astype(numpy.uint8), pixels[..., 3]]), 'RGBA'))
+                probe.alpha_composite(light)
+                probe.convert('RGB').save(os.path.join(probe_dir, f'lamp-{stage}.png'))
         shown = cut_edges(cut.getchannel('A'), scale, dx, dy, ps['archRows'])
         report[stage] = {
             'raw': os.path.basename(raw),
@@ -149,9 +243,14 @@ def main():
             'grownToBase': round(grown, 4),
             'shift': [round(dx, 2), round(dy, 2)],
             'cutEdges': shown,
+            'lamp': None if lamp is None else [round(v, 1) for v in lamp],
+            'lampFrom': 'lamps.json' if stage in lamps else 'detected',
         }
         warn = f'  WARNING: the painting\'s edge shows inside the arch ({", ".join(shown)})' if shown else ''
-        print(f'{stage:12} eyes {report[stage]["eyesFrom"]:9} width {report[stage]["width"]:.3f} shift ({dx:6.2f}, {dy:6.2f}) {f" grown x{grown:.3f} to the base" if grown != 1.0 else ""} -> {os.path.relpath(webp, work)}{warn}')
+        if lamp is None and stage not in lamps:
+            warn += f'  WARNING: no lantern found; give it in {os.path.join(work, "lamps.json")}'
+        lit = '' if lamp is None else f', lamp at ({lamp[0]:.1f}, {lamp[1]:.1f})'
+        print(f'{stage:12} eyes {report[stage]["eyesFrom"]:9} width {report[stage]["width"]:.3f} shift ({dx:6.2f}, {dy:6.2f}) {f" grown x{grown:.3f} to the base" if grown != 1.0 else ""} -> {os.path.relpath(out, work)}{lit}{warn}')
     with open(os.path.join(work, 'report.json'), 'w') as f:
         json.dump(report, f, indent=1)
     if not report:

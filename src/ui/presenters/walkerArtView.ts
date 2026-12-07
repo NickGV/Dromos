@@ -12,6 +12,11 @@ export interface WalkerPaintingView {
 	readonly objects: Readonly<Record<string, string>>;
 }
 
+/** The plaque's portrait as the user painted it: the walker's view, and the light of its painted lantern, `null` without its file. */
+export interface BustPaintingView extends WalkerPaintingView {
+	readonly lamp: string | null;
+}
+
 /**
  * The painted walker of the avatar's stage, or `null` for a stage without its painting, which keeps the
  * drawn walker with its drawn objects (S9's fallback, variant C over a painting).
@@ -23,12 +28,12 @@ export function walkerArtView(art: WalkerArt, avatar: AvatarView): WalkerPaintin
 
 /**
  * The plaque's portrait as the user painted it (painted-portrait S1, S2): the stage's portrait and the paintings
- * of the objects he carries, the same as the walker's; `null` for a stage without its portrait, which keeps the
- * drawn bust with its drawn objects (S4).
+ * of the objects he carries, the same as the walker's, and its lantern's light at night (portrait-lantern S1); `null`
+ * for a stage without its portrait, which keeps the drawn bust with its drawn objects (S4).
  */
-export function bustArtView(art: WalkerArt, avatar: AvatarView): WalkerPaintingView | null {
+export function bustArtView(art: WalkerArt, avatar: AvatarView): BustPaintingView | null {
 	const src = art.portraits[avatar.stage];
-	return src === undefined ? null : { src, objects: carriedPaintings(art, avatar) };
+	return src === undefined ? null : { src, objects: carriedPaintings(art, avatar), lamp: art.lamps[avatar.stage] ?? null };
 }
 
 /** The paintings of the objects the avatar carries, by skill id; an object without its painting is left out. */

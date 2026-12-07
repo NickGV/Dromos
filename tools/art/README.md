@@ -23,7 +23,7 @@ None of them is part of the plugin: the plugin bundle builds from `src/main.ts` 
 | | `overlay.cjs` | Lays each prepared stage over its drawn figure, to check the fit | Node, Chrome |
 | | `satchel.py` | Lends the runner's satchel and strap to another stage painting | Pillow |
 | `portrait/` | `guides.cjs` | Renders the plaque's portrait guides and measures the niche from the plugin's code | Node, Chrome |
-| | `prep.py` | Keys the portrait paintings and lays them in the niche by their eyes | Pillow, OpenCV, cwebp |
+| | `prep.py` | Keys the portrait paintings, lays them in the niche by their eyes and writes each lantern's light | Pillow, OpenCV, cwebp |
 | `landscape/` | `guides.cjs` | Renders the landscape's layout guides from the plugin's code | Node, Chrome |
 | | `road.py` | Draws the game's road and landmarks over a landscape painting | Pillow |
 | `motion/` | `motion.py` + `presets/` | Renders a seamless loop with soft motion from a painting | numpy, OpenCV, Pillow, ffmpeg |
@@ -172,16 +172,19 @@ The prompts and the frame are in [docs/own-art.md, portrait](../../docs/own-art.
    python -I tools/art/portrait/prep.py <work>/portrait
    ```
 
-   It keys each painting at full size (`key()` from `keying/key_green.py`), finds its eyes with OpenCV's Haar cascades, scales and shifts it so its eyes lie on the drawn eyes, and writes `out/portrait-<stage>.webp` (400 × 496, 4 px per unit) with `cwebp -q 85 -alpha_q 90`. A figure that runs off the painting's bottom but would end above the niche's base grows around the eyes until it reaches it. Each mapping goes to `report.json` and stdout.
+   It keys each painting at full size (`key()` from `keying/key_green.py`), finds its eyes with OpenCV's Haar cascades, scales and shifts it so its eyes lie on the drawn eyes, and writes `out/portrait-<stage>.webp` (400 × 496, 4 px per unit) with `cwebp -q 85 -alpha_q 90`. A figure that runs off the painting's bottom but would end above the niche's base grows around the eyes until it reaches it.
+
+   Then it finds the lantern's glass on the prepared portrait, in the upper left, left of the face: the brightest pane that stands out most from what surrounds it (the glass in its dark frame, where a highlight of hair or skin sits among light pixels), with the pane beside it, grown to the whole glass up to the frame. It writes `out/portrait-<stage>-lamp.webp`, the glass lit warm with its brushwork and a soft halo in the dark theme's lamp colour, and `probe/lamp-<stage>.png`, that light over the darkened portrait. Each mapping and lantern goes to `report.json` and stdout.
 
 4. **Check:**
-   - [ ] No `warning:` lines. A warning means the painting's own edge shows inside the arch as a straight cut: repaint with more margin around him.
+   - [ ] No `WARNING` lines. One about an edge means the painting's own edge shows inside the arch as a straight cut: repaint with more margin around him. One about the lantern means no glass was found.
    - [ ] `report.json`: `eyesFrom` is `detected` and `grownToBase` stays near 1 (the set so far: 1.00 to 1.09).
    - [ ] Each webp in a browser: the eyes level and in the niche's middle, no green halo.
+   - [ ] Each `probe/lamp-<stage>.png`: the whole glass lit inside its frame, nothing else lit, the halo centred on the lantern.
 
-   When the eyes are not found, or land on something else, give them by hand in `<work>/portrait/eyes.json`, `{"<stage>": [[x, y], [x, y]]}` in the raw painting's pixels, and run `prep.py` again.
+   When the eyes are not found, or land on something else, give them by hand in `<work>/portrait/eyes.json`, `{"<stage>": [[x, y], [x, y]]}` in the raw painting's pixels, and run `prep.py` again. When the light lands off the lantern, point at the lantern in `<work>/portrait/lamps.json`, `{"<stage>": [x, y]}` in the niche's units (the out file's pixels divided by 4), and the search looks only around that point; `{"<stage>": null}` writes no light for that stage.
 
-5. **Place them:** copy `out/*.webp` into `<vault>/Dromos/Arte/`.
+5. **Place them:** copy `out/*.webp` into `<vault>/Dromos/Arte/`, the portraits and their `-lamp` lights.
 
 ## Loops with motion
 

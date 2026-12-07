@@ -1,7 +1,7 @@
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import type { AvatarView } from '../presenters/avatar';
 import type { PortraitPaintingView } from '../presenters/sceneArtView';
-import { gradeMatrix, HOUR_GRADES, type WalkerPaintingView } from '../presenters/walkerArtView';
+import { gradeMatrix, HOUR_GRADES, type BustPaintingView } from '../presenters/walkerArtView';
 import { Bust, PaintedBustObjects } from './avatar/Bust';
 import { Scribe } from './portrait/Scribe';
 
@@ -30,13 +30,16 @@ const NIGHT = gradeMatrix(HOUR_GRADES.night);
  * image per theme, and the stylesheet shows the current theme's. A painted figure (painted-portrait S1)
  * takes the drawn figure's place instead, in both themes: `children` lies under it and `over` over it, both
  * where the drawn figure stands, and the niche defines the night's filter the stylesheet lays on its pictures in
- * the dark theme (S3), as on the painted walker: a drawn object keeps the dark theme's own colours.
+ * the dark theme (S3), as on the painted walker: a drawn object keeps the dark theme's own colours. The light of the
+ * painted lantern (portrait-lantern S1) lies right over the painted figure, under `over`, ungraded, and the stylesheet
+ * shows it in the dark theme only.
  */
 function Niche({
 	who,
 	place,
 	painting = null,
 	figure = null,
+	lamp = null,
 	over = null,
 	children,
 }: {
@@ -44,6 +47,7 @@ function Niche({
 	readonly place: string;
 	readonly painting?: PortraitPaintingView | null;
 	readonly figure?: string | null;
+	readonly lamp?: string | null;
 	readonly over?: ReactNode;
 	readonly children: ReactNode;
 }) {
@@ -72,6 +76,7 @@ function Niche({
 			<g clipPath={`url(#${clip})`}>
 				<g transform={place}>{children}</g>
 				{painted ? <image className="dromos-portrait-figure" href={figure} x={PORTRAIT_FRAME.x} y={PORTRAIT_FRAME.y} width={PORTRAIT_FRAME.width} height={PORTRAIT_FRAME.height} /> : null}
+				{painted && lamp !== null ? <image className="dromos-portrait-lamp" href={lamp} x={PORTRAIT_FRAME.x} y={PORTRAIT_FRAME.y} width={PORTRAIT_FRAME.width} height={PORTRAIT_FRAME.height} /> : null}
 				{painted ? <g transform={place}>{over}</g> : null}
 				{painting?.light ? <PaintedFigure theme="light" href={painting.light} /> : null}
 				{painting?.dark ? <PaintedFigure theme="dark" href={painting.dark} /> : null}
@@ -85,9 +90,10 @@ function Niche({
  * The character's portrait on the plaque (M11 S1): the figure under his arch at the stage he has
  * reached, from the young runner of the road to the sage, with the objects of his highest skills. With
  * `painting`, the user's portrait of that stage (painted-portrait S1) takes the drawn bust's place, and his
- * objects keep their spots on it (S2); a stage without its painting keeps the drawn bust (S4).
+ * objects keep their spots on it (S2), with its lantern lit at night when the light was found (portrait-lantern S1); a
+ * stage without its painting keeps the drawn bust (S4).
  */
-export function CharacterPortrait({ avatar, painting = null }: { readonly avatar: AvatarView; readonly painting?: WalkerPaintingView | null }) {
+export function CharacterPortrait({ avatar, painting = null }: { readonly avatar: AvatarView; readonly painting?: BustPaintingView | null }) {
 	if (painting === null) {
 		return (
 			<Niche who="character" place={CHARACTER_PLACE}>
@@ -96,7 +102,7 @@ export function CharacterPortrait({ avatar, painting = null }: { readonly avatar
 		);
 	}
 	return (
-		<Niche who="character" place={CHARACTER_PLACE} figure={painting.src} over={<PaintedBustObjects avatar={avatar} paintings={painting.objects} />}>
+		<Niche who="character" place={CHARACTER_PLACE} figure={painting.src} lamp={painting.lamp} over={<PaintedBustObjects avatar={avatar} paintings={painting.objects} />}>
 			<PaintedBustObjects avatar={avatar} paintings={painting.objects} under />
 		</Niche>
 	);

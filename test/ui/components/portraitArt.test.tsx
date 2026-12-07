@@ -20,6 +20,7 @@ const css = readFileSync(new URL('../../../styles.css', import.meta.url), 'utf8'
 const art: WalkerArt = {
 	stages: { runner: 'app://v/walker-runner.webp' },
 	portraits: { runner: 'app://v/portrait-runner.webp', traveller: 'app://v/portrait-traveller.webp', sage: 'app://v/portrait-sage.webp' },
+	lamps: { runner: 'app://v/portrait-runner-lamp.webp', mentor: 'app://v/portrait-mentor-lamp.webp' },
 	objects: { centinela: 'app://v/object-centinela.webp', maestro: 'app://v/object-maestro.webp', atleta: 'app://v/object-atleta.webp' },
 };
 const RUNNER: AvatarView = { stage: 'runner', objects: [] };
@@ -31,16 +32,23 @@ const portrait = (avatar: AvatarView, painting = bustArtView(art, avatar)): stri
 const frame = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }): string => `x="${x}" y="${y}" width="${width}" height="${height}"`;
 /** The painted figure's markup, between the objects under it and those over it. */
 const figure = (src: string): string => `<image class="dromos-portrait-figure" href="${src}" ${frame(PORTRAIT_FRAME)}></image>`;
+/** The painted lantern's light, over the portrait (portrait-lantern S1). */
+const lamp = (src: string): string => `<image class="dromos-portrait-lamp" href="${src}" ${frame(PORTRAIT_FRAME)}></image>`;
 const painted = (id: string, src: string): string => `<image class="dromos-avatar-painted is-${id}" href="${src}" ${frame(OBJECT_FRAME)}></image>`;
 
 describe('bustArtView: the painted portrait of the avatar\'s stage (painted-portrait S1, S2)', () => {
 	it('gives the stage\'s portrait and the paintings of the objects the avatar carries, and leaves the others drawn', () => {
-		expect(bustArtView(art, RUNNER_WITH_THREE)).toEqual({ src: 'app://v/portrait-runner.webp', objects: { centinela: 'app://v/object-centinela.webp', maestro: 'app://v/object-maestro.webp' } });
-		expect(bustArtView(art, { stage: 'sage', objects: [] })).toEqual({ src: 'app://v/portrait-sage.webp', objects: {} });
+		expect(bustArtView(art, RUNNER_WITH_THREE)).toEqual({
+			src: 'app://v/portrait-runner.webp',
+			objects: { centinela: 'app://v/object-centinela.webp', maestro: 'app://v/object-maestro.webp' },
+			lamp: 'app://v/portrait-runner-lamp.webp',
+		});
+		expect(bustArtView(art, { stage: 'sage', objects: [] })).toEqual({ src: 'app://v/portrait-sage.webp', objects: {}, lamp: null });
 	});
 
 	it('gives nothing for a stage without its portrait, whose bust stays drawn, even with the walker painted (S4)', () => {
 		expect(bustArtView(art, { stage: 'mentor', objects: ['centinela'] })).toBeNull();
+		expect(bustArtView({ ...art, portraits: {} }, RUNNER)).toBeNull();
 		expect(bustArtView({ ...art, portraits: {} }, RUNNER)).toBeNull();
 		expect(bustArtView(NO_WALKER_ART, RUNNER)).toBeNull();
 	});
@@ -54,7 +62,7 @@ describe('The painted portrait in the niche (painted-portrait S1-S4)', () => {
 		expect(PORTRAIT_FRAME).toEqual({ x: 0, y: 0, width: 100, height: 124 });
 		expect(html).toMatch(/^<svg class="dromos-portrait-art is-niche is-character has-painted-figure" viewBox="0 0 100 124"/);
 		expect(html).toContain(
-			`<path class="dromos-portrait-field" d="M7 124V50C7 26 26.2 7 50 7S93 26 93 50V124Z"></path><g clip-path="url(#${clip})"><g transform="${PLACE}"></g>${figure('app://v/portrait-runner.webp')}<g transform="${PLACE}"></g></g><path class="dromos-portrait-molding"`,
+			`<path class="dromos-portrait-field" d="M7 124V50C7 26 26.2 7 50 7S93 26 93 50V124Z"></path><g clip-path="url(#${clip})"><g transform="${PLACE}"></g>${figure('app://v/portrait-runner.webp')}${lamp('app://v/portrait-runner-lamp.webp')}<g transform="${PLACE}"></g></g><path class="dromos-portrait-molding"`,
 		);
 		expect(html).not.toContain('dromos-portrait-stage');
 	});
@@ -69,6 +77,16 @@ describe('The painted portrait in the niche (painted-portrait S1-S4)', () => {
 		expect(over).toContain(`<g transform="${bustAnchor(look, 'neck')}">${painted('maestro', 'app://v/object-maestro.webp')}</g>`);
 		expect(over).not.toContain('centinela');
 		expect(under).not.toMatch(/lector|maestro/);
+	});
+
+	it('lays the lantern\'s light right over the portrait, under the objects over it, and none for a portrait without its light (portrait-lantern S1)', () => {
+		const lit = portrait(RUNNER_WITH_THREE);
+		const unlit = portrait({ stage: 'traveller', objects: ['maestro'] });
+
+		expect(lit).toContain(`${figure('app://v/portrait-runner.webp')}${lamp('app://v/portrait-runner-lamp.webp')}<g transform="${PLACE}"><g transform="${bustAnchor(STAGE_LOOKS.runner, 'satchel')}">`);
+		expect(lit.split('dromos-portrait-lamp')).toHaveLength(2);
+		expect(unlit).toContain(`${figure('app://v/portrait-traveller.webp')}<g transform="${PLACE}">`);
+		expect(unlit).not.toContain('dromos-portrait-lamp');
 	});
 
 	it('takes the night\'s light in the dark theme from one colour-matrix filter in the niche\'s own defs, its url handed to the stylesheet (S3)', () => {
@@ -105,12 +123,18 @@ const rules = (): { selector: string; body: string }[] =>
 	[...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({ selector: (match[1] ?? '').trim(), body: match[2] ?? '' }));
 
 describe('The painted portrait in the stylesheet (painted-portrait S3)', () => {
-	it('grades the painted portrait and its painted objects with the night\'s filter in the dark theme only, as the painted walker\'s', () => {
-		const graded = rules().filter(({ selector, body }) => selector.includes('has-painted-figure') && /(^|[\s;])filter\s*:/.test(body));
+	it('grades the painted portrait and its painted objects with the night\'s filter in the dark theme only, as the painted walker\'s, but not the lantern\'s light', () => {
+		const graded = rules().filter(({ selector, body }) => /has-painted-figure|dromos-portrait-lamp/.test(selector) && /(^|[\s;])filter\s*:/.test(body));
 
 		expect(graded.map(({ selector, body }) => [selector, /(?:^|[\s;])filter\s*:\s*([^;]+)/.exec(body)?.[1]?.trim()])).toEqual([
-			['body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure image', 'var(--dromos-portrait-night)'],
+			['body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure image:not(.dromos-portrait-lamp)', 'var(--dromos-portrait-night)'],
 		]);
+	});
+
+	it('shows the lantern\'s light in the dark theme only, as the drawn bust\'s glow (portrait-lantern S1)', () => {
+		const lamps = rules().filter(({ selector }) => selector.includes('dromos-portrait-lamp') && !selector.includes(':not(.dromos-portrait-lamp)'));
+
+		expect(lamps.map(({ selector, body }) => [selector, body.trim()])).toEqual([['.theme-light .dromos-root .dromos-portrait-lamp', 'display: none;']]);
 	});
 });
 
@@ -139,7 +163,7 @@ describe('The plaque and the stage card show the painted portrait (painted-portr
 		const card = stageCardView({ ...at, stage: 'traveller' }, traveller, 'Nicolás', '2026-11-12', es, art);
 		const html = renderToStaticMarkup(<StageCard view={card} />);
 
-		expect(card.painting).toEqual({ src: 'app://v/portrait-traveller.webp', objects: { maestro: 'app://v/object-maestro.webp' } });
+		expect(card.painting).toEqual({ src: 'app://v/portrait-traveller.webp', objects: { maestro: 'app://v/object-maestro.webp' }, lamp: null });
 		expect(card.road.map((cell) => cell.painting?.src ?? null)).toEqual([
 			'app://v/portrait-runner.webp',
 			null,
@@ -155,6 +179,8 @@ describe('The plaque and the stage card show the painted portrait (painted-portr
 			'app://v/portrait-sage.webp',
 		]);
 		expect(card.road[0]?.painting?.objects).toEqual({});
+		expect(card.road[0]?.painting?.lamp).toBe('app://v/portrait-runner-lamp.webp');
+		expect(html).toContain(`${figure('app://v/portrait-runner.webp')}${lamp('app://v/portrait-runner-lamp.webp')}`);
 		expect(html.split(figure('app://v/portrait-traveller.webp'))).toHaveLength(3);
 		expect(html).toContain(figure('app://v/portrait-runner.webp'));
 		expect(stageCardView({ ...at, stage: 'traveller' }, traveller, 'Nicolás', '2026-11-12', es).painting).toBeNull();

@@ -11,7 +11,7 @@ The first scenes are the Library's **wall** (behind the alcoves) and **desk** (b
 - At night, from 21:00 to 05:00, the light theme shows the dark painting and its loop of the Library's scenes (wall, desk, shelf, archive, and a book's or resource's card over the desk) and of the Shop's stall, as the landscape shows its night. The cards, plates, text and buttons keep the light theme. A scene with only a light painting keeps it at night. Esdras's portrait keeps to its theme.
 - The landscape also takes `Dromos/Arte/landscape-dawn.<ext>` and `Dromos/Arte/landscape-dusk.<ext>`, for the light theme's dawn and dusk ([landscape](#landscape-the-countryside-above-every-screen)).
 - The walker on the road takes `Dromos/Arte/walker-<stage>.<ext>`, one per stage of life, and `Dromos/Arte/object-<skill>.<ext>`, one per skill's object, by the same rules and with no theme in the name ([walker](#walker-the-painted-walker-on-the-road)).
-- The plaque's portrait takes `Dromos/Arte/portrait-<stage>.<ext>`, one per stage of life, by the same rules and with no theme in the name, and wears the walker's `object-<skill>` paintings ([portrait](#portrait-the-painted-portrait-on-the-plaque)).
+- The plaque's portrait takes `Dromos/Arte/portrait-<stage>.<ext>`, one per stage of life, by the same rules and with no theme in the name, and wears the walker's `object-<skill>` paintings. Beside each, `portrait-<stage>-lamp.<ext>` is its lantern's light at night, which tools/art makes for you ([portrait](#portrait-the-painted-portrait-on-the-plaque)).
 - While a painting is there, it replaces the scene's drawing: the lamp, the ink pot, and the archive's window and worktable come from the painting, which is why the prompts ask for them. Text and buttons stay on their parchment panels.
 - Dromos looks for the files when Home, the Library or the Shop opens and on **Sync**, so a painting you add shows after the next **Sync**. Obsidian serves them from the vault (`Vault.getResourcePath`): they sync to your phone with the vault, and the plugin carries none.
 
@@ -543,6 +543,10 @@ The stage card shows them too: its big bust and the road's twelve small niches.
   and the scroll of the Law, come with the drawn hand that holds them.
 - **Both themes:** the niche keeps its drawn sky, and the portrait shows over it in both themes. In the dark
   theme Dromos tints the portrait and its painted objects with the night's light, the painted walker's.
+- **The lantern at night:** `portrait-<stage>-lamp.<ext>` is the light of that portrait's painted lantern, in
+  the portrait's own box: its glass lit warm and a soft halo around it. In the dark theme it lies over the
+  portrait, as the drawn bust's lantern glows. You do not paint it: `portrait/prep.py` finds the lantern on
+  your painting and writes it. Without it the painted lantern stays unlit.
 - **What is missing stays drawn:** a stage without its portrait keeps the drawn bust with its drawn objects.
   Without any portrait the plaque is exactly as before.
 
@@ -552,7 +556,7 @@ unit. The painting is keyed out of its green and scaled uniformly so that its ey
 point between them on (50, 58.24) and 13.92 units apart, so every spot of the drawn bust falls on the painted
 head and shoulders. A painting whose figure runs off its bottom but would end above the niche's base grows
 around the eyes just enough to reach it. [tools/art](../tools/art/README.md#the-plaques-portraits) does all of
-this with `portrait/prep.py`, which finds the eyes on its own.
+this with `portrait/prep.py`, which finds the eyes on its own, and the lantern's glass for its light at night.
 
 **How to paint them.** For each stage, in a new chat, attach first its guide,
 `docs/own-art/portrait/guide-<stage>.png` (the plugin's own bust of that stage, without objects, at

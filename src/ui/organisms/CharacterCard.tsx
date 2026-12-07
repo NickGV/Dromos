@@ -10,7 +10,7 @@ import type { CeremonyPhase } from '../presenters/levelUpView';
 import type { CardVisit } from '../presenters/sinceVisitView';
 import { portraitButtonLabel } from '../presenters/stageCardView';
 import { titleButtonLabel } from '../presenters/titlesCardView';
-import type { WalkerPaintingView } from '../presenters/walkerArtView';
+import type { BustPaintingView } from '../presenters/walkerArtView';
 
 export interface CharacterCardProps {
 	readonly view: CharacterCardView;
@@ -30,7 +30,7 @@ export interface CharacterCardProps {
 	/** Who the portrait shows (M11 S1): the character's stage and the objects of its skills; the young runner by default. */
 	readonly avatar?: AvatarView;
 	/** The user's portrait of that stage (painted-portrait S1); absent or `null`, the drawn bust. */
-	readonly painting?: WalkerPaintingView | null;
+	readonly painting?: BustPaintingView | null;
 	/**
 	 * Opens the stage card (stage-card S1): the portrait becomes a button named by the stage it shows.
 	 * Absent, the portrait stays a plain decoration.

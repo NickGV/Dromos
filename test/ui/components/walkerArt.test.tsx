@@ -21,6 +21,7 @@ const landscape: LandscapePainting = { light: 'app://v/landscape-light.webp', da
 const art: WalkerArt = {
 	stages: { runner: 'app://v/walker-runner.webp', sage: 'app://v/walker-sage.webp' },
 	portraits: {},
+	lamps: {},
 	objects: { centinela: 'app://v/object-centinela.webp', maestro: 'app://v/object-maestro.webp', atleta: 'app://v/object-atleta.webp' },
 };
 const RUNNER_WITH_THREE: AvatarView = { stage: 'runner', objects: ['centinela', 'lector', 'maestro'] };

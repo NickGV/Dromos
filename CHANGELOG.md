@@ -2,6 +2,12 @@
 
 All notable changes to Dromos are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **The painted portrait's lantern at night**: in the dark theme the lantern on your painted portrait glows, its glass lit warm with a soft halo, as the drawn bust's and the painted walker's do. Its light is `<folder>/Arte/portrait-<stage>-lamp`, which `tools/art` finds on each painting and writes beside the portrait; without it the painted lantern stays unlit, as in 0.31.0. [docs/own-art.md](docs/own-art.md#portrait-the-painted-portrait-on-the-plaque) has the details.
+
 ## [0.31.0] - 2026-12-07
 
 ### Added
