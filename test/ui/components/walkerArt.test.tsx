@@ -20,6 +20,7 @@ const css = readFileSync(new URL('../../../styles.css', import.meta.url), 'utf8'
 const landscape: LandscapePainting = { light: 'app://v/landscape-light.webp', dark: 'app://v/landscape-dark.webp', lightVideo: null, darkVideo: null, dawn: null, dusk: null, dawnVideo: null, duskVideo: null };
 const art: WalkerArt = {
 	stages: { runner: 'app://v/walker-runner.webp', sage: 'app://v/walker-sage.webp' },
+	portraits: {},
 	objects: { centinela: 'app://v/object-centinela.webp', maestro: 'app://v/object-maestro.webp', atleta: 'app://v/object-atleta.webp' },
 };
 const RUNNER_WITH_THREE: AvatarView = { stage: 'runner', objects: ['centinela', 'lector', 'maestro'] };

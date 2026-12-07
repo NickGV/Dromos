@@ -22,6 +22,7 @@ describe('walkerArtFrom: the painted walker in the art folder (landscape-art S9)
 
 		expect(art).toEqual({
 			stages: { runner: url('walker-runner.webp'), sage: url('Walker-Sage.JPG'), elder: url('walker-elder.jpeg') },
+			portraits: {},
 			objects: { atleta: url('object-atleta.png'), centinela: url('OBJECT-Centinela.WEBP') },
 		});
 	});
@@ -33,7 +34,7 @@ describe('walkerArtFrom: the painted walker in the art folder (landscape-art S9)
 		);
 
 		expect(art).toEqual(NO_WALKER_ART);
-		expect(walkerArtFrom([], OBJECTS)).toEqual({ stages: {}, objects: {} });
+		expect(walkerArtFrom([], OBJECTS)).toEqual({ stages: {}, portraits: {}, objects: {} });
 	});
 
 	it('finds only the objects it is asked for', () => {
@@ -42,5 +43,23 @@ describe('walkerArtFrom: the painted walker in the art folder (landscape-art S9)
 
 	it('leaves the scenes\' paintings to sceneArtFrom, which ignores the walker\'s files', () => {
 		expect(sceneArtFrom([file('walker-runner.webp'), file('object-atleta.webp')])).toEqual(NO_SCENE_ART);
+	});
+});
+
+describe('walkerArtFrom: the painted portraits in the art folder (painted-portrait S1)', () => {
+	it('finds each stage\'s portrait-<stage> by the paintings\' rules: webp, then png, then jpg, names in any case', () => {
+		const art = walkerArtFrom([file('portrait-runner.png'), file('portrait-runner.webp'), file('Portrait-Sage.JPG'), file('portrait-elder.jpeg'), file('walker-runner.webp')], OBJECTS);
+
+		expect(art.portraits).toEqual({ runner: url('portrait-runner.webp'), sage: url('Portrait-Sage.JPG'), elder: url('portrait-elder.jpeg') });
+		expect(art.stages).toEqual({ runner: url('walker-runner.webp') });
+	});
+
+	it('ignores other stages, other formats and other names', () => {
+		expect(walkerArtFrom([file('portrait-nobody.webp'), file('portrait-runner.gif'), file('portrait.webp'), file('portrait-runner-light.webp'), file('runner.webp')], OBJECTS).portraits).toEqual({});
+		expect(NO_WALKER_ART.portraits).toEqual({});
+	});
+
+	it('leaves the portraits to the character, so the scenes ignore them', () => {
+		expect(sceneArtFrom([file('portrait-runner.webp')])).toEqual(NO_SCENE_ART);
 	});
 });

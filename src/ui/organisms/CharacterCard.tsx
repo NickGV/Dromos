@@ -10,6 +10,7 @@ import type { CeremonyPhase } from '../presenters/levelUpView';
 import type { CardVisit } from '../presenters/sinceVisitView';
 import { portraitButtonLabel } from '../presenters/stageCardView';
 import { titleButtonLabel } from '../presenters/titlesCardView';
+import type { WalkerPaintingView } from '../presenters/walkerArtView';
 
 export interface CharacterCardProps {
 	readonly view: CharacterCardView;
@@ -28,6 +29,8 @@ export interface CharacterCardProps {
 	readonly heading?: boolean;
 	/** Who the portrait shows (M11 S1): the character's stage and the objects of its skills; the young runner by default. */
 	readonly avatar?: AvatarView;
+	/** The user's portrait of that stage (painted-portrait S1); absent or `null`, the drawn bust. */
+	readonly painting?: WalkerPaintingView | null;
 	/**
 	 * Opens the stage card (stage-card S1): the portrait becomes a button named by the stage it shows.
 	 * Absent, the portrait stays a plain decoration.
@@ -53,7 +56,7 @@ export interface CharacterCardProps {
  * the medallion stays outside the button with its own name. With `onOpenTitles` the title opens the
  * titles card, and a title newly granted shows a line with the wax seal under the name (titles S5).
  */
-export function CharacterCard({ view, footer, ceremony = null, visit = null, skills = null, heading = true, avatar = FIRST_AVATAR, onOpenStages, onOpenTitles, titleNews = null }: CharacterCardProps) {
+export function CharacterCard({ view, footer, ceremony = null, visit = null, skills = null, heading = true, avatar = FIRST_AVATAR, painting = null, onOpenStages, onOpenTitles, titleNews = null }: CharacterCardProps) {
 	const t = useT();
 	const ceremonyOwnsBar = ceremony === 'fill' || ceremony === 'medal';
 	const fill = ceremony === 'fill' ? 100 : ceremonyOwnsBar ? undefined : (visit?.heldPercent ?? undefined);
@@ -63,10 +66,10 @@ export function CharacterCard({ view, footer, ceremony = null, visit = null, ski
 				<span className="dromos-portrait is-character">
 					{onOpenStages ? (
 						<PortraitButton label={portraitButtonLabel(avatar.stage, t)} onOpen={onOpenStages}>
-							<CharacterPortrait avatar={avatar} />
+							<CharacterPortrait avatar={avatar} painting={painting} />
 						</PortraitButton>
 					) : (
-						<CharacterPortrait avatar={avatar} />
+						<CharacterPortrait avatar={avatar} painting={painting} />
 					)}
 					<LevelMedal level={view.level} label={view.levelText} lit={ceremony === 'medal' || ceremony === 'final'} />
 				</span>

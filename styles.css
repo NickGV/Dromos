@@ -1921,6 +1921,10 @@
 .dromos-root .dromos-portrait-painting.is-light { display: none; }
 .theme-light .dromos-root .dromos-portrait-painting.is-dark { display: none; }
 .theme-light .dromos-root .dromos-portrait-painting.is-light { display: inline; }
+/* The character's painted portrait (painted-portrait S3) lies in its niche in both themes; in the dark one it
+   and its painted objects take the night's light, the painted walker's, from the niche's own filter. A drawn
+   object keeps the dark theme's colours, as on the painted walker. */
+body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure image { filter: var(--dromos-portrait-night); }
 
 .dromos-root .dromos-portrait-skin { fill: var(--dromos-portrait-skin); }
 .dromos-root .dromos-portrait-white { fill: var(--dromos-portrait-white); }

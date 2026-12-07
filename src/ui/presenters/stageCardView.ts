@@ -1,8 +1,9 @@
 import type { StageStanding, StageStep } from '../../application';
-import { STAGE_IDS, type StageEvidence, type StageId, type StageRequirementId, type StageRequirementProgress } from '../../domain';
+import { NO_WALKER_ART, STAGE_IDS, type StageEvidence, type StageId, type StageRequirementId, type StageRequirementProgress, type WalkerArt } from '../../domain';
 import { plural, type MessageKey, type Translator } from '../../i18n';
 import type { AvatarView } from './avatar';
 import { longDate } from './dates';
+import { bustArtView, type WalkerPaintingView } from './walkerArtView';
 
 const STAGE_NAMES: Readonly<Record<StageId, MessageKey>> = {
 	runner: 'stages.name.runner',
@@ -59,6 +60,8 @@ export interface StageCellView {
 	readonly spoken: string;
 	/** The stage's bust: the current one carries the figure's objects, the others none. */
 	readonly avatar: AvatarView;
+	/** The user's portrait of the stage (painted-portrait S1), with the bust's objects; `null`, the drawn bust. */
+	readonly painting: WalkerPaintingView | null;
 }
 
 /** What comes after the stage reached: the next stage's requirements, or, at the last stage, the road complete with its own. */
@@ -72,6 +75,8 @@ export interface StageCardView {
 	readonly ariaLabel: string;
 	/** The big bust: the figure at the stage reached. */
 	readonly avatar: AvatarView;
+	/** The user's portrait of the stage reached (painted-portrait S1), with the figure's objects; `null`, the drawn bust. */
+	readonly painting: WalkerPaintingView | null;
 	/** "Etapa 1 de 12". */
 	readonly kicker: string;
 	/** The stage's name, the card's title. */
@@ -104,21 +109,23 @@ export function portraitButtonLabel(stage: StageId, t: Translator): string {
  * the road, what the next stage asks, each requirement ticked with its plain value or with what is
  * missing, and the road of twelve stages. At the last stage there is no next one: the road is
  * complete, and the last stage's requirements show, all met. Dates are read as `today` writes them.
+ * Each bust with its portrait in `art` is painted (painted-portrait S1).
  */
-export function stageCardView(standing: StageStanding, figure: AvatarView, name: string, today: string, t: Translator): StageCardView {
+export function stageCardView(standing: StageStanding, figure: AvatarView, name: string, today: string, t: Translator, art: WalkerArt = NO_WALKER_ART): StageCardView {
 	const { stage, evidence } = standing;
 	const index = STAGE_IDS.indexOf(stage);
 	const avatar: AvatarView = { stage, objects: figure.objects };
 	return {
 		ariaLabel: t('stages.card.aria', { name }),
 		avatar,
+		painting: bustArtView(art, avatar),
 		kicker: t('stages.kicker', { number: index + 1, total: STAGE_IDS.length }),
 		title: stageName(stage, t),
 		since: standing.gameStart === null ? t('stages.since.none') : t('stages.since', { date: longDate(standing.gameStart, today, t), days: plural(t, 'stages.days', evidence.days) }),
 		next: nextView(standing, index, today, t),
 		metText: t('stages.req.met'),
 		roadTitle: t('stages.road'),
-		road: STAGE_IDS.map((id, position) => cellView(id, position, index, avatar, t)),
+		road: STAGE_IDS.map((id, position) => cellView(id, position, index, avatar, art, t)),
 		today: { label: t('stages.today'), text: todayText(evidence, t) },
 	};
 }
@@ -196,8 +203,9 @@ function share(part: number, whole: number): number {
 	return Math.min(100, Math.max(0, Math.round((part / whole) * 100)));
 }
 
-function cellView(stage: StageId, position: number, current: number, figure: AvatarView, t: Translator): StageCellView {
+function cellView(stage: StageId, position: number, current: number, figure: AvatarView, art: WalkerArt, t: Translator): StageCellView {
 	const state: StageCellState = position < current ? 'passed' : position === current ? 'current' : position === current + 1 ? 'next' : 'ahead';
+	const avatar: AvatarView = state === 'current' ? figure : { stage, objects: [] };
 	return {
 		stage,
 		numeral: NUMERALS[position] ?? String(position + 1),
@@ -205,7 +213,8 @@ function cellView(stage: StageId, position: number, current: number, figure: Ava
 		state,
 		tag: state === 'current' ? t('stages.road.current') : state === 'next' ? t('stages.road.next.tag') : null,
 		spoken: t(SPOKEN[state]),
-		avatar: state === 'current' ? figure : { stage, objects: [] },
+		avatar,
+		painting: bustArtView(art, avatar),
 	};
 }
 

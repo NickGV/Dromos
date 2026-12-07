@@ -22,7 +22,7 @@ export function StageCard({ view }: StageCardProps) {
 			<div className="dromos-stage-sheet">
 				<div className="dromos-stage-head">
 					<span className="dromos-portrait is-character">
-						<CharacterPortrait avatar={view.avatar} />
+						<CharacterPortrait avatar={view.avatar} painting={view.painting} />
 					</span>
 					<div className="dromos-stage-names">
 						<p className="dromos-stage-kicker">{view.kicker}</p>
@@ -108,7 +108,7 @@ function cell(stage: StageCellView) {
 	return (
 		<li key={stage.stage} className={`dromos-stage-cell is-${stage.state}`}>
 			<span className="dromos-portrait is-character">
-				<CharacterPortrait avatar={stage.avatar} />
+				<CharacterPortrait avatar={stage.avatar} painting={stage.painting} />
 			</span>
 			{stage.state === 'passed' ? (
 				<span className="dromos-stage-badge" aria-hidden="true">

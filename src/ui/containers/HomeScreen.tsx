@@ -30,7 +30,7 @@ import { chronicleView } from '../presenters/chronicleView';
 import { dayPeriod } from '../presenters/dayPeriod';
 import { landscapeArtView } from '../presenters/landscapeArtView';
 import { portraitPaintingView } from '../presenters/sceneArtView';
-import { PAINTED_OBJECT_IDS, walkerArtView } from '../presenters/walkerArtView';
+import { bustArtView, PAINTED_OBJECT_IDS, walkerArtView } from '../presenters/walkerArtView';
 import { historyView } from '../presenters/historyView';
 import { ceremonyView, gameNotices } from '../presenters/levelUpView';
 import { FIRST_AVATAR, type AvatarView } from '../presenters/avatar';
@@ -442,7 +442,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 		stages !== null && owner !== null
 			? (): void => {
 					if (stagesCard.current) return;
-					const view = stageCardView(stages, avatar, owner, deps.clock.today(), t);
+					const view = stageCardView(stages, avatar, owner, deps.clock.today(), t, walkerArt);
 					stagesCard.current = openStageCard(deps.openCard, view, language, () => frame.current?.querySelector<HTMLElement>('.dromos-portrait-open') ?? null, () => {
 						stagesCard.current = null;
 					});
@@ -512,8 +512,8 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 			card.close();
 			return;
 		}
-		card.show(<StageCard view={stageCardView(stages, avatar, owner, deps.clock.today(), deps.translator())} />);
-	}, [stages, avatar, owner, language, deps]);
+		card.show(<StageCard view={stageCardView(stages, avatar, owner, deps.clock.today(), deps.translator(), walkerArt)} />);
+	}, [stages, avatar, owner, language, walkerArt, deps]);
 	// The time of day the scene shows, and with it the landscape's painting (landscape-art S4).
 	const period = dayPeriod(deps.clock.now());
 	return (
@@ -544,6 +544,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 						visit={cardVisit}
 						heading={home}
 						avatar={avatar}
+						painting={bustArtView(walkerArt, avatar)}
 						onOpenStages={openStages}
 						onOpenTitles={openTitles}
 						titleNews={titleNews}

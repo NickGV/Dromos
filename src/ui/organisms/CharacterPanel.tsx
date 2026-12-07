@@ -3,6 +3,7 @@ import type { AvatarView } from '../presenters/avatar';
 import type { CharacterCardView } from '../presenters/characterCardView';
 import type { CeremonyPhase } from '../presenters/levelUpView';
 import type { CardVisit } from '../presenters/sinceVisitView';
+import type { WalkerPaintingView } from '../presenters/walkerArtView';
 import { useT } from '../i18n';
 import { CharacterCard } from './CharacterCard';
 
@@ -27,6 +28,8 @@ export interface CharacterPanelProps {
 	readonly heading?: boolean;
 	/** Who the card's portrait shows (M11 S1); absent, the young runner. */
 	readonly avatar?: AvatarView;
+	/** The user's portrait of the avatar's stage (painted-portrait S1); absent or `null`, the drawn bust. */
+	readonly painting?: WalkerPaintingView | null;
 	/** Opens the stage card from the card's portrait (stage-card S1); absent, or with no character, the portrait is no button. */
 	readonly onOpenStages?: () => void;
 	/** Opens the titles card from the card's title (titles S5); absent, or with no character, the title is no button. */
@@ -40,10 +43,10 @@ export interface CharacterPanelProps {
  * every screen: the character, or an empty state. When `Character.md` is missing it names the
  * expected path and shows no invented values (D4).
  */
-export function CharacterPanel({ state, ceremony = null, visit = null, skills = null, footer, heading = true, avatar, onOpenStages, onOpenTitles, titleNews = null }: CharacterPanelProps) {
+export function CharacterPanel({ state, ceremony = null, visit = null, skills = null, footer, heading = true, avatar, painting = null, onOpenStages, onOpenTitles, titleNews = null }: CharacterPanelProps) {
 	const t = useT();
 	if (state.kind === 'found')
-		return <CharacterCard view={state.view} footer={footer} ceremony={ceremony} visit={visit} skills={skills} heading={heading} avatar={avatar} onOpenStages={onOpenStages} onOpenTitles={onOpenTitles} titleNews={titleNews} />;
+		return <CharacterCard view={state.view} footer={footer} ceremony={ceremony} visit={visit} skills={skills} heading={heading} avatar={avatar} painting={painting} onOpenStages={onOpenStages} onOpenTitles={onOpenTitles} titleNews={titleNews} />;
 	return (
 		<section className="dromos-card dromos-plaque dromos-character-empty" aria-label={t('character.aria')}>
 			{state.kind === 'missing' ? (

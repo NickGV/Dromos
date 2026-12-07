@@ -2,7 +2,7 @@
 
 Dromos can show paintings you keep in your vault behind some scenes, one for the light theme and one for the dark theme, instead of their drawing. This page says where the files go and how to make them.
 
-The first scenes are the Library's **wall** (behind the alcoves) and **desk** (behind the scrolls being read), and the **archive** room. The **shelf** (inside an alcove) has one too; on a painted shelf, its row titles and each scroll's state sit on parchment. The Shop's stall is the **shop** scene: its painting replaces the drawn stall, merchant included, and the gold stays on its plaque over it. Esdras's portrait in his letter is **esdras**: the painting fills the niche under its arch, and the frame and the new letter's wax seal stay. The countryside above every screen is the **landscape**, in four paintings for the times of day: the gate, the walker and the campfire are still drawn over it, and the **walker** can be your painting too, one per stage of life, with the skills' objects. The book and resource cards take no painting of their own: a card opens as a scroll lying on the reading desk, so it shows the **desk** paintings around its sheet.
+The first scenes are the Library's **wall** (behind the alcoves) and **desk** (behind the scrolls being read), and the **archive** room. The **shelf** (inside an alcove) has one too; on a painted shelf, its row titles and each scroll's state sit on parchment. The Shop's stall is the **shop** scene: its painting replaces the drawn stall, merchant included, and the gold stays on its plaque over it. Esdras's portrait in his letter is **esdras**: the painting fills the niche under its arch, and the frame and the new letter's wax seal stay. The countryside above every screen is the **landscape**, in four paintings for the times of day: the gate, the walker and the campfire are still drawn over it, and the **walker** can be your painting too, one per stage of life, with the skills' objects. So can the character's **portrait** on the plaque, one per stage, so the plaque and the road show the same painted person. The book and resource cards take no painting of their own: a card opens as a scroll lying on the reading desk, so it shows the **desk** paintings around its sheet.
 
 ## Where the files go
 
@@ -11,6 +11,7 @@ The first scenes are the Library's **wall** (behind the alcoves) and **desk** (b
 - At night, from 21:00 to 05:00, the light theme shows the dark painting and its loop of the Library's scenes (wall, desk, shelf, archive, and a book's or resource's card over the desk) and of the Shop's stall, as the landscape shows its night. The cards, plates, text and buttons keep the light theme. A scene with only a light painting keeps it at night. Esdras's portrait keeps to its theme.
 - The landscape also takes `Dromos/Arte/landscape-dawn.<ext>` and `Dromos/Arte/landscape-dusk.<ext>`, for the light theme's dawn and dusk ([landscape](#landscape-the-countryside-above-every-screen)).
 - The walker on the road takes `Dromos/Arte/walker-<stage>.<ext>`, one per stage of life, and `Dromos/Arte/object-<skill>.<ext>`, one per skill's object, by the same rules and with no theme in the name ([walker](#walker-the-painted-walker-on-the-road)).
+- The plaque's portrait takes `Dromos/Arte/portrait-<stage>.<ext>`, one per stage of life, by the same rules and with no theme in the name, and wears the walker's `object-<skill>` paintings ([portrait](#portrait-the-painted-portrait-on-the-plaque)).
 - While a painting is there, it replaces the scene's drawing: the lamp, the ink pot, and the archive's window and worktable come from the painting, which is why the prompts ask for them. Text and buttons stay on their parchment panels.
 - Dromos looks for the files when Home, the Library or the Shop opens and on **Sync**, so a painting you add shows after the next **Sync**. Obsidian serves them from the vault (`Vault.getResourcePath`): they sync to your phone with the vault, and the plugin carries none.
 
@@ -526,6 +527,62 @@ BACKGROUND: one flat, uniform, pure magenta colour (#FF00FF) filling the whole i
 MUST NOT SHOW: any person, hand or figure, any lettering, numbers, labels or grid lines.
 FORMAT: landscape, with the same proportions as the FIRST attached image.
 ```
+
+### portrait: the painted portrait on the plaque
+
+The character's portrait on the plaque, under its arch, can be your painting too: one for each of the twelve
+stages, painted from the walker's painting of the same stage, so the plaque and the road show the same person.
+The stage card shows them too: its big bust and the road's twelve small niches.
+
+- **Files**, in `Dromos/Arte/` like every painting, by the same naming rules but with no theme:
+  `portrait-<stage>.<ext>`, with the walker's stage ids (`runner` to `sage`). They are read with the other
+  paintings, when Home opens and on **Sync**.
+- **The objects** are the walker's: the skills' objects take their spots on the painted bust from the same
+  `object-<skill>` paintings, and an object without its painting is drawn there. The shield on his back lies
+  under the portrait, every other object over it. The two objects held up in his raised hand, the wax tablet
+  and the scroll of the Law, come with the drawn hand that holds them.
+- **Both themes:** the niche keeps its drawn sky, and the portrait shows over it in both themes. In the dark
+  theme Dromos tints the portrait and its painted objects with the night's light, the painted walker's.
+- **What is missing stays drawn:** a stage without its portrait keeps the drawn bust with its drawn objects.
+  Without any portrait the plaque is exactly as before.
+
+The files Dromos reads are not the raw paintings but cut-outs laid in the niche's own box, so the code needs
+no numbers per painting: a transparent WebP of 400 × 496 px showing the niche's 100 × 124 units, 4 px per
+unit. The painting is keyed out of its green and scaled uniformly so that its eyes lie on the drawn eyes, the
+point between them on (50, 58.24) and 13.92 units apart, so every spot of the drawn bust falls on the painted
+head and shoulders. A painting whose figure runs off its bottom but would end above the niche's base grows
+around the eyes just enough to reach it. [tools/art](../tools/art/README.md#the-plaques-portraits) does all of
+this with `portrait/prep.py`, which finds the eyes on its own.
+
+**How to paint them.** For each stage, in a new chat, attach first its guide,
+`docs/own-art/portrait/guide-<stage>.png` (the plugin's own bust of that stage, without objects, at
+10 px per unit of the niche), then your walker painting of the same stage, and paste the prompt below with
+the stage's look in place of `<LOOK>`, alone, without the shared style block (the walker painting carries the
+style, and the block's "No people" would clash). The guide sets the framing; the eyes need not land exactly,
+since the preparation maps them.
+
+```text
+SUBJECT: a head-and-shoulders portrait of the same man as in the SECOND attached image: the same face, features, skin, hair, beard and clothes, at the same age. Here he faces the viewer, framed exactly as in the FIRST attached image: the same pose and the same crop, his right hand at the lower left holding the tall staff with the small lantern hanging from its hooked top. <LOOK> He carries nothing else.
+STYLE: paint him exactly like the SECOND attached image: the same soft painterly gouache, gentle brushwork, warm muted palette and soft daylight from the upper left. Paint no outlines: the guide's lines are not part of the painting.
+BACKGROUND: one flat, uniform, pure green colour (#00FF00) filling the whole image, with no gradient, no arch, no frame, no shadow and no texture. Keep his edges clean against it, and use no green anywhere on him.
+COMPOSITION: vertical, 4:5, cropped as the FIRST image is: the top of his head near the top edge, his shoulders reaching the bottom edge, his face in the centre.
+MUST NOT SHOW: any other person, any arch, frame or landscape, any lettering or labels.
+```
+
+| Stage | `<LOOK>` |
+|---|---|
+| `runner` | About 14 years old: short dark hair, no beard, the rust-red hooded mantle open over both shoulders, the satchel strap across his chest. |
+| `wayfarer` | About 16: short dark hair, no beard, the rust-red hooded mantle, the satchel strap and the waterskin cord crossing on his chest. |
+| `pilgrim` | About 18: longer dark hair tied back in a small knot, no beard, the wider patched rust-red cloak, the satchel strap and the waterskin cord crossing on his chest. |
+| `apprentice` | About 20: short combed dark hair, no beard, the rust-red mantle worn neatly, two narrow red stripes down his cream tunic, the satchel strap across his chest. |
+| `disciple` | About 22: combed dark hair, the first soft beard along his jaw, the rust-red mantle folded over one shoulder, the two red stripes, the satchel strap. |
+| `traveller` | About 26: combed dark hair, a short dark beard, the wide straw-coloured hat, the short rust-red cloak pinned with a round bronze brooch, the two red stripes, the satchel strap. |
+| `student` | About 30: neat short dark hair, a short dark beard, the large rust-red himation wrapped over his shoulder, the two red stripes, the strap of his case of scrolls. |
+| `scholar` | About 35: neat dark hair, a well-trimmed dark beard, the rust-red himation, the two red stripes, and a rolled scroll held in his hand at the lower left, as in the first image. |
+| `mentor` | About 42: neat dark hair, a full dark beard, one faint line on his brow, the long rust-red himation with an ochre border, a rolled scroll in his hand as in the first image. |
+| `counsellor` | About 50: dark hair going grey at the temples, a full beard streaked with grey, one line on his brow, the rust-red himation, a rolled scroll in his hand as in the first image. |
+| `elder` | About 65: thinning grey hair, a grey beard, two lines on his brow, the rust-red himation, a rolled scroll in his hand as in the first image. |
+| `sage` | About 80: white hair around a bald crown, a long white beard, two lines on his brow, a calm and kind face, the rust-red mantle with an ochre border, a rolled scroll in his hand as in the first image. |
 
 ## Videos
 
