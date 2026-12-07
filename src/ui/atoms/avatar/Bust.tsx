@@ -1,25 +1,27 @@
+import { Fragment } from 'react';
 import type { AvatarView } from '../../presenters/avatar';
 import { BUST_LAYER, bustAnchor, bustNeckY, type BustLayer } from './anchors';
 import { BustBody, BustRightHand, BustStaff, BustStrap, HoldingHand } from './BustBody';
 import { BUST_HAT, BustHead } from './BustHead';
 import { n, STAGE_LOOKS, type StageLook } from './looks';
-import { placedObjects, SkillObject, type PlacedObject } from './SkillObject';
+import { PaintedObject, placedObjects, SkillObject, type PlacedObject } from './SkillObject';
 
-/** The objects of one layer of the bust, each at its spot; a held object comes with the hand that holds it. */
-function BustObjects({ look, objects, layer }: { readonly look: StageLook; readonly objects: readonly PlacedObject[]; readonly layer: BustLayer }) {
+/**
+ * The objects of one layer of the bust, each at its spot, painted where `paintings` has its painting and drawn
+ * otherwise; a held object comes with the hand that holds it.
+ */
+function BustObjects({ look, objects, layer, paintings = {} }: { readonly look: StageLook; readonly objects: readonly PlacedObject[]; readonly layer: BustLayer; readonly paintings?: Readonly<Record<string, string>> }) {
 	return objects
 		.filter((object) => BUST_LAYER[object.spot] === layer)
-		.map(({ id, spot }) => (
-			<g key={id} transform={bustAnchor(look, spot)}>
-				{spot === 'hand' ? (
-					<HoldingHand>
-						<SkillObject id={id} />
-					</HoldingHand>
-				) : (
-					<SkillObject id={id} />
-				)}
-			</g>
-		));
+		.map(({ id, spot }) => {
+			const painting = paintings[id];
+			const thing = painting === undefined ? <SkillObject id={id} /> : <PaintedObject id={id} src={painting} />;
+			return (
+				<g key={id} transform={bustAnchor(look, spot)}>
+					{spot === 'hand' ? <HoldingHand>{thing}</HoldingHand> : thing}
+				</g>
+			);
+		});
 }
 
 /** The cord a pendant hangs from, drawn behind the beard, from the neck down to the pendant. */
@@ -65,5 +67,34 @@ export function Bust({ avatar }: { readonly avatar: AvatarView }) {
 			{layer('hand')}
 			{layer('front')}
 		</g>
+	);
+}
+
+/** The layers whose objects are laid over the painted bust, in the drawn bust's order; the `behind` layer goes under it. */
+const OVER_PAINTING: readonly BustLayer[] = ['staff', 'understrap', 'body', 'pendant', 'head', 'hand', 'front'];
+
+/**
+ * The objects of the bust the user painted (painted-portrait S2), at the drawn bust's own anchors, which fall on the
+ * painting because it is mapped by its eyes onto the drawn eyes. With `under`, what he wears behind him, the shield on
+ * his back, which lies under the painting; otherwise the others, over it, in the drawn bust's order. Each is painted
+ * where its painting exists and drawn otherwise; a held object comes with the hand that holds it, a pendant with its cord.
+ */
+export function PaintedBustObjects({ avatar, paintings, under = false }: { readonly avatar: AvatarView; readonly paintings: Readonly<Record<string, string>>; readonly under?: boolean }) {
+	const look = STAGE_LOOKS[avatar.stage];
+	const objects = placedObjects(avatar.objects);
+	if (under) return <BustObjects look={look} objects={objects} layer="behind" paintings={paintings} />;
+	return (
+		<>
+			{OVER_PAINTING.map((name) =>
+				name === 'pendant' && objects.some((object) => object.spot === 'neck') ? (
+					<Fragment key={name}>
+						<PendantCord look={look} />
+						<BustObjects look={look} objects={objects} layer={name} paintings={paintings} />
+					</Fragment>
+				) : (
+					<BustObjects key={name} look={look} objects={objects} layer={name} paintings={paintings} />
+				),
+			)}
+		</>
 	);
 }

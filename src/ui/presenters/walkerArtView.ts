@@ -5,7 +5,7 @@ import type { DayPeriod } from './dayPeriod';
 /** The skills whose object can be painted (landscape-art S9): every skill that gives the figure one. */
 export const PAINTED_OBJECT_IDS: readonly string[] = Object.keys(SKILL_OBJECT_SPOTS);
 
-/** The walker as the user painted him: his stage's painting, and the painted objects among those he carries. */
+/** The walker, or the plaque's bust, as the user painted him: his stage's painting, and the painted objects among those he carries. */
 export interface WalkerPaintingView {
 	readonly src: string;
 	/** By skill id; an object he carries without its painting is left out, and drawn. */
@@ -18,13 +18,27 @@ export interface WalkerPaintingView {
  */
 export function walkerArtView(art: WalkerArt, avatar: AvatarView): WalkerPaintingView | null {
 	const src = art.stages[avatar.stage];
-	if (src === undefined) return null;
+	return src === undefined ? null : { src, objects: carriedPaintings(art, avatar) };
+}
+
+/**
+ * The plaque's portrait as the user painted it (painted-portrait S1, S2): the stage's portrait and the paintings
+ * of the objects he carries, the same as the walker's; `null` for a stage without its portrait, which keeps the
+ * drawn bust with its drawn objects (S4).
+ */
+export function bustArtView(art: WalkerArt, avatar: AvatarView): WalkerPaintingView | null {
+	const src = art.portraits[avatar.stage];
+	return src === undefined ? null : { src, objects: carriedPaintings(art, avatar) };
+}
+
+/** The paintings of the objects the avatar carries, by skill id; an object without its painting is left out. */
+function carriedPaintings(art: WalkerArt, avatar: AvatarView): Readonly<Record<string, string>> {
 	const objects: Record<string, string> = {};
 	for (const id of avatar.objects) {
 		const painting = Object.prototype.hasOwnProperty.call(art.objects, id) ? art.objects[id] : undefined;
 		if (painting !== undefined) objects[id] = painting;
 	}
-	return { src, objects };
+	return objects;
 }
 
 /**

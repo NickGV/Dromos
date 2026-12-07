@@ -1,7 +1,8 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 import type { AvatarView } from '../presenters/avatar';
 import type { PortraitPaintingView } from '../presenters/sceneArtView';
-import { Bust } from './avatar/Bust';
+import { gradeMatrix, HOUR_GRADES, type WalkerPaintingView } from '../presenters/walkerArtView';
+import { Bust, PaintedBustObjects } from './avatar/Bust';
 import { Scribe } from './portrait/Scribe';
 
 /** The opening of the niche, a round arch on its two jambs, in the 100 x 124 box. */
@@ -10,25 +11,68 @@ const ARCH = 'M7 124V50C7 26 26.2 7 50 7S93 26 93 50V124Z';
 const FRAME = 'M1.5 124V50C1.5 23 23.2 1.5 50 1.5S98.5 23 98.5 50V124Z';
 
 /**
+ * The box a painted portrait fills (painted-portrait S1): the niche's own view box. `tools/art/portrait` maps each
+ * painting into it by its eyes, onto the drawn eyes, so the bust's anchors fall on the painting.
+ */
+export const PORTRAIT_FRAME = { x: 0, y: 0, width: 100, height: 124 } as const;
+
+/** Where the character's bust stands in the niche: its 100-unit box, enlarged and lowered under the arch. */
+const CHARACTER_PLACE = 'translate(-10 10) scale(1.2)';
+
+/** The night's light the painted portrait takes in the dark theme (painted-portrait S3), the painted walker's own, computed once. */
+const NIGHT = gradeMatrix(HOUR_GRADES.night);
+
+/**
  * A painted panel portrait of the era (M11 S1-S2): a figure under a round arch, its field the sky
  * for the character and lamplight for the scribe, clipped to the arch, with a molding along it. It
  * is decoration, hidden from screen readers; the clip's id is unique in the window, so two open views
  * never share it. A painting of the figure (letter-art S2) lies over the drawn one under the arch, one
- * image per theme, and the stylesheet shows the current theme's.
+ * image per theme, and the stylesheet shows the current theme's. A painted figure (painted-portrait S1)
+ * takes the drawn figure's place instead, in both themes: `children` lies under it and `over` over it, both
+ * where the drawn figure stands, and the niche defines the night's filter the stylesheet lays on its pictures in
+ * the dark theme (S3), as on the painted walker: a drawn object keeps the dark theme's own colours.
  */
-function Niche({ who, place, painting = null, children }: { readonly who: 'character' | 'scribe'; readonly place: string; readonly painting?: PortraitPaintingView | null; readonly children: ReactNode }) {
+function Niche({
+	who,
+	place,
+	painting = null,
+	figure = null,
+	over = null,
+	children,
+}: {
+	readonly who: 'character' | 'scribe';
+	readonly place: string;
+	readonly painting?: PortraitPaintingView | null;
+	readonly figure?: string | null;
+	readonly over?: ReactNode;
+	readonly children: ReactNode;
+}) {
 	const clip = `dromos-portrait-${who}-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+	const painted = figure !== null;
 	return (
-		<svg className={`dromos-portrait-art is-niche is-${who}`} viewBox="0 0 100 124" aria-hidden="true" focusable="false">
+		<svg
+			className={`dromos-portrait-art is-niche is-${who}${painted ? ' has-painted-figure' : ''}`}
+			viewBox="0 0 100 124"
+			aria-hidden="true"
+			focusable="false"
+			style={painted ? ({ '--dromos-portrait-night': `url(#${clip}-night)` } as CSSProperties) : undefined}
+		>
 			<defs>
 				<clipPath id={clip}>
 					<path d={ARCH} />
 				</clipPath>
+				{painted ? (
+					<filter id={`${clip}-night`} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+						<feColorMatrix type="matrix" values={NIGHT} />
+					</filter>
+				) : null}
 			</defs>
 			<path className="dromos-portrait-frame" d={FRAME} />
 			<path className="dromos-portrait-field" d={ARCH} />
 			<g clipPath={`url(#${clip})`}>
 				<g transform={place}>{children}</g>
+				{painted ? <image className="dromos-portrait-figure" href={figure} x={PORTRAIT_FRAME.x} y={PORTRAIT_FRAME.y} width={PORTRAIT_FRAME.width} height={PORTRAIT_FRAME.height} /> : null}
+				{painted ? <g transform={place}>{over}</g> : null}
 				{painting?.light ? <PaintedFigure theme="light" href={painting.light} /> : null}
 				{painting?.dark ? <PaintedFigure theme="dark" href={painting.dark} /> : null}
 			</g>
@@ -39,12 +83,21 @@ function Niche({ who, place, painting = null, children }: { readonly who: 'chara
 
 /**
  * The character's portrait on the plaque (M11 S1): the figure under his arch at the stage he has
- * reached, from the young runner of the road to the sage, with the objects of his highest skills.
+ * reached, from the young runner of the road to the sage, with the objects of his highest skills. With
+ * `painting`, the user's portrait of that stage (painted-portrait S1) takes the drawn bust's place, and his
+ * objects keep their spots on it (S2); a stage without its painting keeps the drawn bust (S4).
  */
-export function CharacterPortrait({ avatar }: { readonly avatar: AvatarView }) {
+export function CharacterPortrait({ avatar, painting = null }: { readonly avatar: AvatarView; readonly painting?: WalkerPaintingView | null }) {
+	if (painting === null) {
+		return (
+			<Niche who="character" place={CHARACTER_PLACE}>
+				<Bust avatar={avatar} />
+			</Niche>
+		);
+	}
 	return (
-		<Niche who="character" place="translate(-10 10) scale(1.2)">
-			<Bust avatar={avatar} />
+		<Niche who="character" place={CHARACTER_PLACE} figure={painting.src} over={<PaintedBustObjects avatar={avatar} paintings={painting.objects} />}>
+			<PaintedBustObjects avatar={avatar} paintings={painting.objects} under />
 		</Niche>
 	);
 }
