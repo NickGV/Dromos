@@ -1,6 +1,6 @@
 # Art tools
 
-These scripts turn generated paintings into the files Dromos reads from `Dromos/Arte/` ([docs/own-art.md](../../docs/own-art.md)). They key out flat green and magenta backgrounds, fit the painted walker and his objects into the walker's shared frames, check a landscape's road against the game's road, render seamless loops with soft motion, and measure what a loop costs in CPU.
+These scripts turn generated paintings into the files Dromos reads from `Dromos/Arte/` ([docs/own-art.md](../../docs/own-art.md)). They key out flat green and magenta backgrounds, fit the painted walker and his objects into the walker's shared frames, lay the plaque's painted portraits in the niche by their eyes, check a landscape's road against the game's road, render seamless loops with soft motion, and measure what a loop costs in CPU.
 
 None of them is part of the plugin: the plugin bundle builds from `src/main.ts` only, so nothing here ships.
 
@@ -22,6 +22,8 @@ None of them is part of the plugin: the plugin bundle builds from `src/main.ts` 
 | | `measure.cjs` | Measures the drawn walker and objects (`prep.py` runs it) | Node, Chrome |
 | | `overlay.cjs` | Lays each prepared stage over its drawn figure, to check the fit | Node, Chrome |
 | | `satchel.py` | Lends the runner's satchel and strap to another stage painting | Pillow |
+| `portrait/` | `guides.cjs` | Renders the plaque's portrait guides and measures the niche from the plugin's code | Node, Chrome |
+| | `prep.py` | Keys the portrait paintings and lays them in the niche by their eyes | Pillow, OpenCV, cwebp |
 | `landscape/` | `guides.cjs` | Renders the landscape's layout guides from the plugin's code | Node, Chrome |
 | | `road.py` | Draws the game's road and landmarks over a landscape painting | Pillow |
 | `motion/` | `motion.py` + `presets/` | Renders a seamless loop with soft motion from a painting | numpy, OpenCV, Pillow, ffmpeg |
@@ -41,11 +43,11 @@ The `.tsx` files next to `guides.cjs` and `screens.cjs` are harnesses. They impo
 |---|---|---|
 | Node and the repository's packages | every `.cjs` tool (esbuild, React) | `npm install` in the repository, as for the plugin |
 | Python 3 with Pillow | keying, walker, road | the venv below |
-| numpy and OpenCV (`opencv-python-headless`) | `motion/*.py` | the venv below |
+| numpy and OpenCV (`opencv-python-headless`, below 5: OpenCV 5 dropped the Haar cascades) | `motion/*.py`, `portrait/prep.py` | the venv below |
 | ffmpeg with libvpx (VP8) | `motion.py`, `sheet.py` | your system's ffmpeg package; or a Playwright ffmpeg build that has VP8 (some recent ones only have VP9, and the tools skip those) |
 | Chrome or Chromium | every `.cjs` tool | an installed Chrome, or `npx playwright install chromium` |
 | `playwright-core` | every `.cjs` tool | `npm install -g playwright-core`, or point `PLAYWRIGHT_CORE` at an existing copy |
-| `cwebp` (libwebp's tools) | `prep.py`, exporting paintings | your system's `webp` package |
+| `cwebp` (libwebp's tools) | both `prep.py`, exporting paintings | your system's `webp` package |
 
 The Python venv, once:
 
@@ -151,6 +153,36 @@ From the runner to the traveller, the walker carries a satchel on a strap, and t
 
 3. **Prepare again:** run `prep.py`, which re-keys only the changed stage, then `overlay.cjs`.
 
+## The plaque's portraits
+
+The prompts and the frame are in [docs/own-art.md, portrait](../../docs/own-art.md#portrait-the-painted-portrait-on-the-plaque). Each portrait is painted from its guide and the walker painting of the same stage.
+
+1. **Guides and the work folder:**
+
+   ```bash
+   node tools/art/portrait/guides.cjs <work>/portrait          # --no-shots: only portrait-set.json
+   ```
+
+   It writes `pages/`, `portrait-set.json` (the stage order, the niche's box, the drawn eyes of each stage and the arch's opening row by row, measured in Chrome) and `guides/guide-<stage>.png` (1000 × 1240), the same images as `docs/own-art/portrait/`.
+
+2. **Paint** each stage, then **drop the raw images** into `<work>/portrait/in/`, named by stage id like the walker's (`runner.jpeg` to `sage.jpeg`; `.jpg` or `.png` too).
+3. **Prepare:**
+
+   ```bash
+   python -I tools/art/portrait/prep.py <work>/portrait
+   ```
+
+   It keys each painting at full size (`key()` from `keying/key_green.py`), finds its eyes with OpenCV's Haar cascades, scales and shifts it so its eyes lie on the drawn eyes, and writes `out/portrait-<stage>.webp` (400 × 496, 4 px per unit) with `cwebp -q 85 -alpha_q 90`. A figure that runs off the painting's bottom but would end above the niche's base grows around the eyes until it reaches it. Each mapping goes to `report.json` and stdout.
+
+4. **Check:**
+   - [ ] No `warning:` lines. A warning means the painting's own edge shows inside the arch as a straight cut: repaint with more margin around him.
+   - [ ] `report.json`: `eyesFrom` is `detected` and `grownToBase` stays near 1 (the set so far: 1.00 to 1.09).
+   - [ ] Each webp in a browser: the eyes level and in the niche's middle, no green halo.
+
+   When the eyes are not found, or land on something else, give them by hand in `<work>/portrait/eyes.json`, `{"<stage>": [[x, y], [x, y]]}` in the raw painting's pixels, and run `prep.py` again.
+
+5. **Place them:** copy `out/*.webp` into `<vault>/Dromos/Arte/`.
+
 ## Loops with motion
 
 A loop is a short, seamless WebM that plays over its painting: `<scene>-<theme>.webm` beside `<scene>-<theme>.webp` ([docs/own-art.md, Videos](../../docs/own-art.md#videos)). `motion.py` renders one from the painting and a preset. Frame 0 is the painting and the last frame flows into the first, and nothing moves over what Dromos draws on top.
@@ -222,14 +254,15 @@ For reference ([odd/tasks/landscape-art.md](../../odd/tasks/landscape-art.md), L
 
 ## Regenerating the layout guides
 
-Render the guides again when the drawing they come from changes: `Landscape.tsx`, `WalkerFigure.tsx`, `SkillObject.tsx`, the stage looks, or the scene's styles in `styles.css`.
+Render the guides again when the drawing they come from changes: `Landscape.tsx`, `WalkerFigure.tsx`, `SkillObject.tsx`, `Portrait.tsx`, `Bust.tsx`, the stage looks, or the scene's styles in `styles.css`.
 
 ```bash
 node tools/art/landscape/guides.cjs <work>/guides     # -> landscape-guide-light.png, landscape-guide-dark.png (3840 x 1200)
 node tools/art/walker/guides.cjs <work>/walker        # -> guides/guide-<stage>.png (1000 x 1500), guides/objects-guide.png
+node tools/art/portrait/guides.cjs <work>/portrait    # -> guides/guide-<stage>.png (1000 x 1240)
 ```
 
 - [ ] The run reports no page errors.
-- [ ] The landscape guide has no walker, gate or campfire; the walker guides carry no objects.
+- [ ] The landscape guide has no walker, gate or campfire; the walker and portrait guides carry no objects.
 
-To update the published guides, copy the PNGs over `docs/own-art/landscape-guide-*.png` and `docs/own-art/walker/`. A painting made from an older guide stays valid as long as the road and the walker's pose did not move.
+To update the published guides, copy the PNGs over `docs/own-art/landscape-guide-*.png`, `docs/own-art/walker/` and `docs/own-art/portrait/`. A painting made from an older guide stays valid as long as the road and the walker's pose did not move.
