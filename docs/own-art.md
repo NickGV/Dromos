@@ -11,7 +11,7 @@ The first scenes are the Library's **wall** (behind the alcoves) and **desk** (b
 - At night, from 21:00 to 05:00, the light theme shows the dark painting and its loop of the Library's scenes (wall, desk, shelf, archive, and a book's or resource's card over the desk) and of the Shop's stall, as the landscape shows its night. The cards, plates, text and buttons keep the light theme. A scene with only a light painting keeps it at night. Esdras's portrait keeps to its theme.
 - The landscape also takes `Dromos/Arte/landscape-dawn.<ext>` and `Dromos/Arte/landscape-dusk.<ext>`, for the light theme's dawn and dusk ([landscape](#landscape-the-countryside-above-every-screen)).
 - The walker on the road takes `Dromos/Arte/walker-<stage>.<ext>`, one per stage of life, and `Dromos/Arte/object-<skill>.<ext>`, one per skill's object, by the same rules and with no theme in the name ([walker](#walker-the-painted-walker-on-the-road)).
-- The plaque's portrait takes `Dromos/Arte/portrait-<stage>.<ext>`, one per stage of life, by the same rules and with no theme in the name, and wears the walker's `object-<skill>` paintings ([portrait](#portrait-the-painted-portrait-on-the-plaque)).
+- The plaque's portrait takes `Dromos/Arte/portrait-<stage>.<ext>`, one per stage of life, by the same rules and with no theme in the name, and wears the walker's `object-<skill>` paintings. Beside each, `portrait-<stage>-lamp.<ext>` is its lantern's light at night, which tools/art makes for you ([portrait](#portrait-the-painted-portrait-on-the-plaque)).
 - While a painting is there, it replaces the scene's drawing: the lamp, the ink pot, and the archive's window and worktable come from the painting, which is why the prompts ask for them. Text and buttons stay on their parchment panels.
 - Dromos looks for the files when Home, the Library or the Shop opens and on **Sync**, so a painting you add shows after the next **Sync**. Obsidian serves them from the vault (`Vault.getResourcePath`): they sync to your phone with the vault, and the plugin carries none.
 
@@ -540,9 +540,16 @@ The stage card shows them too: its big bust and the road's twelve small niches.
 - **The objects** are the walker's: the skills' objects take their spots on the painted bust from the same
   `object-<skill>` paintings, and an object without its painting is drawn there. The shield on his back lies
   under the portrait, every other object over it. The two objects held up in his raised hand, the wax tablet
-  and the scroll of the Law, come with the drawn hand that holds them.
+  and the scroll of the Law, come with the drawn hand that holds them, or with your painting of that hand.
+- **The raised hand:** `portrait-hand-<skill>.<ext>`, for `cronista` (the wax tablet) and `exegeta` (the scroll
+  of the Law), is his raised left hand painted holding that object, in place of the drawn hand and object on a
+  painted portrait. It is the same hand at every stage. A drawn bust keeps its drawn hand.
 - **Both themes:** the niche keeps its drawn sky, and the portrait shows over it in both themes. In the dark
   theme Dromos tints the portrait and its painted objects with the night's light, the painted walker's.
+- **The lantern at night:** `portrait-<stage>-lamp.<ext>` is the light of that portrait's painted lantern, in
+  the portrait's own box: its glass lit warm and a soft halo around it. In the dark theme it lies over the
+  portrait, as the drawn bust's lantern glows. You do not paint it: `portrait/prep.py` finds the lantern on
+  your painting and writes it. Without it the painted lantern stays unlit.
 - **What is missing stays drawn:** a stage without its portrait keeps the drawn bust with its drawn objects.
   Without any portrait the plaque is exactly as before.
 
@@ -552,7 +559,7 @@ unit. The painting is keyed out of its green and scaled uniformly so that its ey
 point between them on (50, 58.24) and 13.92 units apart, so every spot of the drawn bust falls on the painted
 head and shoulders. A painting whose figure runs off its bottom but would end above the niche's base grows
 around the eyes just enough to reach it. [tools/art](../tools/art/README.md#the-plaques-portraits) does all of
-this with `portrait/prep.py`, which finds the eyes on its own.
+this with `portrait/prep.py`, which finds the eyes on its own, and the lantern's glass for its light at night.
 
 **How to paint them.** For each stage, in a new chat, attach first its guide,
 `docs/own-art/portrait/guide-<stage>.png` (the plugin's own bust of that stage, without objects, at
@@ -583,6 +590,34 @@ MUST NOT SHOW: any other person, any arch, frame or landscape, any lettering or 
 | `counsellor` | About 50: dark hair going grey at the temples, a full beard streaked with grey, one line on his brow, the rust-red himation, a rolled scroll in his hand as in the first image. |
 | `elder` | About 65: thinning grey hair, a grey beard, two lines on his brow, the rust-red himation, a rolled scroll in his hand as in the first image. |
 | `sage` | About 80: white hair around a bald crown, a long white beard, two lines on his brow, a calm and kind face, the rust-red mantle with an ochre border, a rolled scroll in his hand as in the first image. |
+
+**How to paint the raised hand.** The hand's file is not laid by the eyes but in its own frame, 32 × 48 units of
+the bust around the held object, from above the object down to where the sleeve runs off behind the level
+medallion: a transparent WebP of 256 × 384 px. For each of the two, in a new chat, attach first its guide,
+`docs/own-art/portrait/hand-<skill>.png` (the plugin's own raised hand holding that object, 20 px per unit), then
+your `object-<skill>` painting, then one of your portraits for the skin, the sleeve and the style, and paste its
+prompt alone. [tools/art](../tools/art/README.md#the-plaques-portraits) lays it in the frame as painted from the
+guide, with its sleeve on the drawn sleeve.
+
+`hand-cronista`, the wax tablet:
+
+```text
+SUBJECT: the raised left forearm and hand of the man in the THIRD attached image, holding up the wax writing tablet of the SECOND attached image: two small wooden leaves side by side with dark wax inside, and a thin stylus, exactly that object. Framed exactly as in the FIRST attached image: the hand in the same place and at the same size, its fingers in front of the lower edge of the tablet, the tablet just above the hand, and the forearm in a rust-red sleeve coming straight up from the bottom edge. The same skin and the same rust-red cloth as the man in the THIRD image. Only the forearm, the hand and the tablet.
+STYLE: paint it exactly like the THIRD attached image: the same soft painterly gouache, gentle brushwork, warm muted palette and soft daylight from the upper left. Paint no outlines: the guide's lines are not part of the painting.
+BACKGROUND: one flat, uniform, pure green colour (#00FF00) filling the whole image, with no gradient, no frame, no shadow and no texture. Keep the edges clean against it, and use no green anywhere on the hand, the sleeve or the tablet.
+COMPOSITION: vertical, 2:3, cropped as the FIRST image is: the tablet in the upper half, the sleeve running off the bottom edge, empty green around them.
+MUST NOT SHOW: any face, body or other person, any other object, any frame, any lettering or labels.
+```
+
+`hand-exegeta`, the scroll of the Law:
+
+```text
+SUBJECT: the raised left forearm and hand of the man in the THIRD attached image, holding up the scroll of the SECOND attached image: a scroll of pale parchment rolled on two wooden rods with round knobs at both ends, tied around its middle with a leather band, exactly that object. Framed exactly as in the FIRST attached image: the hand in the same place and at the same size, its fingers in front of the lower part of the scroll, the scroll rising above the hand, and the forearm in a rust-red sleeve coming straight up from the bottom edge. The same skin and the same rust-red cloth as the man in the THIRD image. Only the forearm, the hand and the scroll.
+STYLE: paint it exactly like the THIRD attached image: the same soft painterly gouache, gentle brushwork, warm muted palette and soft daylight from the upper left. Paint no outlines: the guide's lines are not part of the painting.
+BACKGROUND: one flat, uniform, pure green colour (#00FF00) filling the whole image, with no gradient, no frame, no shadow and no texture. Keep the edges clean against it, and use no green anywhere on the hand, the sleeve or the scroll.
+COMPOSITION: vertical, 2:3, cropped as the FIRST image is: the scroll in the upper half, the sleeve running off the bottom edge, empty green around them.
+MUST NOT SHOW: any face, body or other person, any other object, any frame, any lettering or labels.
+```
 
 ## Videos
 

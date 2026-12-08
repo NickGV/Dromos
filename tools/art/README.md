@@ -23,7 +23,7 @@ None of them is part of the plugin: the plugin bundle builds from `src/main.ts` 
 | | `overlay.cjs` | Lays each prepared stage over its drawn figure, to check the fit | Node, Chrome |
 | | `satchel.py` | Lends the runner's satchel and strap to another stage painting | Pillow |
 | `portrait/` | `guides.cjs` | Renders the plaque's portrait guides and measures the niche from the plugin's code | Node, Chrome |
-| | `prep.py` | Keys the portrait paintings and lays them in the niche by their eyes | Pillow, OpenCV, cwebp |
+| | `prep.py` | Keys the portrait paintings, lays them in the niche by their eyes and writes each lantern's light; lays the raised hands in their frame | Pillow, OpenCV, cwebp |
 | `landscape/` | `guides.cjs` | Renders the landscape's layout guides from the plugin's code | Node, Chrome |
 | | `road.py` | Draws the game's road and landmarks over a landscape painting | Pillow |
 | `motion/` | `motion.py` + `presets/` | Renders a seamless loop with soft motion from a painting | numpy, OpenCV, Pillow, ffmpeg |
@@ -163,25 +163,31 @@ The prompts and the frame are in [docs/own-art.md, portrait](../../docs/own-art.
    node tools/art/portrait/guides.cjs <work>/portrait          # --no-shots: only portrait-set.json
    ```
 
-   It writes `pages/`, `portrait-set.json` (the stage order, the niche's box, the drawn eyes of each stage and the arch's opening row by row, measured in Chrome) and `guides/guide-<stage>.png` (1000 × 1240), the same images as `docs/own-art/portrait/`.
+   It writes `pages/`, `portrait-set.json` (the stage order, the niche's box, the drawn eyes of each stage and the arch's opening row by row; for the raised hand, its frame, each drawn hand's box, where its sleeve leaves the frame and where the hand stands in the niche, all measured in Chrome), `guides/guide-<stage>.png` (1000 × 1240) and `guides/hand-<skill>.png` (640 × 960), the same images as `docs/own-art/portrait/`.
 
-2. **Paint** each stage, then **drop the raw images** into `<work>/portrait/in/`, named by stage id like the walker's (`runner.jpeg` to `sage.jpeg`; `.jpg` or `.png` too).
+2. **Paint** each stage, then **drop the raw images** into `<work>/portrait/in/`, named by stage id like the walker's (`runner.jpeg` to `sage.jpeg`; `.jpg` or `.png` too), and the raised hands as `hand-cronista.jpeg` and `hand-exegeta.jpeg`.
 3. **Prepare:**
 
    ```bash
    python -I tools/art/portrait/prep.py <work>/portrait
    ```
 
-   It keys each painting at full size (`key()` from `keying/key_green.py`), finds its eyes with OpenCV's Haar cascades, scales and shifts it so its eyes lie on the drawn eyes, and writes `out/portrait-<stage>.webp` (400 × 496, 4 px per unit) with `cwebp -q 85 -alpha_q 90`. A figure that runs off the painting's bottom but would end above the niche's base grows around the eyes until it reaches it. Each mapping goes to `report.json` and stdout.
+   It keys each painting at full size (`key()` from `keying/key_green.py`), finds its eyes with OpenCV's Haar cascades, scales and shifts it so its eyes lie on the drawn eyes, and writes `out/portrait-<stage>.webp` (400 × 496, 4 px per unit) with `cwebp -q 85 -alpha_q 90`. A figure that runs off the painting's bottom but would end above the niche's base grows around the eyes until it reaches it.
+
+   Each raised hand is keyed and laid in its frame as painted from its guide: the painting's width on the frame's width, its bottom (where the sleeve runs off) on the frame's bottom, shifted sideways so the sleeve's centre there lies on the drawn sleeve's. It writes `out/portrait-hand-<skill>.webp` (256 × 384, 8 px per unit) and `probe/hand-<skill>.png`, the hand over the runner's prepared portrait where the niche lays it.
+
+   Then it finds the lantern's glass on the prepared portrait, in the upper left, left of the face: the brightest pane that stands out most from what surrounds it (the glass in its dark frame, where a highlight of hair or skin sits among light pixels), with the pane beside it, grown to the whole glass up to the frame. It writes `out/portrait-<stage>-lamp.webp`, the glass lit warm with its brushwork and a soft halo in the dark theme's lamp colour, and `probe/lamp-<stage>.png`, that light over the darkened portrait. Each mapping and lantern goes to `report.json` and stdout.
 
 4. **Check:**
-   - [ ] No `warning:` lines. A warning means the painting's own edge shows inside the arch as a straight cut: repaint with more margin around him.
+   - [ ] No `WARNING` lines. One about an edge means the painting's own edge shows inside the arch as a straight cut: repaint with more margin around him. One about the lantern means no glass was found.
    - [ ] `report.json`: `eyesFrom` is `detected` and `grownToBase` stays near 1 (the set so far: 1.00 to 1.09).
    - [ ] Each webp in a browser: the eyes level and in the niche's middle, no green halo.
+   - [ ] Each `probe/lamp-<stage>.png`: the whole glass lit inside its frame, nothing else lit, the halo centred on the lantern.
+   - [ ] Each `probe/hand-<skill>.png`: the hand raised beside his shoulder at about the drawn hand's size, its sleeve going down out of the picture; in `report.json` its `box` near its `drawnBox` and no `cutAt`.
 
-   When the eyes are not found, or land on something else, give them by hand in `<work>/portrait/eyes.json`, `{"<stage>": [[x, y], [x, y]]}` in the raw painting's pixels, and run `prep.py` again.
+   When the eyes are not found, or land on something else, give them by hand in `<work>/portrait/eyes.json`, `{"<stage>": [[x, y], [x, y]]}` in the raw painting's pixels, and run `prep.py` again. When the light lands off the lantern, point at the lantern in `<work>/portrait/lamps.json`, `{"<stage>": [x, y]}` in the niche's units (the out file's pixels divided by 4), and the search looks only around that point; `{"<stage>": null}` writes no light for that stage.
 
-5. **Place them:** copy `out/*.webp` into `<vault>/Dromos/Arte/`.
+5. **Place them:** copy `out/*.webp` into `<vault>/Dromos/Arte/`, the portraits, their `-lamp` lights and the raised hands.
 
 ## Loops with motion
 
@@ -259,10 +265,10 @@ Render the guides again when the drawing they come from changes: `Landscape.tsx`
 ```bash
 node tools/art/landscape/guides.cjs <work>/guides     # -> landscape-guide-light.png, landscape-guide-dark.png (3840 x 1200)
 node tools/art/walker/guides.cjs <work>/walker        # -> guides/guide-<stage>.png (1000 x 1500), guides/objects-guide.png
-node tools/art/portrait/guides.cjs <work>/portrait    # -> guides/guide-<stage>.png (1000 x 1240)
+node tools/art/portrait/guides.cjs <work>/portrait    # -> guides/guide-<stage>.png (1000 x 1240), guides/hand-<skill>.png (640 x 960)
 ```
 
 - [ ] The run reports no page errors.
-- [ ] The landscape guide has no walker, gate or campfire; the walker and portrait guides carry no objects.
+- [ ] The landscape guide has no walker, gate or campfire; the walker and portrait guides carry no objects, and each hand guide holds its one object.
 
 To update the published guides, copy the PNGs over `docs/own-art/landscape-guide-*.png`, `docs/own-art/walker/` and `docs/own-art/portrait/`. A painting made from an older guide stays valid as long as the road and the walker's pose did not move.

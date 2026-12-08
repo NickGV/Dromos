@@ -3,7 +3,7 @@ import { NO_WALKER_ART, STAGE_IDS, type StageEvidence, type StageId, type StageR
 import { plural, type MessageKey, type Translator } from '../../i18n';
 import type { AvatarView } from './avatar';
 import { longDate } from './dates';
-import { bustArtView, type WalkerPaintingView } from './walkerArtView';
+import { bustArtView, type BustPaintingView } from './walkerArtView';
 
 const STAGE_NAMES: Readonly<Record<StageId, MessageKey>> = {
 	runner: 'stages.name.runner',
@@ -61,7 +61,7 @@ export interface StageCellView {
 	/** The stage's bust: the current one carries the figure's objects, the others none. */
 	readonly avatar: AvatarView;
 	/** The user's portrait of the stage (painted-portrait S1), with the bust's objects; `null`, the drawn bust. */
-	readonly painting: WalkerPaintingView | null;
+	readonly painting: BustPaintingView | null;
 }
 
 /** What comes after the stage reached: the next stage's requirements, or, at the last stage, the road complete with its own. */
@@ -76,7 +76,7 @@ export interface StageCardView {
 	/** The big bust: the figure at the stage reached. */
 	readonly avatar: AvatarView;
 	/** The user's portrait of the stage reached (painted-portrait S1), with the figure's objects; `null`, the drawn bust. */
-	readonly painting: WalkerPaintingView | null;
+	readonly painting: BustPaintingView | null;
 	/** "Etapa 1 de 12". */
 	readonly kicker: string;
 	/** The stage's name, the card's title. */

@@ -31,7 +31,7 @@ describe('LoadSceneArt: the paintings for the scenes (own-art S1, S4)', () => {
 			{ name: 'walker-runner.webp', url: 'app://vault/walker-runner.webp' },
 			{ name: 'object-atleta.png', url: 'app://vault/object-atleta.png' },
 		];
-		expect(load.walker(['atleta'])).toEqual({ stages: { runner: 'app://vault/walker-runner.webp' }, portraits: {}, objects: { atleta: 'app://vault/object-atleta.png' } });
+		expect(load.walker(['atleta'])).toEqual({ stages: { runner: 'app://vault/walker-runner.webp' }, portraits: {}, lamps: {}, hands: {}, objects: { atleta: 'app://vault/object-atleta.png' } });
 
 		const failing: PaintingSource = {
 			list: () => {

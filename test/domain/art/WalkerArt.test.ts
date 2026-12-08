@@ -23,6 +23,8 @@ describe('walkerArtFrom: the painted walker in the art folder (landscape-art S9)
 		expect(art).toEqual({
 			stages: { runner: url('walker-runner.webp'), sage: url('Walker-Sage.JPG'), elder: url('walker-elder.jpeg') },
 			portraits: {},
+			lamps: {},
+			hands: {},
 			objects: { atleta: url('object-atleta.png'), centinela: url('OBJECT-Centinela.WEBP') },
 		});
 	});
@@ -34,7 +36,7 @@ describe('walkerArtFrom: the painted walker in the art folder (landscape-art S9)
 		);
 
 		expect(art).toEqual(NO_WALKER_ART);
-		expect(walkerArtFrom([], OBJECTS)).toEqual({ stages: {}, portraits: {}, objects: {} });
+		expect(walkerArtFrom([], OBJECTS)).toEqual({ stages: {}, portraits: {}, lamps: {}, hands: {}, objects: {} });
 	});
 
 	it('finds only the objects it is asked for', () => {
@@ -59,7 +61,25 @@ describe('walkerArtFrom: the painted portraits in the art folder (painted-portra
 		expect(NO_WALKER_ART.portraits).toEqual({});
 	});
 
+	it('finds each portrait\'s lantern light, portrait-<stage>-lamp, by the same rules, apart from the portraits (portrait-lantern S1)', () => {
+		const art = walkerArtFrom([file('portrait-runner-lamp.png'), file('portrait-runner-lamp.webp'), file('Portrait-Sage-Lamp.JPG'), file('portrait-runner.webp'), file('portrait-elder-lamp.webp')], OBJECTS);
+
+		expect(art.lamps).toEqual({ runner: url('portrait-runner-lamp.webp'), sage: url('Portrait-Sage-Lamp.JPG'), elder: url('portrait-elder-lamp.webp') });
+		expect(art.portraits).toEqual({ runner: url('portrait-runner.webp') });
+		expect(walkerArtFrom([file('portrait-nobody-lamp.webp'), file('portrait-lamp.webp'), file('portrait-runner-lamp.gif'), file('walker-runner-lamp.webp')], OBJECTS).lamps).toEqual({});
+		expect(NO_WALKER_ART.lamps).toEqual({});
+	});
+
+	it('finds the portrait\'s raised hand holding a skill\'s object, portrait-hand-<skill>, by the same rules, for the skills it is asked for (portrait-lantern-hand S2)', () => {
+		const art = walkerArtFrom([file('portrait-hand-lector.png'), file('portrait-hand-lector.webp'), file('Portrait-Hand-Atleta.JPG'), file('portrait-hand-maestro.webp'), file('object-lector.webp')], OBJECTS);
+
+		expect(art.hands).toEqual({ lector: url('portrait-hand-lector.webp'), atleta: url('Portrait-Hand-Atleta.JPG') });
+		expect(art.objects).toEqual({ lector: url('object-lector.webp') });
+		expect(walkerArtFrom([file('portrait-hand.webp'), file('portrait-hand-lector.gif'), file('hand-lector.webp')], OBJECTS).hands).toEqual({});
+		expect(NO_WALKER_ART.hands).toEqual({});
+	});
+
 	it('leaves the portraits to the character, so the scenes ignore them', () => {
-		expect(sceneArtFrom([file('portrait-runner.webp')])).toEqual(NO_SCENE_ART);
+		expect(sceneArtFrom([file('portrait-runner.webp'), file('portrait-runner-lamp.webp'), file('portrait-hand-lector.webp')])).toEqual(NO_SCENE_ART);
 	});
 });

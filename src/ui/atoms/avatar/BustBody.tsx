@@ -168,6 +168,18 @@ export function BustRightHand({ look }: { readonly look: StageLook }) {
 }
 
 /**
+ * The box a painted raised hand is drawn in (portrait-lantern-hand S2), in the hand's own units around the held
+ * object's origin, as `HoldingHand` draws: from above the object down to the end of the drawn sleeve, behind the
+ * level medallion. `tools/art/portrait` maps each painting into it onto the drawn hand.
+ */
+export const HAND_FRAME = { x: -18, y: -14.6, width: 32, height: 48 } as const;
+
+/** The raised hand as the user painted it with the object it holds (`portrait-hand-<skill>`), in place of the drawn hand and object. */
+export function PaintedHand({ id, src }: { readonly id: string; readonly src: string }) {
+	return <image className={`dromos-portrait-hand is-${id}`} href={src} x={HAND_FRAME.x} y={HAND_FRAME.y} width={HAND_FRAME.width} height={HAND_FRAME.height} />;
+}
+
+/**
  * His left hand raised at the upper right, where the level medallion leaves the sky clear, holding up
  * a skill's object; its sleeve runs down behind the medallion. Drawn around the object's origin.
  */
