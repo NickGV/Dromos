@@ -18,7 +18,7 @@ Branch: `feat/portrait-lantern-hand`. Delivery: merge into main, release on the 
 | T1 | S1 (prep.py finds the lantern and writes its light; the niche shows it at night; docs) | inline (one behavior: tools, code, docs) | done | `d80b78f`; L3 |
 | T2 | S2 (code, tools, guides, docs, the kit) | inline (one behavior) | done | `528d3ac`; L5 |
 | T3 | S2 (the user's two hand paintings: prepare, check, place in the vault) | inline | pending, on the user's paintings | |
-| T4 | release | inline | pending, on the user's go-ahead | |
+| T4 | release (0.32.0: the lantern and the hand's code; the hands wait on T3) | inline | done | `e025f8c`; L6 |
 
 ## Log
 
@@ -38,3 +38,4 @@ Branch: `feat/portrait-lantern-hand`. Delivery: merge into main, release on the 
   - **The kit:** `~/Downloads/dromos-mano/`: `guias/1-tablilla.png`, `2-rollo.png`; `referencias/1-tablilla.png`, `2-rollo.png` (the user's painted objects on white) and `retrato.jpeg` (the student's raw portrait); `prompts.md`. The same prompts are in `docs/own-art.md`.
   - **Checks:** RED observed (7 failing), then 197 files and 2727 tests pass; lint 0 errors (4 old warnings); build passes. Differential against main: without lamp or hand files the 72 portraits render byte for byte the same (305,004 bytes, the tablet in 24 of them).
   - Risk: none (additive files and fields; no change without them).
+- **L6** (2026-12-07, user): to "puedo mergear el farol (T1) y sacar release", the user answered "si". Released 0.32.0 (`e025f8c`, merged into main): the lantern glows, and the hand code is in, inert until `portrait-hand-cronista` and `portrait-hand-exegeta` exist. T3 stays pending on the user's paintings and ships as a patch or minor when they arrive. Checks on the branch before merging: 197 files and 2727 tests pass, lint 0 errors, build passes.
