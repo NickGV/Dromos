@@ -10,7 +10,7 @@ export default class DromosPlugin extends Plugin {
 		// Before any await, so a plugin reload is not taken for Obsidian starting.
 		const atStartup = onStartup(this.app.workspace);
 		const started = performance.now();
-		const { home, settingTab, rebuildGame, settings, perfLog, viewLifecycle } = await createDromos(this);
+		const { home, settingTab, rebuildGame, settings, perfLog, viewLifecycle, showPerformanceReport } = await createDromos(this);
 		this.addSettingTab(settingTab);
 		this.registerView(VIEW_TYPE_DROMOS, (leaf) => new DromosView(leaf, home, viewLifecycle));
 
@@ -39,6 +39,12 @@ export default class DromosPlugin extends Plugin {
 			callback: () => {
 				void rebuildGame();
 			},
+		});
+
+		this.addCommand({
+			id: 'show-performance-report',
+			name: 'Show performance report',
+			callback: showPerformanceReport,
 		});
 
 		perfLog.pluginLoaded(performance.now() - started);

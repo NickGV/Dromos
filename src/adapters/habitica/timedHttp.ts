@@ -1,7 +1,7 @@
 import { HABITICA_BASE_URL } from './HabiticaClient';
 import type { HttpFunction } from './http';
 
-/** Where `timedHttp` reports each request; the application's `PerfLog` fits (adapters never import the application). */
+/** Where `timedHttp` reports each request; the application's `PerfLog` fits, and the HTTP adapter needs no more of it than this. */
 export interface RequestRecorder {
 	request(entry: { readonly method: string; readonly endpoint: string; readonly status: number | 'failed'; readonly ms: number }): void;
 }

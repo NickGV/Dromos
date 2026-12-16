@@ -651,4 +651,17 @@ export const en: Readonly<Record<MessageKey, string>> = {
 	'titles.writeFailed.none': 'Could not write Character.md. Your title did not change.',
 	'titles.news': 'Esdras granted you a title:',
 	'titles.news.open': 'See the titles',
+
+	'perf.title': 'Performance report',
+	'perf.measuring': 'Measuring…',
+	'perf.note': 'Nothing leaves this device. Copy the report only if you want to share it.',
+	'perf.progress.device': 'Reading the device…',
+	'perf.progress.frames': 'Sampling frames for 5 seconds. Keep this window open.',
+	'perf.progress.vault': 'Reading the vault {done}/{total}…',
+	'perf.progress.art': 'Decoding art {done}/{total}…',
+	'perf.progress.video': 'Loading a video…',
+	'perf.copy': 'Copy report',
+	'perf.copied': 'Report copied',
+	'perf.copyFailed': 'Could not copy the report',
+	'perf.failed': 'Could not measure. Close this window and try again.',
 };

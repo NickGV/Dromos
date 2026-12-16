@@ -14,3 +14,5 @@ export * from './openSettings';
 export * from './renderIcon';
 export * from './showNotice';
 export * from './webViewer';
+export * from './performanceProbe';
+export * from './PerformanceReportModal';

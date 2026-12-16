@@ -2,6 +2,12 @@
 
 All notable changes to Dromos are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Performance report**: the command **Show performance report** measures how Dromos behaves on the device you run it on and shows a text report you can copy, to find out why something feels slow on a phone or a tablet. It reports the device, the last plugin loads, the time each screen took to load, the Habitica requests (path with ids replaced, status and duration), the frames of the first seconds after the tab opens, the vault reads, the memory and decode time of each painting, and whether `.webm` video plays. It makes no Habitica request, writes nothing to your vault and sends nothing anywhere; it never includes your token, user ID, or note titles and paths. The modal is in English and Spanish, the report in English.
+
 ## [0.32.0] - 2026-12-07
 
 ### Added

@@ -13,7 +13,9 @@ import {
 	timedHttp,
 	type HabiticaCredentials,
 } from '../adapters/habitica';
-import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, DromosSettingTab, renderIcon, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, PluginSettingsStore, sampleFrames, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
+import type { ViewVisibility } from '../application/diagnostics/probeResults';
+import type { VaultReadProbe } from '../adapters/obsidian/performanceProbe';
+import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, DromosSettingTab, renderIcon, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, PerformanceReportModal, PluginSettingsStore, runPerformanceProbes, sampleFrames, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
 import {
 	artFolderPath,
 	notePathIn,
@@ -34,9 +36,9 @@ import {
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { frameStats, PerfLog, timedMethod, BuyOffer, BuyReward, CampaignState, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
+import { formatPerformanceReport, frameStats, PerfLog, timedMethod, BuyOffer, BuyReward, CampaignState, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
 import type { Settings } from '../ports';
-import type { ViewLifecycle } from '../ui/DromosView';
+import { VIEW_TYPE_DROMOS, type ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
 import { linkOutcomeView } from '../ui/presenters/linkOutcomeView';
 import { readingOutcomeView, readingTodo } from '../ui/presenters/readingView';
@@ -55,6 +57,8 @@ export interface Dromos {
 	readonly perfLog: PerfLog;
 	/** Told when the Dromos view opens and closes; it starts the first-5-seconds frame sample. */
 	readonly viewLifecycle: ViewLifecycle;
+	/** Opens the performance report: measures this device and shows the text to copy (perf-diagnostics S1). */
+	readonly showPerformanceReport: () => void;
 }
 
 /** How long the frames are sampled after the view opens (perf-diagnostics S2). */
@@ -148,8 +152,12 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const titles = new VaultTitleRepository(plugin.app, notePathIn(vaultFolder, titlesNotePath));
 	const gameState = new GameState();
 	// The user's paintings in `<Dromos folder>/Arte/` (own-art S1, shop-art S1): the Library's scenes and the Shop's stall, read on open and on Sync.
-	const sceneArt = new LoadSceneArt({ source: new VaultPaintingSource(plugin.app, notePathIn(vaultFolder, artFolderPath)) });
+	const paintingSource = new VaultPaintingSource(plugin.app, notePathIn(vaultFolder, artFolderPath));
+	const sceneArt = new LoadSceneArt({ source: paintingSource });
 	const skills = new VaultSkillRepository(plugin.app, vaultFolder);
+	const appNotes = new VaultAppNoteRepository(plugin.app);
+	// Not wrapped by `timedMethod`, so the report's own probe never lands in the use-case timings it prints.
+	const loadAvatar = new LoadAvatar({ characters: repository, skills, ledger, campaigns: campaignRepository, books, rules, clock });
 	const syncGame = new SyncGame({
 		skills,
 		ledger,
@@ -167,6 +175,48 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	// The view's own copy of the campaigns sync is timed; `sendDeps` keeps the original for `isDeleted` and `openTodos`.
 	const timedSyncCampaigns = timedMethod(syncCampaigns, 'execute', 'syncCampaigns', perfLog, now);
 	const viewLifecycle = createViewLifecycle(perfLog);
+	// The report's vault reads (S3) reuse the repositories above, each once; none of them touches Habitica.
+	const vaultReads: readonly VaultReadProbe[] = [
+		{ name: 'markdown files', run: () => Promise.resolve({ count: plugin.app.vault.getMarkdownFiles().length }) },
+		{
+			name: 'ledger rows',
+			run: async () => {
+				const { rows, unreadable } = await ledger.readAll();
+				return { count: rows.length, unreadable: unreadable.length };
+			},
+		},
+		{
+			name: 'skills',
+			run: async () => {
+				const { skills: listed, invalid } = await skills.list();
+				return { count: listed.length, unreadable: invalid.length };
+			},
+		},
+		{ name: 'campaigns active', run: async () => ({ count: (await campaignRepository.listActive()).length }) },
+		{ name: 'campaigns completed', run: async () => ({ count: (await campaignRepository.listCompleted()).length }) },
+		{ name: 'areas', run: async () => ({ count: (await campaignRepository.listAreas()).length }) },
+		{ name: 'books', run: async () => ({ count: (await books.list()).length }) },
+		{ name: 'resources', run: async () => ({ count: (await resources.list()).length }) },
+		{
+			name: 'app notes',
+			run: async () => {
+				const notes = await appNotes.read();
+				return { count: notes.kairos.length + notes.cheshbon.length };
+			},
+		},
+		{
+			name: 'avatar read (end to end)',
+			run: async () => {
+				await loadAvatar.read();
+				return { count: null };
+			},
+		},
+	];
+	const viewVisibility = (): ViewVisibility => {
+		const leaves = plugin.app.workspace.getLeavesOfType(VIEW_TYPE_DROMOS);
+		if (leaves.length === 0) return 'not open';
+		return leaves.some((leaf) => leaf.view.containerEl.isShown()) ? 'visible' : 'hidden';
+	};
 
 	return {
 		home: {
@@ -180,13 +230,13 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			syncGame: timedMethod(syncGame, 'execute', 'syncGame', perfLog, now),
 			gameSnapshot: () => gameState.snapshot(),
 			// The figure on the plaque and the road (M11 S1) and the stage card it opens (stage-card S1): the same notes the game reads, no request.
-			loadAvatar: timedMethod(new LoadAvatar({ characters: repository, skills, ledger, campaigns: campaignRepository, books, rules, clock }), 'read', 'loadAvatar.read', perfLog, now),
+			loadAvatar: timedMethod(loadAvatar, 'read', 'loadAvatar.read', perfLog, now),
 			openCard: createOpenCardModal(plugin.app),
 			// The titles (titles S5): read from the vault, no request; choosing one writes only `title` in Character.md.
 			loadTitles: timedMethod(new LoadTitles({ titles }), 'execute', 'loadTitles', perfLog, now),
 			chooseTitle: new ChooseTitle({ titles, characters: repository }),
 			// The card "Your week" (app-reports S1-S3): the notes Kairos and Cheshbon write, read by type, never written; no request.
-			loadWeekReport: timedMethod(new LoadWeekReport({ notes: new VaultAppNoteRepository(plugin.app), clock }), 'execute', 'loadWeekReport', perfLog, now),
+			loadWeekReport: timedMethod(new LoadWeekReport({ notes: appNotes, clock }), 'execute', 'loadWeekReport', perfLog, now),
 			dismissGameEvents: () => gameState.dismissEvents(),
 			takeGameAnnouncements: () => gameState.takeAnnouncements(),
 			notify: showNotice,
@@ -256,6 +306,15 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 		settings: () => settings,
 		perfLog,
 		viewLifecycle,
+		showPerformanceReport: () =>
+			new PerformanceReportModal(plugin.app, {
+				t: createTranslator(settings.language),
+				clipboard: new SystemClipboard(),
+				produce: async (progress, signal, win) => {
+					const probes = await runPerformanceProbes(win, { pluginVersion: plugin.manifest.version, paintings: () => paintingSource.list(), vaultReads, viewVisibility }, progress, signal);
+					return formatPerformanceReport({ generatedAt: clock.now().toISOString(), perf: perfLog.snapshot(), probes });
+				},
+			}).open(),
 		rebuildGame: async () => {
 			const outcome = await syncGame.rebuild();
 			showNotice(rebuildMessage(outcome, createTranslator(settings.language)));

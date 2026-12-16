@@ -63,8 +63,8 @@ The audit's open questions (L1) that the report must answer:
 
 | ID | Specs | Task | Route | Status | Commit |
 |---|---|---|---|---|---|
-| T1 | S2, S5 | Recording: perf log (application), timed use-case decorator, timed HTTP decorator with endpoint sanitizing, plugin-load persistence, view open/close and the first-5-s frame sampler; wired in `createDromos`, `main.ts`, `DromosView`. Tests for the pure parts. | delegated (context backstop) | pending | |
-| T2 | S1, S3, S4, S5, S6 | On-demand probes (device, video, art, vault reads, frames), the report formatter, the modal with Copy, the command, i18n en/es, README and CHANGELOG. Tests for the formatter and pure helpers. | delegated (context backstop, continuation of T1's writer) | pending | |
+| T1 | S2, S5 | Recording: perf log (application), timed use-case decorator, timed HTTP decorator with endpoint sanitizing, plugin-load persistence, view open/close and the first-5-s frame sampler; wired in `createDromos`, `main.ts`, `DromosView`. Tests for the pure parts. | delegated (context backstop) | done: tests 201 files / 2772 passed, lint 0 errors, build ok | c421fb7 |
+| T2 | S1, S3, S4, S5, S6 | On-demand probes (device, video, art, vault reads, frames), the report formatter, the modal with Copy, the command, i18n en/es, README and CHANGELOG. Tests for the formatter and pure helpers. | delegated (context backstop, continuation of T1's writer) | done: tests 202 files / 2794 passed, lint 0 errors, build ok; browser run on an emulated phone (L4); verifier PASS, no blockers (L5) | (this commit) |
 | T3 | S1-S6 | Release with the user's go-ahead; run on phone, iPad, laptop and desktop; read the reports and close the audit. | inline | pending | |
 
 Risk: item 2. The HTTP decorator sits next to the credentials headers, and S5 forbids the token in any output. An independent check reads the decorator and the report for any path to headers or credentials.
@@ -83,3 +83,16 @@ Risk: item 2. The HTTP decorator sits next to the credentials headers, and S5 fo
 - **L3 (2026-12-16)**, the user: "estaria bien, para tener todos los datos que necesitamos para el  diagnostico y asi poder ver como lo mejoramos".
   - The feature document was created.
   - Route: the parent context is long after the audit, so the writes are delegated under the context backstop.
+- **L4 (2026-12-16)**, T2 built by the writer: tests 202 files and 2794 passed, lint 0 errors, build ok.
+  - Parent functional check: the real `runPerformanceProbes` and `formatPerformanceReport` ran in headless Chromium, emulating a mid phone (390×844, DPR 3, CPU 6x), with an obsidian shim and the 66 real paintings and 14 webm files of the vault.
+  - The report came out with all nine sections in 5.7 s.
+  - The fake request headers carried `SECRET-TOKEN-123` and `USER-ID-456`, and neither appears in the report.
+  - The 429 is counted, a failing vault read says `failed`, the total decoded art is 267.6 MB against a needed width of 1170 px, and webm loaded.
+  - The independent verifier for Risk item 2 was launched.
+- **L5 (2026-12-16)**, independent verifier (Risk item 2): no blockers.
+  - S5 privacy, nothing leaves the device, behavior preservation (the proxy keeps `this` on the original), lifecycle and tests: all PASS.
+  - Non-blocking concerns, kept:
+    - The probe adapter imports `application/diagnostics` types and `frameStats`. Accepted as an inward dependency; the stale comment in `timedHttp.ts` was corrected.
+    - Closing the modal mid-probe lets an in-flight decode or video load run to its timeout, which is bounded.
+    - Deduplicated `syncCampaigns` callers each record a span.
+  - Next: T3, the release, needs the user's go-ahead.

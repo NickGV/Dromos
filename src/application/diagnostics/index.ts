@@ -2,3 +2,5 @@
 export * from './frameStats';
 export * from './PerfLog';
 export * from './timedMethod';
+export * from './performanceReport';
+export * from './probeResults';
