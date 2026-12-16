@@ -3,6 +3,7 @@ export * from './BuyOffer';
 export * from './BuyReward';
 export * from './CampaignState';
 export * from './ChooseTitle';
+export * from './diagnostics';
 export * from './gameEvents';
 export * from './GameState';
 export * from './LinkHabitToArea';

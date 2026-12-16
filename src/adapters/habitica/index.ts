@@ -10,3 +10,4 @@ export * from './HabiticaGameTaskSource';
 export * from './HabiticaTagCatalog';
 export * from './HabiticaGoldAccount';
 export * from './HabiticaRewardCatalog';
+export * from './timedHttp';

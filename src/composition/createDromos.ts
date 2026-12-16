@@ -10,9 +10,10 @@ import {
 	HabiticaTaskCreator,
 	HabiticaTaskSource,
 	HabiticaTaskStatusSource,
+	timedHttp,
 	type HabiticaCredentials,
 } from '../adapters/habitica';
-import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, DromosSettingTab, renderIcon, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, PluginSettingsStore, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
+import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, DromosSettingTab, renderIcon, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, PluginSettingsStore, sampleFrames, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
 import {
 	artFolderPath,
 	notePathIn,
@@ -33,8 +34,9 @@ import {
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { BuyOffer, BuyReward, CampaignState, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
+import { frameStats, PerfLog, timedMethod, BuyOffer, BuyReward, CampaignState, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
 import type { Settings } from '../ports';
+import type { ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
 import { linkOutcomeView } from '../ui/presenters/linkOutcomeView';
 import { readingOutcomeView, readingTodo } from '../ui/presenters/readingView';
@@ -49,7 +51,14 @@ export interface Dromos {
 	readonly rebuildGame: () => Promise<void>;
 	/** The live settings: reflects every change saved from the settings tab. */
 	readonly settings: () => Settings;
+	/** What the plugin recorded on this device while in use (perf-diagnostics S2). */
+	readonly perfLog: PerfLog;
+	/** Told when the Dromos view opens and closes; it starts the first-5-seconds frame sample. */
+	readonly viewLifecycle: ViewLifecycle;
 }
+
+/** How long the frames are sampled after the view opens (perf-diagnostics S2). */
+const FRAME_SAMPLE_MS = 5000;
 
 /**
  * Composition root: loads the settings and wires the adapters into the use cases.
@@ -76,7 +85,12 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const state = new QuestState();
 	const rules = new VaultRulesRepository(plugin.app, () => settings.vaultFolder);
 	const repository = new VaultGameStateRepository(plugin.app, () => settings.vaultFolder, rules);
-	const habitica = new HabiticaClient(createObsidianHttp(), credentials);
+	// Per-device marks (the letter last opened, the levels whose bonus this device still owes) in Obsidian's local storage, never in the vault or data.json.
+	const deviceStore = new LocalDeviceStore(plugin.app);
+	// Passive timings kept in memory (perf-diagnostics S2); only the plugin loads reach the device store.
+	const now = (): number => performance.now();
+	const perfLog = new PerfLog({ now, clock, store: deviceStore });
+	const habitica = new HabiticaClient(timedHttp(createObsidianHttp(), perfLog, now), credentials);
 	const source = new HabiticaTaskSource(habitica, clock);
 	const campaignState = new CampaignState();
 	const campaignRepository = new VaultCampaignRepository(plugin.app);
@@ -132,8 +146,6 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const offers = new VaultOfferRepository(plugin.app, notePathIn(vaultFolder, shopNotePath));
 	// The titles Esdras grants (ADR-020): Titles.md, which only Esdras writes; Dromos reads it on open and after each sync.
 	const titles = new VaultTitleRepository(plugin.app, notePathIn(vaultFolder, titlesNotePath));
-	// Per-device marks (the letter last opened, the levels whose bonus this device still owes) in Obsidian's local storage, never in the vault or data.json.
-	const deviceStore = new LocalDeviceStore(plugin.app);
 	const gameState = new GameState();
 	// The user's paintings in `<Dromos folder>/Arte/` (own-art S1, shop-art S1): the Library's scenes and the Shop's stall, read on open and on Sync.
 	const sceneArt = new LoadSceneArt({ source: new VaultPaintingSource(plugin.app, notePathIn(vaultFolder, artFolderPath)) });
@@ -152,24 +164,29 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 		bonus: new PayLevelBonus({ gold: goldAccount, purse, rules, clock, hasCredentials, store: deviceStore }),
 	});
 
+	// The view's own copy of the campaigns sync is timed; `sendDeps` keeps the original for `isDeleted` and `openTodos`.
+	const timedSyncCampaigns = timedMethod(syncCampaigns, 'execute', 'syncCampaigns', perfLog, now);
+	const viewLifecycle = createViewLifecycle(perfLog);
+
 	return {
 		home: {
 			// Esdras's portrait in his letter (letter-art S2), read with the Library's and the Shop's paintings.
 			sceneArt,
 			// The painted walker on the road (landscape-art S9), from the same art folder.
 			walkerArt: sceneArt,
-			loadHome: new LoadHome({ repository, briefings: new VaultBriefingRepository(plugin.app, vaultFolder), state }),
-			syncQuests: new SyncQuests({ source, clock, state, hasCredentials }),
-			syncGame,
+			loadHome: timedMethod(new LoadHome({ repository, briefings: new VaultBriefingRepository(plugin.app, vaultFolder), state }), 'execute', 'loadHome', perfLog, now),
+			syncQuests: timedMethod(new SyncQuests({ source, clock, state, hasCredentials }), 'execute', 'syncQuests', perfLog, now),
+			// The view syncs through the timed proxy; the rebuild command below keeps the original instance.
+			syncGame: timedMethod(syncGame, 'execute', 'syncGame', perfLog, now),
 			gameSnapshot: () => gameState.snapshot(),
 			// The figure on the plaque and the road (M11 S1) and the stage card it opens (stage-card S1): the same notes the game reads, no request.
-			loadAvatar: new LoadAvatar({ characters: repository, skills, ledger, campaigns: campaignRepository, books, rules, clock }),
+			loadAvatar: timedMethod(new LoadAvatar({ characters: repository, skills, ledger, campaigns: campaignRepository, books, rules, clock }), 'read', 'loadAvatar.read', perfLog, now),
 			openCard: createOpenCardModal(plugin.app),
 			// The titles (titles S5): read from the vault, no request; choosing one writes only `title` in Character.md.
-			loadTitles: new LoadTitles({ titles }),
+			loadTitles: timedMethod(new LoadTitles({ titles }), 'execute', 'loadTitles', perfLog, now),
 			chooseTitle: new ChooseTitle({ titles, characters: repository }),
 			// The card "Your week" (app-reports S1-S3): the notes Kairos and Cheshbon write, read by type, never written; no request.
-			loadWeekReport: new LoadWeekReport({ notes: new VaultAppNoteRepository(plugin.app), clock }),
+			loadWeekReport: timedMethod(new LoadWeekReport({ notes: new VaultAppNoteRepository(plugin.app), clock }), 'execute', 'loadWeekReport', perfLog, now),
 			dismissGameEvents: () => gameState.dismissEvents(),
 			takeGameAnnouncements: () => gameState.takeAnnouncements(),
 			notify: showNotice,
@@ -193,7 +210,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 				return () => void gameListeners.delete(onChange);
 			},
 			campaigns: {
-				syncCampaigns,
+				syncCampaigns: timedSyncCampaigns,
 				linkTask: new LinkTaskToCampaign(sendDeps),
 				linkHabit: new LinkHabitToCampaign(sendDeps),
 				// "Vincular existente" (issue #11): the to-dos the campaign sync listed; writes only the id, sends nothing.
@@ -206,7 +223,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			},
 			// "Empezar a leer", "Terminar" (M7 S3, S4), a resource's "Marcar como leído" (M8 S6) and a habit's "Enviar a Habitica" (ADR-017) or "Enviar de nuevo" (ADR-021) toast their outcome; the screen reads again after.
 			library: {
-				loadLibrary: new LoadLibrary({ books, resources }),
+				loadLibrary: timedMethod(new LoadLibrary({ books, resources }), 'execute', 'loadLibrary', perfLog, now),
 				sceneArt,
 				readReflection: new ReadReflection({ books }),
 				renderMarkdown,
@@ -218,7 +235,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 				linksOpenInObsidian: () => linksOpenInObsidian(plugin.app),
 				habits: {
 					snapshot: () => campaignState.snapshot(),
-					sync: syncCampaigns,
+					sync: timedSyncCampaigns,
 					send: async (areaPath, title) => showNotice(linkOutcomeView(await linkAreaHabit.execute(areaPath, title), createTranslator(settings.language)).message),
 					resend: async (areaPath, title) => showNotice(linkOutcomeView(await linkAreaHabit.resend(areaPath, title), createTranslator(settings.language)).message),
 				},
@@ -228,7 +245,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			},
 			// The Shop (M10 S1, S4): a purchase is confirmed in a card first, and its outcome is a toast.
 			shop: {
-				loadShop: new LoadShop({ gold: goldAccount, rewards: rewardCatalog, tags: sendDeps.tags, purse, offers, store: deviceStore, clock, hasCredentials }),
+				loadShop: timedMethod(new LoadShop({ gold: goldAccount, rewards: rewardCatalog, tags: sendDeps.tags, purse, offers, store: deviceStore, clock, hasCredentials }), 'execute', 'loadShop', perfLog, now),
 				buyReward: new BuyReward({ rewards: rewardCatalog, gold: goldAccount, purse, clock, hasCredentials }),
 				buyOffer: new BuyOffer({ rewards: rewardCatalog, gold: goldAccount, purse, store: deviceStore, clock, hasCredentials }),
 				openCard: createOpenCardModal(plugin.app),
@@ -237,6 +254,8 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			},
 		},
 		settings: () => settings,
+		perfLog,
+		viewLifecycle,
 		rebuildGame: async () => {
 			const outcome = await syncGame.rebuild();
 			showNotice(rebuildMessage(outcome, createTranslator(settings.language)));
@@ -246,5 +265,43 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			settings = next;
 			settingsListeners.forEach((listener) => listener());
 		}),
+	};
+}
+
+/**
+ * Records the view opening and closing, and the frames of its first {@link FRAME_SAMPLE_MS} in the view's
+ * own window. Closing early records what was sampled; nothing here ever throws into the view.
+ */
+function createViewLifecycle(perfLog: PerfLog): ViewLifecycle {
+	let sampling: { readonly controller: AbortController; readonly done: Promise<void> } | null = null;
+	return {
+		opened: (win) => {
+			try {
+				perfLog.viewOpened();
+				sampling?.controller.abort();
+				const controller = new AbortController();
+				const done = sampleFrames(win, FRAME_SAMPLE_MS, controller.signal).then(
+					(stamps) => {
+						if (stamps.length >= 2) perfLog.viewFrames(frameStats(stamps));
+					},
+					() => undefined,
+				);
+				sampling = { controller, done };
+			} catch {
+				// Measuring never breaks the view.
+			}
+		},
+		closed: () => {
+			try {
+				const current = sampling;
+				sampling = null;
+				if (!current) return perfLog.viewClosed();
+				// After the sample is recorded, so the log reads opened, frames, closed.
+				current.controller.abort();
+				void current.done.then(() => perfLog.viewClosed());
+			} catch {
+				// Measuring never breaks the view.
+			}
+		},
 	};
 }
