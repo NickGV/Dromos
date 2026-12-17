@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vitest';
 import { GameState } from '../../src/application/GameState';
 import type { LevelBonusNews } from '../../src/application/PayLevelBonus';
@@ -144,7 +145,7 @@ describe('SyncGame: what stops it', () => {
 		source.failWith = new TaskSourceError('Offline', null, 'offline');
 
 		expect((await sync.execute()).status).toEqual({ kind: 'error' });
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		await wait(0);
 		expect(ledger.appended).toEqual([]);
 	});
 
@@ -155,7 +156,7 @@ describe('SyncGame: what stops it', () => {
 		vi.spyOn(skills, 'list').mockImplementation(() => new Promise((resolve) => (release = () => resolve(list()))));
 
 		const running = sync.execute();
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		await wait(0);
 		expect(source.calls).toBe(1);
 
 		release();
