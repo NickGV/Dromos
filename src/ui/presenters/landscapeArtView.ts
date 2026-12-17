@@ -1,4 +1,4 @@
-import type { LandscapePainting } from '../../domain';
+import type { LandscapePainting, PaintingVariant } from '../../domain';
 import type { DayPeriod } from './dayPeriod';
 import { scenePaintingView, type ScenePaintingView } from './sceneArtView';
 
@@ -18,6 +18,7 @@ export interface LandscapeArtView extends ScenePaintingView {
 interface Shown {
 	readonly painting: string | null;
 	readonly video: string | null;
+	readonly variants?: readonly PaintingVariant[];
 }
 
 /**
@@ -29,7 +30,7 @@ interface Shown {
  */
 export function landscapeArtView(painting: LandscapePainting, period: DayPeriod): LandscapeArtView | null {
 	const light = lightOf(painting, period);
-	const view = scenePaintingView({ light: light.painting, lightVideo: light.video, dark: painting.dark, darkVideo: painting.darkVideo });
+	const view = scenePaintingView({ light: light.painting, lightVideo: light.video, lightVariants: light.variants, dark: painting.dark, darkVideo: painting.darkVideo, darkVariants: painting.darkVariants });
 	if (view === null) return null;
 	return { ...view, painted: light.painting !== null && painting.dark !== null ? 'both' : 'one' };
 }
@@ -37,8 +38,8 @@ export function landscapeArtView(painting: LandscapePainting, period: DayPeriod)
 /** What the light theme shows at `period`. */
 function lightOf(painting: LandscapePainting, period: DayPeriod): Shown {
 	if (painting.light === null) return { painting: null, video: null };
-	if (period === 'dawn' && painting.dawn !== null) return { painting: painting.dawn, video: painting.dawnVideo };
-	if (period === 'dusk' && painting.dusk !== null) return { painting: painting.dusk, video: painting.duskVideo };
-	if (period === 'night' && painting.dark !== null) return { painting: painting.dark, video: painting.darkVideo };
-	return { painting: painting.light, video: painting.lightVideo };
+	if (period === 'dawn' && painting.dawn !== null) return { painting: painting.dawn, video: painting.dawnVideo, variants: painting.dawnVariants };
+	if (period === 'dusk' && painting.dusk !== null) return { painting: painting.dusk, video: painting.duskVideo, variants: painting.duskVariants };
+	if (period === 'night' && painting.dark !== null) return { painting: painting.dark, video: painting.darkVideo, variants: painting.darkVariants };
+	return { painting: painting.light, video: painting.lightVideo, variants: painting.lightVariants };
 }

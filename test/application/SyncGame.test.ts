@@ -1184,3 +1184,54 @@ describe('SyncGame: the history of the weeks (M9 S1)', () => {
 		expect(snapshot.deeds?.map((deed) => deed.task)).toEqual(['Task a', 'Stretch', 'One']);
 	});
 });
+
+describe('SyncGame: it tells when it wrote to the vault (perf S4)', () => {
+	it('counts a sync that appended rows, and one that only rewrote Character.md', async () => {
+		const appended = setup({ skills: [owned()], tasks: [todo('a')] });
+		await appended.sync.execute();
+		expect(appended.state.snapshot().writes).toBe(1);
+
+		const saved = setup({ skills: [owned()] });
+		await saved.sync.execute();
+		expect(saved.state.snapshot().writes).toBe(1);
+	});
+
+	it('counts a sync that only rewrote a skill note', async () => {
+		const { sync, characters, state } = setup({ skills: [lector({ unlocked: true, unlockedOn: null })] });
+		vi.spyOn(characters, 'saveCharacter').mockResolvedValue('unchanged');
+
+		await sync.execute();
+
+		expect(state.snapshot().writes).toBe(1);
+	});
+
+	it('counts nothing when there were no new rows and no note changed', async () => {
+		const { sync, characters, state } = setup({ skills: [owned()] });
+		vi.spyOn(characters, 'saveCharacter').mockResolvedValue('unchanged');
+
+		await sync.execute();
+
+		expect(state.snapshot().writes).toBeUndefined();
+	});
+
+	it('counts the skill note written before the ledger failed, and nothing for a sync that stopped before writing', async () => {
+		const failed = setup({ tasks: [todo('a'), todo('b')] });
+		failed.ledger.failAppendWith = new Error('disk');
+		await failed.sync.execute();
+		expect(failed.state.snapshot().writes).toBe(1);
+
+		const offline = setup({ skills: [owned()], tasks: [todo('a')] });
+		offline.source.failWith = new TaskSourceError('Offline', null, 'down');
+		await offline.sync.execute();
+		expect(offline.state.snapshot().writes).toBeUndefined();
+	});
+
+	it('counts what a rebuild writes, and each sync adds to the count', async () => {
+		const { sync, state } = setup({ skills: [owned()], rows: [row({ habiticaId: 'a', xp: 10, n: 1, date: TODAY, task: 'a' })] });
+
+		await sync.rebuild();
+		expect(state.snapshot().writes).toBe(1);
+		await sync.execute();
+		expect(state.snapshot().writes).toBe(2);
+	});
+});

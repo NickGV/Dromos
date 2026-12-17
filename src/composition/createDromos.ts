@@ -105,7 +105,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const syncCampaigns = new SyncCampaigns({
 		repository: campaignRepository,
 		areas: campaignRepository,
-		source: new HabiticaTaskStatusSource(habitica),
+		source: new HabiticaTaskStatusSource(habitica, undefined, deviceStore),
 		ledger,
 		clock,
 		state: campaignState,

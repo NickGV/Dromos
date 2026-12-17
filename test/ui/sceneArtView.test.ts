@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NO_SCENE_ART } from '../../src/domain';
-import { cssUrl, portraitPaintingView, sceneArtView, scenePaintingView } from '../../src/ui/presenters/sceneArtView';
+import { cssUrl, portraitPaintingView, sceneArtView, scenePaintingView, sizedPaintingView } from '../../src/ui/presenters/sceneArtView';
 
 describe('scenePaintingView: what a scene needs to show its paintings (own-art S3)', () => {
 	it('marks each theme that has a painting and passes its URL to the stylesheet', () => {
@@ -57,5 +57,63 @@ describe('cssUrl', () => {
 	it('quotes the URL and escapes what would end the CSS string', () => {
 		expect(cssUrl('app://v/Dromos/Arte/wall-dark.webp?1732540800')).toBe('url("app://v/Dromos/Arte/wall-dark.webp?1732540800")');
 		expect(cssUrl('app://v/a"b\\c\nd.png')).toBe('url("app://v/a\\"b\\\\cd.png")');
+	});
+});
+
+describe('scenePaintingView and sizedPaintingView: the variant a scene paints with (perf S6)', () => {
+	const v = (width: number, height: number, url: string) => ({ width, height, url });
+	const light = [v(1080, 338, 'app://v/l.1080x338.webp'), v(1920, 600, 'app://v/l.1920x600.webp')];
+	const dark = [v(1080, 338, 'app://v/d.1080x338.webp')];
+	const painting = { light: 'app://v/l.webp', dark: 'app://v/d.webp', lightVideo: 'app://v/l.webm', darkVideo: 'app://v/d.webm', lightVariants: light, darkVariants: dark };
+	const phone = { width: 384, height: 200, ratio: 2.81 };
+
+	it('hands over each theme\'s variants beside the originals, and nothing for a painting without any', () => {
+		expect(scenePaintingView(painting)?.variants).toEqual({ light: { original: 'app://v/l.webp', variants: light }, dark: { original: 'app://v/d.webp', variants: dark } });
+		expect(scenePaintingView({ ...painting, darkVariants: undefined })?.variants).toEqual({ light: { original: 'app://v/l.webp', variants: light } });
+		const plain = scenePaintingView({ light: 'app://v/l.webp', dark: null, lightVideo: null, darkVideo: null });
+		expect(plain).not.toHaveProperty('variants');
+	});
+
+	it('keeps the originals in the style and the posters, for a screen that is not measured', () => {
+		const view = scenePaintingView(painting);
+		expect(view?.style['--dromos-art-light']).toBe('url("app://v/l.webp")');
+		expect(view?.videos).toEqual([{ theme: 'light', src: 'app://v/l.webm', poster: 'app://v/l.webp' }, { theme: 'dark', src: 'app://v/d.webm', poster: 'app://v/d.webp' }]);
+	});
+
+	it('paints each theme with the variant its box needs, and the video posters with the same ones', () => {
+		const view = sizedPaintingView(scenePaintingView(painting)!, phone);
+		// The dark painting has only a 1080 variant, which is short of the 1800 the phone needs: its original shows.
+		const small = sizedPaintingView(scenePaintingView(painting)!, { width: 300, height: 90, ratio: 2 });
+		expect(small.style).toEqual({ '--dromos-art-light': 'url("app://v/l.1080x338.webp")', '--dromos-art-dark': 'url("app://v/d.1080x338.webp")' });
+		expect(small.videos).toEqual([{ theme: 'light', src: 'app://v/l.webm', poster: 'app://v/l.1080x338.webp' }, { theme: 'dark', src: 'app://v/d.webm', poster: 'app://v/d.1080x338.webp' }]);
+		expect(view.style).toEqual({ '--dromos-art-light': 'url("app://v/l.1920x600.webp")', '--dromos-art-dark': 'url("app://v/d.webp")' });
+		expect(view.videos).toEqual([{ theme: 'light', src: 'app://v/l.webm', poster: 'app://v/l.1920x600.webp' }, { theme: 'dark', src: 'app://v/d.webm', poster: 'app://v/d.webp' }]);
+		expect(view.className).toBe('has-art-light has-art-dark');
+	});
+
+	it('falls back to the original when no variant covers the box, posters included', () => {
+		const view = sizedPaintingView(scenePaintingView(painting)!, { width: 1600, height: 500, ratio: 2 });
+		expect(view.style['--dromos-art-light']).toBe('url("app://v/l.webp")');
+		expect(view.style['--dromos-art-dark']).toBe('url("app://v/d.webp")');
+		expect(view.videos.map((video) => video.poster)).toEqual(['app://v/l.webp', 'app://v/d.webp']);
+	});
+
+	it('paints nothing, loads nothing, before the box is measured: the originals are the large files', () => {
+		const view = sizedPaintingView(scenePaintingView(painting)!, null);
+		expect(view.style).toEqual({});
+		expect(view.className).toBe('has-art-light has-art-dark');
+		expect(view.videos.map((video) => video.poster)).toEqual([undefined, undefined]);
+	});
+
+	it('gives a view without variants back as it is, measured or not', () => {
+		const plain = scenePaintingView({ light: 'app://v/l.webp', dark: null, lightVideo: 'app://v/l.webm', darkVideo: null })!;
+		expect(sizedPaintingView(plain, phone)).toBe(plain);
+		expect(sizedPaintingView(plain, null)).toBe(plain);
+	});
+
+	it('leaves a theme without variants on its original while the other is sized', () => {
+		const view = sizedPaintingView(scenePaintingView({ ...painting, darkVariants: undefined })!, phone);
+		expect(view.style['--dromos-art-dark']).toBe('url("app://v/d.webp")');
+		expect(view.style['--dromos-art-light']).toBe('url("app://v/l.1920x600.webp")');
 	});
 });

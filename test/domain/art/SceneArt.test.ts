@@ -129,3 +129,87 @@ describe('sceneArtFrom: the landscape\'s four paintings (landscape-art S1, S3, S
 		expect(art.wall).not.toHaveProperty('dawn');
 	});
 });
+
+describe('sceneArtFrom: a painting\'s smaller variants (perf S6)', () => {
+	const variant = (width: number, height: number, name: string) => ({ width, height, url: url(name) });
+
+	it('lists the variants beside a painting by width, smallest first, with the size their name tells', () => {
+		const art = sceneArtFrom([
+			file('landscape-light.webp'),
+			file('landscape-light.2560x800.webp'),
+			file('landscape-light.1080x338.webp'),
+			file('landscape-light.1920x600.webp'),
+		]);
+		expect(art.landscape.light).toBe(url('landscape-light.webp'));
+		expect(art.landscape.lightVariants).toEqual([
+			variant(1080, 338, 'landscape-light.1080x338.webp'),
+			variant(1920, 600, 'landscape-light.1920x600.webp'),
+			variant(2560, 800, 'landscape-light.2560x800.webp'),
+		]);
+	});
+
+	it('keeps each theme\'s variants with its own painting, and every scene\'s', () => {
+		const art = sceneArtFrom([file('wall-light.webp'), file('wall-dark.webp'), file('wall-dark.1080x534.webp'), file('shop-light.png'), file('shop-light.1920x531.webp')]);
+		expect(art.wall.darkVariants).toEqual([variant(1080, 534, 'wall-dark.1080x534.webp')]);
+		expect(art.wall).not.toHaveProperty('lightVariants');
+		expect(art.shop.lightVariants).toEqual([variant(1920, 531, 'shop-light.1920x531.webp')]);
+	});
+
+	it('lists the dawn\'s and the dusk\'s variants too, and no other scene has them', () => {
+		const art = sceneArtFrom([file('landscape-dawn.webp'), file('landscape-dawn.1080x338.webp'), file('landscape-dusk.webp'), file('landscape-dusk.1080x338.webp'), file('wall-dawn.1080x534.webp')]);
+		expect(art.landscape.dawnVariants).toEqual([variant(1080, 338, 'landscape-dawn.1080x338.webp')]);
+		expect(art.landscape.duskVariants).toEqual([variant(1080, 338, 'landscape-dusk.1080x338.webp')]);
+		expect(art.wall).toEqual(still(null, null));
+	});
+
+	it('leaves a painting without variants exactly as it was, with no variants property at all', () => {
+		const art = sceneArtFrom([file('desk-dark.webp'), file('desk-dark.webm'), file('landscape-dawn.png')]);
+		expect(art.desk).toEqual({ light: null, dark: url('desk-dark.webp'), lightVideo: null, darkVideo: url('desk-dark.webm') });
+		expect(art.desk).not.toHaveProperty('darkVariants');
+		expect(art.landscape).not.toHaveProperty('dawnVariants');
+	});
+
+	it('ignores a variant whose painting is missing, the other theme\'s painting not standing in for it', () => {
+		const art = sceneArtFrom([file('wall-dark.webp'), file('wall-light.1080x534.webp'), file('desk-dark.1080x357.webp'), file('landscape-dusk.1080x338.webp')]);
+		expect(art).toEqual({ ...NO_SCENE_ART, wall: still(null, url('wall-dark.webp')) });
+	});
+
+	it('ignores a name that does not tell a width and a height, and a format that is not an image', () => {
+		const art = sceneArtFrom([
+			file('wall-dark.webp'),
+			file('wall-dark.1080.webp'),
+			file('wall-dark.w1080.webp'),
+			file('wall-dark.1080x.webp'),
+			file('wall-dark.0x534.webp'),
+			file('wall-dark.1080x0.webp'),
+			file('wall-dark.1e3x534.webp'),
+			file('wall-dark.1080x534.gif'),
+			file('wall-dark.1080x534.webm'),
+			file('wall-dark.1080x534'),
+			file('wall-dark.1080x534.webp.bak'),
+		]);
+		expect(art.wall).toEqual(still(null, url('wall-dark.webp')));
+	});
+
+	it('never takes a variant for the painting itself: only `<name>.<ext>` is one', () => {
+		const art = sceneArtFrom([file('wall-dark.1080x534.webp'), file('wall-dark.jpg'), file('wall-dark.2560x1266.png')]);
+		expect(art.wall.dark).toBe(url('wall-dark.jpg'));
+	});
+
+	it('matches names in any case, and when two files differ only in case the first listed wins', () => {
+		const art = sceneArtFrom([file('Wall-Dark.WEBP'), file('WALL-dark.1080X534.WebP'), file('wall-dark.1080x534.webp')]);
+		expect(art.wall.darkVariants).toEqual([variant(1080, 534, 'WALL-dark.1080X534.WebP')]);
+	});
+
+	it('takes webp, then png, then jpg when one variant has several files', () => {
+		const art = sceneArtFrom([file('wall-dark.webp'), file('wall-dark.1080x534.jpg'), file('wall-dark.1080x534.png'), file('wall-dark.1920x949.jpeg')]);
+		expect(art.wall.darkVariants).toEqual([variant(1080, 534, 'wall-dark.1080x534.png'), variant(1920, 949, 'wall-dark.1920x949.jpeg')]);
+		const both = sceneArtFrom([file('wall-dark.webp'), file('wall-dark.1080x534.png'), file('wall-dark.1080x534.webp')]);
+		expect(both.wall.darkVariants).toEqual([variant(1080, 534, 'wall-dark.1080x534.webp')]);
+	});
+
+	it('lists one variant per width, the first listed, when two tell different heights', () => {
+		const art = sceneArtFrom([file('wall-dark.webp'), file('wall-dark.1080x534.webp'), file('wall-dark.1080x536.webp')]);
+		expect(art.wall.darkVariants).toEqual([variant(1080, 534, 'wall-dark.1080x534.webp')]);
+	});
+});

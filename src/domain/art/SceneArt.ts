@@ -16,6 +16,20 @@ export interface ScenePainting {
 	readonly dark: string | null;
 	readonly lightVideo: string | null;
 	readonly darkVideo: string | null;
+	/** Smaller copies of the light painting, by width (perf S6); absent without any, so a folder with none reads as it always did. */
+	readonly lightVariants?: readonly PaintingVariant[];
+	/** Smaller copies of the dark painting, by width; absent without any. */
+	readonly darkVariants?: readonly PaintingVariant[];
+}
+
+/**
+ * A smaller copy of a painting (perf S6), `<name>.<width>x<height>.<ext>` in the art folder: its size comes
+ * from its name, so nothing has to decode it to know whether it is large enough for a screen.
+ */
+export interface PaintingVariant {
+	readonly width: number;
+	readonly height: number;
+	readonly url: string;
 }
 
 /**
@@ -27,6 +41,10 @@ export interface LandscapePainting extends ScenePainting {
 	readonly dusk: string | null;
 	readonly dawnVideo: string | null;
 	readonly duskVideo: string | null;
+	/** Smaller copies of the dawn painting, by width; absent without any. */
+	readonly dawnVariants?: readonly PaintingVariant[];
+	/** Smaller copies of the dusk painting, by width; absent without any. */
+	readonly duskVariants?: readonly PaintingVariant[];
 }
 
 /** Every scene's paintings, the landscape with its dawn and dusk. */
@@ -75,6 +93,27 @@ export function artFileFinder(files: readonly ArtFile[]): ArtFileFinder {
 	};
 }
 
+/** A file name such as `wall-dark.1080x534.webp`: the painting's name, a width and a height from 1, and an extension. */
+const VARIANT_NAME = /^(?<name>.+)\.(?<width>[1-9]\d*)x(?<height>[1-9]\d*)\.(?<extension>[^.]+)$/i;
+
+/**
+ * The variants of the painting called `name` (perf S6), smallest first: each file `<name>.<width>x<height>.<ext>`
+ * is one, by the same rules as a painting (`artFileFinder`: the extension order, names in any case, the first
+ * listed of two that differ only in case), and one per width. A painting's variants are the caller's to ask for
+ * only when the painting exists.
+ */
+function variantsOf(files: readonly ArtFile[], find: ArtFileFinder, name: string): readonly PaintingVariant[] {
+	const wanted = name.toLowerCase();
+	const byWidth = new Map<number, PaintingVariant>();
+	for (const file of files) {
+		const { name: of, width: w, height: h } = VARIANT_NAME.exec(file.name)?.groups ?? {};
+		if (of === undefined || w === undefined || h === undefined || of.toLowerCase() !== wanted || byWidth.has(Number(w))) continue;
+		const url = find(`${wanted}.${w}x${h}`);
+		if (url !== null) byWidth.set(Number(w), { width: Number(w), height: Number(h), url });
+	}
+	return [...byWidth.values()].sort((a, b) => a.width - b.width);
+}
+
 /**
  * The paintings found among the files of the art folder (own-art S4): `<scene>-light.<ext>` and
  * `<scene>-dark.<ext>`, with `<ext>` one of `webp`, `png`, `jpg` (or `jpeg`), names in any case.
@@ -82,11 +121,18 @@ export function artFileFinder(files: readonly ArtFile[]): ArtFileFinder {
  * stays `null`, even when the other theme has one; any other file is ignored. Beside a painting, a
  * `<scene>-<theme>.webm` (or `.mp4`, webm first) is its video (scene-video S1); a video whose
  * theme has no painting is ignored (S2). The landscape also has `landscape-dawn` and `landscape-dusk`,
- * with their videos, by the same rules (landscape-art S3, S4); no other scene has them.
+ * with their videos, by the same rules (landscape-art S3, S4); no other scene has them. Beside a painting,
+ * `<scene>-<theme>.<width>x<height>.<ext>` files are its smaller variants (perf S6), listed by width; one whose
+ * painting is missing is ignored, and a painting without any has no variants property.
  */
 export function sceneArtFrom(files: readonly ArtFile[]): SceneArt {
 	const find = artFileFinder(files);
 	const first = (scene: ArtScene, theme: 'light' | 'dark' | 'dawn' | 'dusk', extensions: readonly string[]): string | null => find(`${scene}-${theme}`, extensions);
+	/** `{ [key]: variants }` for a painting that has some, and nothing otherwise: a folder without variants reads as it always did. */
+	const variants = <K extends string>(key: K, scene: ArtScene, theme: 'light' | 'dark' | 'dawn' | 'dusk', painting: string | null): { readonly [P in K]?: readonly PaintingVariant[] } => {
+		const found = painting === null ? [] : variantsOf(files, find, `${scene}-${theme}`);
+		return (found.length === 0 ? {} : { [key]: found }) as { readonly [P in K]?: readonly PaintingVariant[] };
+	};
 	const sceneOf = (scene: ArtScene): ScenePainting => {
 		const light = first(scene, 'light', EXTENSIONS);
 		const dark = first(scene, 'dark', EXTENSIONS);
@@ -95,6 +141,8 @@ export function sceneArtFrom(files: readonly ArtFile[]): SceneArt {
 			dark,
 			lightVideo: light === null ? null : first(scene, 'light', VIDEO_EXTENSIONS),
 			darkVideo: dark === null ? null : first(scene, 'dark', VIDEO_EXTENSIONS),
+			...variants('lightVariants', scene, 'light', light),
+			...variants('darkVariants', scene, 'dark', dark),
 		};
 	};
 	const dawn = first('landscape', 'dawn', EXTENSIONS);
@@ -105,6 +153,8 @@ export function sceneArtFrom(files: readonly ArtFile[]): SceneArt {
 		dusk,
 		dawnVideo: dawn === null ? null : first('landscape', 'dawn', VIDEO_EXTENSIONS),
 		duskVideo: dusk === null ? null : first('landscape', 'dusk', VIDEO_EXTENSIONS),
+		...variants('dawnVariants', 'landscape', 'dawn', dawn),
+		...variants('duskVariants', 'landscape', 'dusk', dusk),
 	};
 	return { wall: sceneOf('wall'), desk: sceneOf('desk'), shelf: sceneOf('shelf'), archive: sceneOf('archive'), shop: sceneOf('shop'), esdras: sceneOf('esdras'), landscape };
 }

@@ -78,3 +78,28 @@ describe('landscapeArtView: the drawing and the loops (landscape-art S3, S5)', (
 		expect(landscapeArtView(paintings({ dawnVideo: 'app://v/landscape-dawn.webm' }), 'day')?.videos).toEqual([]);
 	});
 });
+
+describe('landscapeArtView: the variants of the painting shown (perf S6)', () => {
+	const sized = (name: string) => [{ width: 1080, height: 338, url: `app://v/landscape-${name}.1080x338.webp` }];
+	const varied = paintings({ lightVariants: sized('light'), darkVariants: sized('dark'), dawnVariants: sized('dawn'), duskVariants: sized('dusk') });
+
+	it('hands over the variants of the painting each period shows, never another painting\'s', () => {
+		expect(landscapeArtView(varied, 'dawn')?.variants?.light).toEqual({ original: DAWN, variants: sized('dawn') });
+		expect(landscapeArtView(varied, 'day')?.variants?.light).toEqual({ original: DAY, variants: sized('light') });
+		expect(landscapeArtView(varied, 'dusk')?.variants?.light).toEqual({ original: DUSK, variants: sized('dusk') });
+		expect(landscapeArtView(varied, 'night')?.variants?.light).toEqual({ original: NIGHT, variants: sized('dark') });
+	});
+
+	it('hands over the night painting\'s variants for the dark theme at every hour', () => {
+		for (const period of PERIODS) expect(landscapeArtView(varied, period)?.variants?.dark, period).toEqual({ original: NIGHT, variants: sized('dark') });
+	});
+
+	it('hands over none for a painting without variants, as before', () => {
+		expect(landscapeArtView(paintings(), 'day')).not.toHaveProperty('variants');
+		expect(landscapeArtView(paintings({ dawnVariants: sized('dawn') }), 'day')).not.toHaveProperty('variants');
+	});
+
+	it('shows the day painting\'s variants when the dawn painting is missing', () => {
+		expect(landscapeArtView(paintings({ dawn: null, lightVariants: sized('light') }), 'dawn')?.variants?.light).toEqual({ original: DAY, variants: sized('light') });
+	});
+});
