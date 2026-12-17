@@ -322,3 +322,29 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
   - On the release commit: 213 files and 2970 tests passed; lint had 0 errors; the build was ok.
   - Main and the tag were pushed with NickGV. The "Release Obsidian plugin" workflow passed and published `main.js`, `manifest.json` and `styles.css`.
   - **Next:** the user runs the report on the phone and the tablet, once on a cold start of Obsidian and once on a warm reopen of Dromos. Then the parent fixes what the attribution shows.
+- **L21 (2026-12-17)**, the user pasted four reports on 0.35.0: phone and tablet, each on a cold start and on a warm reopen.
+
+  | | Phone, cold | Phone, warm | Tablet, cold | Tablet, warm |
+  |---|---|---|---|---|
+  | Startup | running 4 s, layout not ready | 112 s, ready | 4 s, not ready | 156 s, ready |
+  | Slowest open frame | 183 ms | 233 ms (213 ms script) | 1366 ms (5 ms script) | 233 ms (201 ms script) |
+  | Frames over 50 ms | 8 | 9 | 14 | 5 |
+  | Requests | 4 | 4 | 4 | 4 |
+  | syncGame | 1327 ms | 1361 ms | 1458 ms | about 1.2 s |
+  | Painting decoded | landscape 1920 variant, 4.6 MB | same | landscape 2560 variant, 8.2 MB | same |
+
+  - **S9 works:** `tags` now goes out with `dailys` (51.817 against 51.821 on the phone).
+  - **Sync:** each Habitica list took 740–990 ms on these networks, so a sync cannot go under 1 s. syncGame is about one round trip plus vault work.
+  - **Memory, S7:**
+    - phone: 17.2 → 4.6 MB, 3.7 times less (box 690 × 220 at 2.81×, needs 1977 px);
+    - tablet: 17.2 → 8.2 MB, 2.1 times less (1200 × 320 at 2×).
+    - The home paints only the landscape.
+  - **Cold start:** loadHome took 1992 ms on the tablet against about 18 ms warm. Vault reads wait for Obsidian's startup; that is not Dromos's work.
+  - **The report's attribution is not good enough yet.**
+    - Dromos script time reads 0 ms in every frame, while a warm open has a frame of about 210 ms that is all script. That is almost surely Dromos mounting the home, or the Markdown it asks Obsidian to render.
+    - Cause: `PLUGIN_SOURCE` is `/^plugin:(.+)$/`, anchored at the start, and the WebView's `sourceURL` for plugin code is evidently not `plugin:dromos`. It may be prefixed, or empty for eval'd code.
+    - "rest" is the rAF gap minus script and style/layout (`slowFrames.ts:108`). It mixes main-thread work that no script entry names (scripts under 5 ms are not listed) with time the main thread was not blocked at all, because the matched long animation frame's own duration is not shown.
+  - **Next (within part 1, already authorized):**
+    - Profile the home locally with `tools/art/perf/screens.cjs`, a phone viewport at 2.81× and CPU throttling, in a Chrome trace.
+    - Name the 200 ms script frame and the script-less 80–180 ms frames.
+    - Fix those. Correct the two report flaws in the same release.
