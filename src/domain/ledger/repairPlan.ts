@@ -9,7 +9,7 @@ export interface UnreadableLine {
 }
 
 export interface LedgerRepairPlan {
-	/** The unreadable lines that are safe to remove: each one only repeats rows the ledger already reads. */
+	/** The unreadable lines that are safe to remove: every fragment of each has a readable twin (`planLedgerRepair`). */
 	readonly removable: readonly UnreadableLine[];
 	/** The unreadable lines that stay, for the user to fix. */
 	readonly kept: readonly UnreadableLine[];
@@ -26,8 +26,8 @@ const DATE = /\d{4}-\d{2}-\d{2}/;
  * fused on one line. A line goes only when it holds nothing the readable ledger lacks: it holds at least
  * one Habitica id, and each id's fragment (the cells from that id up to the next id or the end of the line)
  * has a readable twin in `rows`, every note. A twin has the same id, is dated on the first `YYYY-MM-DD` the
- * line holds, and its `kind`, `skill` (an empty cell when it has none), `xp` and `source` all appear among
- * the fragment's cells. A fragment without a source cell has no twin. Every other line stays: it may be the
+ * line holds, its `kind`, `skill` (an empty cell when it has none) and `xp` all appear among the fragment's
+ * cells, and its `source` does, followed by its `n`. A fragment without a source cell has no twin. Every other line stays: it may be the
  * only record of a streak bonus, a revert or a skill.
  */
 export function planLedgerRepair(rows: readonly LedgerRow[], unreadable: readonly UnreadableLine[]): LedgerRepairPlan {
@@ -65,5 +65,7 @@ function fragmentsOf(text: string): { readonly id: string; readonly cells: reado
 }
 
 function isTwin(row: LedgerRow, cells: readonly string[]): boolean {
-	return [row.kind, row.skill ?? '', String(row.xp), row.source].every((value) => cells.includes(value));
+	// `n` sits right after the source: a daily undone and done again the same day writes n 1, then n 2.
+	const counted = cells.some((cell, index) => cell === row.source && cells[index + 1] === String(row.n));
+	return counted && [row.kind, row.skill ?? '', String(row.xp)].every((value) => cells.includes(value));
 }

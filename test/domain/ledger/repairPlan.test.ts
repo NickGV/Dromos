@@ -41,6 +41,13 @@ describe('planLedgerRepair (perf-improvements S1)', () => {
 		expect(removable([twinA, { ...twinA, xp: 10, source: 'streak' }], streakLine)).toBe(true);
 	});
 
+	it('keeps a second complete of the same day (n 2) when only the first (n 1) is readable', () => {
+		const second = `| 2026-12-099 | ${A} | Rutina | daily | reposo | 5 | complete | 2 |`;
+
+		expect(removable([twinA], second)).toBe(false);
+		expect(removable([twinA, { ...twinA, n: 2 }], second)).toBe(true);
+	});
+
 	it('keeps a revert when only its complete is readable', () => {
 		const revert = `| 2026-12-099 | ${A} | Rutina | daily | reposo | -5 | revert | 1 |`;
 
