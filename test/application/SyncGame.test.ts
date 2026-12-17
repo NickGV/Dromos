@@ -127,13 +127,41 @@ describe('SyncGame: what stops it', () => {
 		expect(skills.written).toEqual([]);
 	});
 
-	it('reports a vault failure as an error and touches nothing', async () => {
-		const { sync, skills, source, ledger } = setup({ tasks: [todo('a')] });
+	it('reports a vault failure as an error and touches nothing; the Habitica read it started is dropped', async () => {
+		const { sync, skills, source, ledger, characters } = setup({ tasks: [todo('a')] });
 		skills.failWith = new Error('disk');
 
 		expect((await sync.execute()).status).toEqual({ kind: 'error' });
-		expect(source.calls).toBe(0);
+		// The read starts as soon as Character.md is found, alongside the vault (perf S9).
+		expect(source.calls).toBe(1);
 		expect(ledger.appended).toEqual([]);
+		expect(characters.saved).toEqual([]);
+	});
+
+	it('reports a vault failure as an error even when the Habitica read fails too, leaving no unhandled rejection', async () => {
+		const { sync, skills, source, ledger } = setup({ tasks: [todo('a')] });
+		skills.failWith = new Error('disk');
+		source.failWith = new TaskSourceError('Offline', null, 'offline');
+
+		expect((await sync.execute()).status).toEqual({ kind: 'error' });
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(ledger.appended).toEqual([]);
+	});
+
+	it('starts the Habitica read while the vault is still being read (perf S9)', async () => {
+		const { sync, skills, source, ledger } = setup({ tasks: [todo('a')] });
+		const list = skills.list.bind(skills);
+		let release: () => void = () => undefined;
+		vi.spyOn(skills, 'list').mockImplementation(() => new Promise((resolve) => (release = () => resolve(list()))));
+
+		const running = sync.execute();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(source.calls).toBe(1);
+
+		release();
+		await running;
+		expect(source.calls).toBe(1);
+		expect(ledger.appended).toHaveLength(1);
 	});
 
 	it.each([

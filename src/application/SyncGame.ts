@@ -156,6 +156,7 @@ export class SyncGame {
 
 		let character: Character;
 		let vault: VaultReads;
+		let observing: Promise<ObservedTask[]>;
 		try {
 			// Without `Character.md` the game has nowhere to keep its state, so nothing else is read.
 			const loaded = await characters.loadCharacter();
@@ -164,6 +165,11 @@ export class SyncGame {
 				return state.snapshot();
 			}
 			character = loaded.character;
+			// Habitica is asked while the vault is read, not after (perf S9): on a slow start the vault
+			// reads take a second, and the read's first request would otherwise go out last. When a vault
+			// read fails, the answer is dropped; the empty handler keeps its failure from going unhandled.
+			observing = source.fetchObservations(clock.today());
+			observing.catch(() => undefined);
 			vault = await this.readVault();
 		} catch {
 			state.setStatus({ kind: 'error' });
@@ -172,7 +178,7 @@ export class SyncGame {
 
 		let reached: number[];
 		try {
-			const observations = await source.fetchObservations(clock.today());
+			const observations = await observing;
 			reached = await this.apply(character, vault, observations);
 		} catch (error) {
 			state.setStatus(statusForFailure(error));
