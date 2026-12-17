@@ -9,9 +9,10 @@ export default class DromosPlugin extends Plugin {
 	async onload(): Promise<void> {
 		// Before any await, so a plugin reload is not taken for Obsidian starting.
 		const atStartup = onStartup(this.app.workspace);
-		const { home, settingTab, rebuildGame, settings } = await createDromos(this);
+		const started = performance.now();
+		const { home, settingTab, rebuildGame, settings, perfLog, viewLifecycle, showPerformanceReport } = await createDromos(this);
 		this.addSettingTab(settingTab);
-		this.registerView(VIEW_TYPE_DROMOS, (leaf) => new DromosView(leaf, home));
+		this.registerView(VIEW_TYPE_DROMOS, (leaf) => new DromosView(leaf, home, viewLifecycle));
 
 		// Opt-in: the restored layout may not hold the Dromos tab (closed, or another device's layout via Sync).
 		atStartup(() => {
@@ -39,6 +40,14 @@ export default class DromosPlugin extends Plugin {
 				void rebuildGame();
 			},
 		});
+
+		this.addCommand({
+			id: 'show-performance-report',
+			name: 'Show performance report',
+			callback: showPerformanceReport,
+		});
+
+		perfLog.pluginLoaded(performance.now() - started);
 	}
 
 	onunload(): void {

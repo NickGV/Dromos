@@ -653,4 +653,17 @@ export const es = {
 	'titles.writeFailed.none': 'No se pudo escribir Character.md. Tu título no cambió.',
 	'titles.news': 'Esdras te otorgó un título:',
 	'titles.news.open': 'Ver los títulos',
+
+	'perf.title': 'Informe de rendimiento',
+	'perf.measuring': 'Midiendo…',
+	'perf.note': 'Nada sale de este dispositivo. Copia el informe solo si quieres compartirlo.',
+	'perf.progress.device': 'Leyendo el dispositivo…',
+	'perf.progress.frames': 'Muestreando fotogramas durante 5 segundos. Mantén esta ventana abierta.',
+	'perf.progress.vault': 'Leyendo la bóveda {done}/{total}…',
+	'perf.progress.art': 'Decodificando el arte {done}/{total}…',
+	'perf.progress.video': 'Cargando un video…',
+	'perf.copy': 'Copiar informe',
+	'perf.copied': 'Informe copiado',
+	'perf.copyFailed': 'No se pudo copiar el informe',
+	'perf.failed': 'No se pudo medir. Cierra esta ventana e inténtalo de nuevo.',
 } as const;
