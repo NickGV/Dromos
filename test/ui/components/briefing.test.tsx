@@ -6,7 +6,8 @@ import { briefingView, letterMarkOf, type BriefingView } from '../../../src/ui/p
 import type { PortraitPaintingView } from '../../../src/ui/presenters/sceneArtView';
 import type { SkillCardView } from '../../../src/ui/presenters/skillsView';
 import { aBriefing } from '../../fakes/InMemoryBriefingRepository';
-import { elementsOf } from './elements';
+import { MarkdownBlock } from '../../../src/ui/atoms/MarkdownBlock';
+import { componentsOf, elementsOf } from './elements';
 import { noop, renderNothing } from './homeDeps';
 
 const en = createTranslator('en');
@@ -173,6 +174,15 @@ describe('BriefingPanel folds and unrolls the letter (game-ui S13)', () => {
 		expect(block(html, 'dromos-briefing-toggle')).toContain('Read the letter · 1 min');
 		expect(html).toMatch(new RegExp(`<div class="dromos-briefing-letter" id="${LETTER_ID}-letter">`));
 		expect(block(html, 'dromos-briefing-letter')).toContain('<div class="dromos-briefing-body markdown-rendered"></div>');
+	});
+
+	// perf S10: the panel mounts the text's block only when the view carries markdown, which it does once the letter has been shown.
+	it('mounts no MarkdownBlock without markdown in the view, and one with it, folded or not', () => {
+		const folded = briefingView({ kind: 'found', briefing: todayBriefing }, TODAY, [caregiver], en, null, false);
+		const props = (view: BriefingView, open: boolean) => ({ view, renderMarkdown: renderNothing, onRequest: null, renderIcon: noop, open, letterId: LETTER_ID, onToggle: noop, onFold: noop });
+		expect(componentsOf(BriefingPanel(props(folded, false)), MarkdownBlock)).toEqual([]);
+		expect(componentsOf(BriefingPanel(props(today, false)), MarkdownBlock)).toHaveLength(1);
+		expect(componentsOf(BriefingPanel(props(today, true)), MarkdownBlock)).toHaveLength(1);
 	});
 
 	it('unrolled, the toggle says "Fold the letter" and a second fold button closes the letter', () => {

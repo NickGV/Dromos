@@ -13,10 +13,20 @@ export type Translator = (key: MessageKey, params?: TranslationParams) => string
 
 const CATALOGS: Readonly<Record<Language, Readonly<Record<MessageKey, string>>>> = { en, es };
 
+const TRANSLATORS = new Map<Language, Translator>();
+
+/**
+ * One translator per language, the same function every time: the home asks for it on every render, and a
+ * new function each time would make every component that takes it as a prop draw again (perf S5).
+ */
 export function createTranslator(language: Language): Translator {
+	const known = TRANSLATORS.get(language);
+	if (known) return known;
 	const catalog = CATALOGS[language];
 	// A function replacer, so a value that holds `$&` or `{name}` is inserted as plain text.
-	return (key, params) => catalog[key].replace(/\{(\w+)\}/g, (placeholder, name: string) => (params && name in params ? String(params[name]) : placeholder));
+	const translator: Translator = (key, params) => catalog[key].replace(/\{(\w+)\}/g, (placeholder, name: string) => (params && name in params ? String(params[name]) : placeholder));
+	TRANSLATORS.set(language, translator);
+	return translator;
 }
 
 /** `<base>.one` for exactly 1, `<base>.other` otherwise; `{count}` is always available. */

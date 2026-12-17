@@ -40,3 +40,24 @@ export function playWhileSeen(video: LoopVideo, page: PageVisibility | null, wat
 		video.pause();
 	};
 }
+
+/** What `playWhileSeen` watches with: it tells its callback each time the video enters or leaves sight, and returns the stop function. */
+export type SightWatch = (onSight: (inSight: boolean) => void) => () => void;
+
+/**
+ * `watch`, that also tells `onFirst` the first time the video is in sight (perf S6). A video's poster is a
+ * painting the browser fetches as soon as it is set, even for a video the stylesheet hides, the other
+ * theme's: so a scene sets it only once its video has been seen, and a hidden one never asks for its painting.
+ */
+export function tellFirstSight(watch: SightWatch, onFirst: () => void): SightWatch {
+	return (onSight) => {
+		let told = false;
+		return watch((inSight) => {
+			if (inSight && !told) {
+				told = true;
+				onFirst();
+			}
+			onSight(inSight);
+		});
+	};
+}

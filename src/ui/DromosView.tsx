@@ -1,6 +1,8 @@
 import { ItemView, WorkspaceLeaf } from 'obsidian';
 import { StrictMode } from 'react';
 import { createRoot, Root } from 'react-dom/client';
+import { PaintingReportContext } from './atoms/paintingBox';
+import { newFirstRenderTimer, RenderEnd, RenderStart } from './containers/FirstRenderTiming';
 import { HomeScreen, type HomeScreenDeps } from './containers/HomeScreen';
 
 export const VIEW_TYPE_DROMOS = 'dromos-home';
@@ -38,9 +40,14 @@ export class DromosView extends ItemView {
 	onOpen(): Promise<void> {
 		this.contentEl.addClass('dromos-root');
 		this.root = createRoot(this.contentEl);
+		const timer = newFirstRenderTimer(this.deps.workReporter);
 		this.root.render(
 			<StrictMode>
-				<HomeScreen deps={this.deps} />
+				<PaintingReportContext.Provider value={this.deps.paintingReporter ?? null}>
+					<RenderStart timer={timer} />
+					<HomeScreen deps={this.deps} />
+					<RenderEnd timer={timer} />
+				</PaintingReportContext.Provider>
 			</StrictMode>,
 		);
 		this.lifecycle?.opened(this.containerEl.win);

@@ -5,6 +5,7 @@ export * from './DromosSettingTab';
 export * from './deviceKind';
 export * from './frameSampler';
 export * from './LocalDeviceStore';
+export * from './longAnimationFrames';
 export * from './PluginSettingsStore';
 export * from './RepairLedgerModal';
 export * from './repairLedgerView';

@@ -1,4 +1,4 @@
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import { memo, useId, type CSSProperties, type ReactNode } from 'react';
 import type { AvatarView } from '../presenters/avatar';
 import type { PortraitPaintingView } from '../presenters/sceneArtView';
 import { gradeMatrix, HOUR_GRADES, type BustPaintingView } from '../presenters/walkerArtView';
@@ -92,9 +92,9 @@ function Niche({
  * `painting`, the user's portrait of that stage (painted-portrait S1) takes the drawn bust's place, and his
  * objects keep their spots on it (S2), with its lantern lit at night when the light was found (portrait-lantern S1)
  * and the objects he holds up in his painted hand where it was painted (S2); a stage without its painting keeps the
- * drawn bust (S4).
+ * drawn bust (S4). Memoized (perf S5): the plaque draws again on every sync line and tick, the figure only when its stage or painting changes.
  */
-export function CharacterPortrait({ avatar, painting = null }: { readonly avatar: AvatarView; readonly painting?: BustPaintingView | null }) {
+export const CharacterPortrait = memo(function CharacterPortrait({ avatar, painting = null }: { readonly avatar: AvatarView; readonly painting?: BustPaintingView | null }) {
 	if (painting === null) {
 		return (
 			<Niche who="character" place={CHARACTER_PLACE}>
@@ -107,7 +107,7 @@ export function CharacterPortrait({ avatar, painting = null }: { readonly avatar
 			<PaintedBustObjects avatar={avatar} paintings={painting.objects} under />
 		</Niche>
 	);
-}
+});
 
 /**
  * The plaque's portrait as a button (stage-card S1): it holds the niche alone, so the level medallion
@@ -127,14 +127,14 @@ function PaintedFigure({ theme, href }: { readonly theme: 'light' | 'dark'; read
 	return <image className={`dromos-portrait-painting is-${theme}`} href={href} width="100" height="124" preserveAspectRatio="xMidYMid slice" />;
 }
 
-/** Esdras's portrait in his letter: the scribe under a smaller arch (M11 S2), or the user's painting of him (letter-art S2). */
-export function ScribePortrait({ painting = null }: { readonly painting?: PortraitPaintingView | null }) {
+/** Esdras's portrait in his letter: the scribe under a smaller arch (M11 S2), or the user's painting of him (letter-art S2). Memoized (perf S5). */
+export const ScribePortrait = memo(function ScribePortrait({ painting = null }: { readonly painting?: PortraitPaintingView | null }) {
 	return (
 		<Niche who="scribe" place="translate(-5 17) scale(1.1)" painting={painting}>
 			<Scribe />
 		</Niche>
 	);
-}
+});
 
 /**
  * A new letter's ochre wax seal (game-ui S13, M11 S2), pressed on the corner of Esdras's portrait:

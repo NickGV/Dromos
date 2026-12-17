@@ -63,9 +63,11 @@ export interface BriefingView {
 
 /**
  * The panel for the briefing `state` on `today`. `readMark` is what this device kept of the last
- * letter it opened; any other value, `null` included, leaves the letter marked as new.
+ * letter it opened; any other value, `null` included, leaves the letter marked as new. `textShown` is
+ * false until the letter is unrolled or the view has been idle a while (perf S10): the view then holds no Markdown, so nothing
+ * asks Obsidian to render it.
  */
-export function briefingView(state: BriefingState, today: string, lockedSkills: readonly SkillCardView[], t: Translator, readMark: unknown = null): BriefingView {
+export function briefingView(state: BriefingState, today: string, lockedSkills: readonly SkillCardView[], t: Translator, readMark: unknown = null, textShown = true): BriefingView {
 	const ariaLabel = t('briefing.aria');
 	const requestLabel = t('briefing.request');
 	if (state.kind !== 'found') {
@@ -89,7 +91,7 @@ export function briefingView(state: BriefingState, today: string, lockedSkills: 
 			? { label: t('briefing.mission'), title: briefing.mission.title, why: briefing.mission.why === null ? null : codeSegments(briefing.mission.why), whyLabel: t('briefing.why') }
 			: null,
 		near: nearOf(briefing, lockedSkills, t),
-		markdown: hasText ? { body: briefing.body, sourcePath: briefing.path } : null,
+		markdown: hasText && textShown ? { body: briefing.body, sourcePath: briefing.path } : null,
 		signature: written ? t('briefing.signature') : null,
 		letter,
 	};

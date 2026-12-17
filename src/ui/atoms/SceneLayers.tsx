@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ScenePaintingView } from '../presenters/sceneArtView';
+import { useSizedPainting } from './paintingBox';
 import { SceneVideo } from './SceneVideo';
 
 export interface SceneLayersProps {
@@ -22,12 +23,15 @@ export interface SceneLayersProps {
  * is one (scene-video S2); the line drawing, which the stylesheet
  * hides in each theme that has a painting; and the panels with the text and the buttons, which never
  * sit straight on an image. The first two are decoration and take no pointer, so a painting changes
- * nothing a reader or a tap reaches.
+ * nothing a reader or a tap reaches. A painting with variants (perf S6) is shown in the smallest one that covers the
+ * layer's box, which the scene measures before it is first painted.
  */
-export function SceneLayers({ scene, className, period, drawing, painting = null, children }: SceneLayersProps) {
+export function SceneLayers({ scene, className, period, drawing, painting: unsized = null, children }: SceneLayersProps) {
+	// The scene's box is its background layer's: the layer fills the scene.
+	const { ref, painting } = useSizedPainting(unsized, { scene, night: period === 'night' });
 	const classes = ['dromos-library-scene', `is-${scene}`, className, painting?.className].filter(Boolean).join(' ');
 	return (
-		<div className={classes} data-scene={scene} data-period={period} style={painting?.style}>
+		<div ref={ref} className={classes} data-scene={scene} data-period={period} style={painting?.style}>
 			<div className="dromos-scene-layer is-background" data-layer="background" aria-hidden="true">
 				{painting?.videos.map((video) => (
 					<SceneVideo key={video.theme} view={video} />

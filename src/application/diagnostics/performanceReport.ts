@@ -1,6 +1,8 @@
+import type { DromosWork } from '../../ports';
 import type { PerfSnapshot, RequestEntry, SpanEntry, ViewEvent } from './PerfLog';
 import { SLOW_FRAME_MS } from './frameStats';
-import type { ArtImageResult, DeviceProbe, FramesProbe, ProbeResults, Reading, VaultReadResult, VideoProbe, ViewVisibility } from './probeResults';
+import type { FrameBlock, SlowFrame, SlowFrames } from './slowFrames';
+import type { ArtImageResult, ArtProbe, DeviceProbe, FramesProbe, ProbeResults, Reading, VaultReadResult, VideoProbe, ViewVisibility } from './probeResults';
 
 export interface PerformanceReportInput {
 	/** When the report was made, as an ISO instant. */
@@ -76,10 +78,37 @@ function viewLines(events: readonly ViewEvent[]): string[] {
 	const closed = events.filter((event) => event.kind === 'closed').length;
 	const lines = [`- Events: opened ${opened}, closed ${closed}`];
 	for (const event of events) {
-		if (event.kind === 'frames') lines.push(`- ${event.at}: first seconds after opening: ${plural(event.frames, 'frame', 'frames')}, ${whole(event.slow)} over ${SLOW_FRAME_MS} ms, slowest ${ms(event.worstMs)}`);
-		else lines.push(`- ${event.at}: ${event.kind}`);
+		if (event.kind === 'frames') {
+			lines.push(`- ${event.at}: first seconds after opening: ${plural(event.frames, 'frame', 'frames')}, ${whole(event.slow)} over ${SLOW_FRAME_MS} ms, slowest ${ms(event.worstMs)}`, ...slowFrameLines(event.slowFrames), ...workLines(event.works));
+		} else if (event.kind === 'opened') {
+			const state = event.layoutReady ? 'workspace layout ready' : 'workspace layout not ready, Obsidian was still starting';
+			lines.push(`- ${event.at}: opened, Obsidian had been running ${whole(event.sinceStartSeconds)} s, ${state}`);
+		} else lines.push(`- ${event.at}: ${event.kind}`);
 	}
 	return lines;
+}
+
+function blockText(block: FrameBlock): string {
+	const { scriptMs } = block;
+	const scripts = scriptMs.dromos + scriptMs.obsidian + scriptMs.other + scriptMs.unnamed;
+	const split = `script ${ms(scripts)}: Dromos ${ms(scriptMs.dromos)}, Obsidian ${ms(scriptMs.obsidian)}, other plugins ${ms(scriptMs.other)}, unnamed ${ms(scriptMs.unnamed)}; style and layout ${ms(block.styleLayoutMs)}; rest ${ms(block.restMs)}`;
+	return `blocked ${ms(block.blockedMs)} (${split})`;
+}
+
+function slowFrameText(frame: SlowFrame): string {
+	const own = frame.dromosWork.length === 0 ? '' : `; Dromos work in it: ${frame.dromosWork.map((work) => `${work.name} ${ms(work.overlapMs)}`).join(', ')}`;
+	if (frame.blocked === null) return `  - ${ms(frame.durationMs)}: not blocked on the main thread (paint, decode or GPU)${own}`;
+	return `  - ${ms(frame.durationMs)}: ${blockText(frame.blocked)}, not blocked ${ms(frame.notBlockedMs)}${own}`;
+}
+
+function slowFrameLines(slowFrames: SlowFrames): string[] {
+	if (!slowFrames.supported) return ['  - slow frames not attributed: the WebView does not support long animation frames'];
+	return slowFrames.frames.map(slowFrameText);
+}
+
+/** Dromos's own measures of the open, each with where it started and how long it took (perf S11). */
+function workLines(works: readonly DromosWork[]): string[] {
+	return works.map((work) => `  - Dromos work: ${work.name}, started ${ms(work.startMs)} after opening, took ${ms(work.durationMs)}`);
 }
 
 function spanLines(spans: readonly SpanEntry[]): string[] {
@@ -134,19 +163,23 @@ function vaultLines(reads: readonly VaultReadResult[]): string[] {
 
 function imageLine(image: ArtImageResult): string {
 	const { outcome } = image;
-	if (outcome.kind !== 'decoded') return `- ${image.name}: ${outcome.kind}`;
-	return `- ${image.name}: ${whole(outcome.width)}×${whole(outcome.height)}, ${mb(outcome.width * outcome.height * 4)} MB decoded, decode ${ms(outcome.decodeMs)}`;
+	const which = `- ${image.scene}, ${image.theme}: ${image.file}`;
+	if (outcome.kind !== 'decoded') return `${which}: ${outcome.kind}`;
+	const ratio = Number.isFinite(image.box.ratio) ? String(Math.round(image.box.ratio * 100) / 100) : 'n/a';
+	const box = `box ${whole(image.box.width)} × ${whole(image.box.height)} px at ${ratio}x`;
+	const needs = image.pixelsNeeded === null ? 'needs n/a (no variants)' : `needs ${whole(image.pixelsNeeded)} px wide`;
+	return `${which}: ${box}, ${needs}; ${whole(outcome.width)}×${whole(outcome.height)}, ${mb(outcome.width * outcome.height * 4)} MB decoded, decode ${ms(outcome.decodeMs)}`;
 }
 
-function artLines(art: { readonly screenPixelWidth: number; readonly images: readonly ArtImageResult[] }): string[] {
-	if (art.images.length === 0) return ['- no paintings'];
+function artLines(art: ArtProbe): string[] {
+	if (art.images.length === 0) return ['- no painting shown since the plugin loaded: open Dromos first'];
 	const decoded = art.images.flatMap((image) => (image.outcome.kind === 'decoded' ? [image.outcome.width * image.outcome.height * 4] : []));
 	const total = decoded.reduce((sum, bytes) => sum + bytes, 0);
 	return [
 		...art.images.map(imageLine),
 		'',
 		`- Total decoded: ${mb(total)} MB in ${plural(decoded.length, 'image', 'images')}`,
-		`- The screen needs ${whole(art.screenPixelWidth)} px of width (viewport width × pixel ratio)`,
+		`- Not decoded: ${plural(art.notDecoded, 'other image file', 'other image files')} in the art folder (paintings not shown, their variants, walker, portrait and objects)`,
 	];
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { BuyOffer, BuyReward, LoadSceneArt, LoadShop, PurchaseOutcome, ShopSnapshot } from '../../application';
 import type { Language } from '../../i18n';
 import { useT } from '../i18n';
@@ -47,8 +47,10 @@ export interface ShopPanelProps {
  * then shows the gold Habitica returned, the purchase in the purse and the offer gone, with no
  * request, or is read again when that cannot be told. Leaving the screen closes an open
  * confirmation, which buys nothing. The stall's paintings are read with the shop (shop-art S1).
+ * Memoized (perf S5): its props are the deps, the language, the sync counter and the period, so the home's
+ * 30 s tick leaves the stall alone.
  */
-export function ShopPanel({ deps, language, syncKey, period = 'day' }: ShopPanelProps) {
+export const ShopPanel = memo(function ShopPanel({ deps, language, syncKey, period = 'day' }: ShopPanelProps) {
 	const t = useT();
 	const idPrefix = `dromos-shop-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 	const [shop, setShop] = useState<ShopSnapshot | null>(null);
@@ -61,6 +63,7 @@ export function ShopPanel({ deps, language, syncKey, period = 'day' }: ShopPanel
 	const body = useRef<HTMLDivElement>(null);
 	// The stall's paintings, read when the screen opens and again on each Sync, as the Library's (own-art S4).
 	const [art, setArt] = useState(() => deps.sceneArt.execute());
+	const stallPainting = useMemo(() => scenePaintingView(art.shop), [art.shop]);
 
 	const reload = useCallback(async (): Promise<void> => {
 		const next = await deps.loadShop.execute();
@@ -133,10 +136,10 @@ export function ShopPanel({ deps, language, syncKey, period = 'day' }: ShopPanel
 
 	return (
 		<div className="dromos-shop-frame" ref={body}>
-			<ShopScreen view={stallView(shop, busy, choice, t)} period={period} painting={scenePaintingView(art.shop)} onBuy={buy} onTab={pickTab} onChoose={choose} idPrefix={idPrefix} />
+			<ShopScreen view={stallView(shop, busy, choice, t)} period={period} painting={stallPainting} onBuy={buy} onTab={pickTab} onChoose={choose} idPrefix={idPrefix} />
 		</div>
 	);
-}
+});
 
 /**
  * Brings the detail panel of `tab` into view when it is drawn under its tiles (a phone) and not

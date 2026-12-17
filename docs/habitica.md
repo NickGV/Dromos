@@ -164,7 +164,7 @@ Only when the tab opens, when you select **Sync**, when you open the Shop and wh
 
 | Action | Requests |
 |---|---|
-| Opening the tab or selecting **Sync** | About eight reads, plus up to 10 for linked to-dos missing from the lists. The linked dailies, of campaigns and of the habits beside the Library's desk, cost one read in all, the list of dailies, and no lookup; opening the Library sends nothing |
+| Opening the tab or selecting **Sync** | About four reads: your tags and the lists of dailies, to-dos and completed to-dos, each list read once and shared by the syncs for 5 seconds. Plus up to 10 for linked to-dos missing from the lists; one Habitica answers as deleted is remembered on the device and never looked up again. The linked dailies, of campaigns and of the habits beside the Library's desk, cost one read in all, the list of dailies, and no lookup; opening the Library sends nothing |
 | **Send to Habitica**, **Send again** | One write for the task. With skills, one read of your tags and one write for each that does not exist. The same for a habit beside the Library's desk |
 | **Link existing** | None: it picks from the open to-dos the last sync read, which costs one read of `type=todos` on a sync where nothing linked needed it, and writes only the note |
 | **Empezar a leer** | One read of your tags, one write for `skill/lector` if it does not exist, and one write for the to-do. None for a book that already has a `habitica_id` |

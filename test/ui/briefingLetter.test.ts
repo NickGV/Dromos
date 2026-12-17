@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from '../../src/i18n';
-import { BRIEFING_READ_KEY, openLetter, storedLetterMark } from '../../src/ui/containers/briefingLetter';
+import { BRIEFING_READ_KEY, letterTextShown, openLetter, storedLetterMark } from '../../src/ui/containers/briefingLetter';
 import { shortHash } from '../../src/ui/presenters/briefingText';
 import { briefingView } from '../../src/ui/presenters/briefingView';
 import { aBriefing } from '../fakes/InMemoryBriefingRepository';
@@ -51,5 +51,20 @@ describe('openLetter', () => {
 	it('reads the mark this device kept, or nothing', () => {
 		expect(storedLetterMark(new InMemoryDeviceStore())).toBeNull();
 		expect(storedLetterMark(new InMemoryDeviceStore({ 'briefing-read': { date: TODAY, hash: 'abcdef01' } }))).toEqual({ date: TODAY, hash: 'abcdef01' });
+	});
+});
+
+describe('letterTextShown (perf S10)', () => {
+	it('stays false while the letter has never been unrolled', () => {
+		expect(letterTextShown(false, false)).toBe(false);
+	});
+
+	it('turns true the first time the letter unrolls', () => {
+		expect(letterTextShown(false, true)).toBe(true);
+	});
+
+	it('stays true once shown, folded or not, so later toggles render nothing again', () => {
+		expect(letterTextShown(true, false)).toBe(true);
+		expect(letterTextShown(true, true)).toBe(true);
 	});
 });

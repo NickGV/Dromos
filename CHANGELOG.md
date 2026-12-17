@@ -12,6 +12,34 @@ All notable changes to Dromos are documented here. The format follows [Keep a Ch
 
 - **Repair the ledger**: a command that finds the unreadable ledger lines that only hold copies of rows the ledger already reads (a date with an extra digit, or two rows fused on one line), shows how many would go from each note and how many unreadable lines stay, and removes them only when you confirm, checking again as it writes. A line goes only when every row in it has a readable twin: the same task, day, kind, skill, XP and source. A line that holds anything else, such as a streak bonus or an uncheck with no readable row of its own, stays for you to fix. It never touches a readable row. The window is in English and Spanish.
 
+## [0.36.0] - 2026-12-17
+
+### Changed
+
+- **The letter waits until the tab has settled**: Esdras's letter is folded when the tab opens, and Obsidian no longer renders its text while the home is being drawn. The text is rendered the first time you unroll the letter, or once the tab has been open 3 seconds and nothing else is running, whichever comes first, so it is usually ready before you tap. Unrolling it looks the same.
+- **The performance report finds Dromos**:
+  - The slow frames of the first seconds split script time four ways: Dromos, Obsidian, other plugins and unnamed scripts. Dromos's code is now recognised wherever the WebView names it, so its time no longer shows as Obsidian's.
+  - The report measures Dromos's own work in that window, the home's first render and each Markdown render, and adds it to the slow frame it falls in.
+  - Each slow frame shows how much of it the main thread was blocked, and how long it was not.
+
+## [0.35.0] - 2026-12-17
+
+### Changed
+
+- **A performance report that says what to fix**:
+  - **Art:** the section lists the painting each scene showed since the plugin loaded: the file chosen for that screen, its box and the width it needs. It decodes only those, instead of every file of the art folder, which with the smaller copies is 106 images.
+  - **Slow frames:** where the WebView supports it, each slow frame of the first seconds after the tab opens is split into script time (Dromos; Obsidian or unnamed; other plugins, never named), style and layout, and the rest. A slow frame no script blocked is reported as such.
+  - **Startup:** each opening says how long Obsidian had been running and whether it was still starting.
+- **The game sync asks Habitica sooner**: it sends its first request as soon as it finds `Character.md`, while it reads the rest of the vault, instead of after. On a slow start, when Obsidian is still loading and those reads take a second, the sync no longer waits for them before asking. Without `Character.md` it still sends nothing. If a vault read fails, the sync still stops with an error, and the answer Habitica sent is not used.
+
+## [0.34.0] - 2026-12-17
+
+### Changed
+
+- **Fewer Habitica requests**: opening Dromos no longer asks Habitica for the same list two or three times. A list one sync reads is shared with the others for 5 seconds, so an open sends about 6 requests instead of 11. A linked to-do Habitica no longer has is remembered on each device and never looked up again. After Habitica says too many requests were sent, Dromos waits the time it asked for (60 seconds when it names none) before sending another.
+- **Lighter home**: opening Dromos reads the week and the titles once, and reads the character and the figure again after the sync only when the sync wrote to the vault. The landscape, the stall and the portraits draw again only when what they show changes, and the clock stops while the Dromos tab is out of sight.
+- **Paintings sized to the screen**: a scene painting can have smaller copies (`tools/art/variants/variants.py` writes them) and Dromos shows the smallest one that covers the scene on that screen, so a phone no longer decodes 17 MB per painting. The video of the theme that is not showing no longer downloads its painting as a poster.
+
 ## [0.33.0] - 2026-12-17
 
 ### Added

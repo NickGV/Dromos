@@ -31,6 +31,7 @@ None of them is part of the plugin: the plugin bundle builds from `src/main.ts` 
 | | `frame0.cjs` | The loop as Chrome decodes it, against the painting | Node, Chrome |
 | | `peek.py`, `masks.py` | Preview crops and masks while writing a preset | numpy, OpenCV, Pillow |
 | | `calm.py` | Motion under the calm areas (the Library's text panels) | numpy, OpenCV, Pillow |
+| `variants/` | `variants.py` | Writes smaller copies of each scene painting (1080, 1920 and 2560 pixels wide) next to it, named `<scene>-<theme>.<width>x<height>.webp`; Dromos shows the smallest one that covers the screen. Run `python -I tools/art/variants/variants.py ART_DIR [--dry-run]` after adding or changing a painting | Pillow, cwebp |
 | `perf/` | `video.cjs` | CPU of each loop alone | Node, Chrome, Linux |
 | | `screens.cjs` | CPU of the real Home or Library, drawn, painted, and painted with loops | Node, Chrome, Linux |
 | `lib/` | `binaries.py`, `node.cjs` | Shared: finding ffmpeg, cwebp, Chrome and playwright-core; esbuild bundles; the CPU counter | |

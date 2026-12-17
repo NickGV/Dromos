@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 
-/** Renders `markdown` inside `host` and answers with the function that takes it out again. */
-export type MarkdownRender = (host: HTMLElement, markdown: string, sourcePath: string) => () => void;
+/**
+ * Renders `markdown` inside `host` and answers with the function that takes it out again. `settled`, which
+ * the blocks never pass, is for the composition's timing wrapper (perf S11).
+ */
+export type MarkdownRender = (host: HTMLElement, markdown: string, sourcePath: string, settled?: () => void) => () => void;
 
 export interface MarkdownBlockProps {
 	readonly markdown: string;

@@ -136,6 +136,12 @@ export interface GameSnapshot {
 	 * the game first records a result (M9 S1).
 	 */
 	readonly history?: readonly WeekEntry[];
+	/**
+	 * How many times the game has written to the vault this session (perf S4): a sync or a rebuild that
+	 * appended ledger rows or changed `Character.md` or a skill note counts one. Absent until the first.
+	 * A reader that compares it before and after a sync knows whether what it read is out of date.
+	 */
+	readonly writes?: number;
 }
 
 const INITIAL: GameSnapshot = { status: { kind: 'idle' }, lastSyncedAt: null, character: null, skills: null, events: [], invalidSkills: [], unreadable: [], invalidRules: null };
@@ -178,7 +184,13 @@ export class GameState {
 			completedQuests: result.completedQuests,
 			deeds: result.deeds,
 			history: result.history,
+			writes: this.current.writes,
 		};
+	}
+
+	/** The game wrote to the vault: ledger rows, `Character.md` or a skill note (perf S4). */
+	markWrite(): void {
+		this.current = { ...this.current, writes: (this.current.writes ?? 0) + 1 };
 	}
 
 	/** Changes only the status; everything else stays as the last sync left it. */

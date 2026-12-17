@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { playWhileSeen, type LoopVideo, type PageVisibility } from '../../src/ui/atoms/scenePlayback';
+import { playWhileSeen, tellFirstSight, type LoopVideo, type PageVisibility } from '../../src/ui/atoms/scenePlayback';
 
 /** A video that counts what it was asked to do; `refuse` makes `play()` reject, as a browser may. */
 function aVideo(refuse = false) {
@@ -101,5 +101,38 @@ describe('playWhileSeen: a scene video plays only while someone can see it (scen
 		expect(() => sight.seen(true)).not.toThrow();
 		await Promise.resolve();
 		expect(calls).toEqual(['play']);
+	});
+});
+
+describe('tellFirstSight: a scene video loads its poster only once it is seen (perf S6)', () => {
+	it('tells once, the first time the video is in sight, and still passes every report on', () => {
+		const sight = aWatch();
+		const first: string[] = [];
+		const reports: boolean[] = [];
+
+		tellFirstSight(sight.watch, () => first.push('seen'))((inSight) => reports.push(inSight));
+		sight.seen(false);
+		expect(first).toEqual([]);
+		sight.seen(true);
+		sight.seen(false);
+		sight.seen(true);
+
+		expect(first).toEqual(['seen']);
+		expect(reports).toEqual([false, true, false, true]);
+	});
+
+	it('never tells for a video that stays out of sight, as the other theme\'s, which the stylesheet hides', () => {
+		const sight = aWatch();
+		const first: string[] = [];
+		tellFirstSight(sight.watch, () => first.push('seen'))(() => undefined);
+		sight.seen(false);
+		sight.seen(false);
+		expect(first).toEqual([]);
+	});
+
+	it('stops watching as the watch it wraps does', () => {
+		const sight = aWatch();
+		tellFirstSight(sight.watch, () => undefined)(() => undefined)();
+		expect(sight.isStopped()).toBe(true);
 	});
 });

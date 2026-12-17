@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vitest';
 import { GameState } from '../../src/application/GameState';
 import type { LevelBonusNews } from '../../src/application/PayLevelBonus';
@@ -127,13 +128,41 @@ describe('SyncGame: what stops it', () => {
 		expect(skills.written).toEqual([]);
 	});
 
-	it('reports a vault failure as an error and touches nothing', async () => {
-		const { sync, skills, source, ledger } = setup({ tasks: [todo('a')] });
+	it('reports a vault failure as an error and touches nothing; the Habitica read it started is dropped', async () => {
+		const { sync, skills, source, ledger, characters } = setup({ tasks: [todo('a')] });
 		skills.failWith = new Error('disk');
 
 		expect((await sync.execute()).status).toEqual({ kind: 'error' });
-		expect(source.calls).toBe(0);
+		// The read starts as soon as Character.md is found, alongside the vault (perf S9).
+		expect(source.calls).toBe(1);
 		expect(ledger.appended).toEqual([]);
+		expect(characters.saved).toEqual([]);
+	});
+
+	it('reports a vault failure as an error even when the Habitica read fails too, leaving no unhandled rejection', async () => {
+		const { sync, skills, source, ledger } = setup({ tasks: [todo('a')] });
+		skills.failWith = new Error('disk');
+		source.failWith = new TaskSourceError('Offline', null, 'offline');
+
+		expect((await sync.execute()).status).toEqual({ kind: 'error' });
+		await wait(0);
+		expect(ledger.appended).toEqual([]);
+	});
+
+	it('starts the Habitica read while the vault is still being read (perf S9)', async () => {
+		const { sync, skills, source, ledger } = setup({ tasks: [todo('a')] });
+		const list = skills.list.bind(skills);
+		let release: () => void = () => undefined;
+		vi.spyOn(skills, 'list').mockImplementation(() => new Promise((resolve) => (release = () => resolve(list()))));
+
+		const running = sync.execute();
+		await wait(0);
+		expect(source.calls).toBe(1);
+
+		release();
+		await running;
+		expect(source.calls).toBe(1);
+		expect(ledger.appended).toHaveLength(1);
 	});
 
 	it.each([
@@ -1182,5 +1211,56 @@ describe('SyncGame: the history of the weeks (M9 S1)', () => {
 		const snapshot = await sync.execute();
 
 		expect(snapshot.deeds?.map((deed) => deed.task)).toEqual(['Task a', 'Stretch', 'One']);
+	});
+});
+
+describe('SyncGame: it tells when it wrote to the vault (perf S4)', () => {
+	it('counts a sync that appended rows, and one that only rewrote Character.md', async () => {
+		const appended = setup({ skills: [owned()], tasks: [todo('a')] });
+		await appended.sync.execute();
+		expect(appended.state.snapshot().writes).toBe(1);
+
+		const saved = setup({ skills: [owned()] });
+		await saved.sync.execute();
+		expect(saved.state.snapshot().writes).toBe(1);
+	});
+
+	it('counts a sync that only rewrote a skill note', async () => {
+		const { sync, characters, state } = setup({ skills: [lector({ unlocked: true, unlockedOn: null })] });
+		vi.spyOn(characters, 'saveCharacter').mockResolvedValue('unchanged');
+
+		await sync.execute();
+
+		expect(state.snapshot().writes).toBe(1);
+	});
+
+	it('counts nothing when there were no new rows and no note changed', async () => {
+		const { sync, characters, state } = setup({ skills: [owned()] });
+		vi.spyOn(characters, 'saveCharacter').mockResolvedValue('unchanged');
+
+		await sync.execute();
+
+		expect(state.snapshot().writes).toBeUndefined();
+	});
+
+	it('counts the skill note written before the ledger failed, and nothing for a sync that stopped before writing', async () => {
+		const failed = setup({ tasks: [todo('a'), todo('b')] });
+		failed.ledger.failAppendWith = new Error('disk');
+		await failed.sync.execute();
+		expect(failed.state.snapshot().writes).toBe(1);
+
+		const offline = setup({ skills: [owned()], tasks: [todo('a')] });
+		offline.source.failWith = new TaskSourceError('Offline', null, 'down');
+		await offline.sync.execute();
+		expect(offline.state.snapshot().writes).toBeUndefined();
+	});
+
+	it('counts what a rebuild writes, and each sync adds to the count', async () => {
+		const { sync, state } = setup({ skills: [owned()], rows: [row({ habiticaId: 'a', xp: 10, n: 1, date: TODAY, task: 'a' })] });
+
+		await sync.rebuild();
+		expect(state.snapshot().writes).toBe(1);
+		await sync.execute();
+		expect(state.snapshot().writes).toBe(2);
 	});
 });
