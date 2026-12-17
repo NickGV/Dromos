@@ -102,7 +102,7 @@ Each release goes out only with the user's OK for the tag. The user then runs th
 | T1 | S2, S3 | Habitica: shared lists, remembered deleted to-dos, 429 hold | delegated, writer A (parallel with T2 and T3) | done; verifier PASS; probes pinned | 14b9891, 317c47d |
 | T2 | S4, S5 | UI: one read on open, stable translator, memo, clock pause | delegated, writer B (parallel with T1 and T3) | done | 3262b26 |
 | T3 | S1 | Ledger per device and the repair command, in the worktree | delegated, writer C (parallel with T1 and T2) | done on `feat/ledger-per-device`; verifier blocker resolved on recheck | d0a1c00, 8707a9d, 2f6c23f |
-| T4 | S6 | Explore how the paintings are loaded, then the variants script and the picker | delegated, writer D (context backstop: the parent session is long) | in progress | |
+| T4 | S6 | Explore how the paintings are loaded, then the variants script and the picker | delegated, writer D (context backstop: the parent session is long) | done; variants written to the vault | 529ee7a |
 | T5 | S7 | Release `feat/perf` with the user's OK; the user reruns the reports | inline | pending | |
 | T6 | S1, S7 | Hand-off to Esdras, then merge and release the ledger | inline, waits on Esdras | pending | |
 
@@ -187,3 +187,17 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
     - The verifier saw no removable real line whose `n` differs from its twin, so the count stays 37.
   - **Scratch removed:** `/tmp/verify-ledger-device.JK6JKd`, `/tmp/ledger-real-*` and `/tmp/verify-perf-t1.*`.
   - **Next for S1 (T6):** the user hands `odd/handoff/ledger-per-device-esdras.md` to Esdras, then merge and release.
+- **L12 (2026-12-17)**, T4 done (writer D; the parent finished and committed `529ee7a`).
+  - **Naming.** Variants are named `<scene>-<theme>.<w>x<h>.<ext>`. `artFileFinder` ignores them, and the size is read from the name.
+  - **The picker** is `chooseVariant` plus `growBox`, measured by a `ResizeObserver` hook. It applies the cover math and never downgrades.
+  - **The tolerance (parent decision).** The writer showed that a phone's landscape box (about 870×300 at 2.81×) needs about 2700 px, more than the 2560 variant, so the phone would still take the 17 MB original. The parent added `VARIANT_TOLERANCE = 0.85`: a variant at least 85% of the needed width is taken. RED: 2 tests failed. GREEN: 209 files, 2902 passed. Lint: 0 errors. Build: ok.
+  - **A fix beyond the spec.** The hidden theme's video poster fetched the other theme's painting. The poster is now set only after the video has been in sight. Headless check: one painting per scene, in every theme and at every hour.
+  - **Decoded landscape:** 17.2 MB original; 8.2 MB at 2560, 4.6 MB at 1920, 1.5 MB at 1080.
+  - **Docs:** `tools/art/README.md`, `docs/own-art.md` and the CHANGELOG.
+  - **Vault write, accepted in L2.**
+    - `variants.py --dry-run` listed 40 files.
+    - The real run wrote 40 variants into `Dromos/Arte`, 908 KB in all; the folder went from 7.3 MB to 8.1 MB. No `.part` file was left.
+    - The originals were untouched; the writer checked this with `cmp` on a scratch copy.
+    - `landscape-light.1080x338.webp` was inspected visually.
+  - **Risk:** none. The variant naming is additive and optional, and the shapes changed are internal.
+  - **Next:** T5, which needs the user's OK to merge `feat/perf` and tag 0.34.0.
