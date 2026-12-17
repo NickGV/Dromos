@@ -423,3 +423,13 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
   - Main and the tag were pushed with NickGV. The release workflow passed and published `main.js`, `manifest.json` and `styles.css`.
   - **Next:** the user runs the report on the phone and the tablet, on a cold start and on a warm reopen.
   - **Open:** T6, the ledger, waits on Esdras. Then part 2, v1 with Esdras.
+- **L26 (2026-12-17)**, the user: "si esta bien, te mando los resultados del 0.36" (part 2 starts in parallel). One phone report on 0.36.0, a cold start (running 4 s, layout not ready).
+  - **Dromos's own work, measured directly:**
+    - the home's first render started 26 ms after opening and took 64 ms, including the forced layout of `measureBox`;
+    - the letter's Markdown rendered at 3125 ms and took 30 ms, outside the open's burst, so S10 works.
+  - **Slowest frames:** 467, 366 and 275 ms, almost all "rest" of blocked time: neither script over 5 ms nor style and layout, while Obsidian was still starting. LoAF still names no Dromos script; 34 ms read "unnamed". Only the direct measures find Dromos.
+  - **Sync:** 1.6–2.0 s. Habitica answered in 1.3–2.0 s this time.
+  - **Steady:** 3 frames over 50 ms, the slowest 108 ms, no long tasks.
+  - **Reading:** on this cold start, Dromos's own share of the open (64 ms) is under the 100 ms target, and the long frames are Obsidian's startup.
+  - **Pending:** one warm-reopen report, phone and tablet, to close S7's frame target.
+  - Part 2: the brief for Esdras is `odd/handoff/v1-brief-esdras.md`.
