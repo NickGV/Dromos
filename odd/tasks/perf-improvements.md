@@ -96,10 +96,10 @@ Each release goes out only with the user's OK for the tag. The user then runs th
 
 | ID | Specs | Task | Route | Status | Commit |
 |---|---|---|---|---|---|
-| T1 | S2, S3 | Habitica: shared lists, remembered deleted to-dos, 429 hold | delegated, writer A (parallel with T2 and T3) | pending | |
-| T2 | S4, S5 | UI: one read on open, stable translator, memo, clock pause | delegated, writer B (parallel with T1 and T3) | pending | |
-| T3 | S1 | Ledger per device and the repair command, in the worktree | delegated, writer C (parallel with T1 and T2) | pending | |
-| T4 | S6 | Explore how the paintings are loaded, then the variants script and the picker | inline after T1 and T2 | pending | |
+| T1 | S2, S3 | Habitica: shared lists, remembered deleted to-dos, 429 hold | delegated, writer A (parallel with T2 and T3) | done; verifier PASS; probes pinned | 14b9891, 317c47d |
+| T2 | S4, S5 | UI: one read on open, stable translator, memo, clock pause | delegated, writer B (parallel with T1 and T3) | done | 3262b26 |
+| T3 | S1 | Ledger per device and the repair command, in the worktree | delegated, writer C (parallel with T1 and T2) | done on `feat/ledger-per-device`; independent verifier running (Risk items 1 and 3) | d0a1c00 |
+| T4 | S6 | Explore how the paintings are loaded, then the variants script and the picker | delegated, writer D (context backstop: the parent session is long) | in progress | |
 | T5 | S7 | Release `feat/perf` with the user's OK; the user reruns the reports | inline | pending | |
 | T6 | S1, S7 | Hand-off to Esdras, then merge and release the ledger | inline, waits on Esdras | pending | |
 
@@ -112,3 +112,52 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
   - It asked the user for two OKs: the ledger per device, and writing painting variants into `Dromos/Arte`.
 - **L2 (2026-12-17)**, the user: "listo perfecto arranquemos entonces con la parte 1". This accepts the plan and both OKs.
 - **L3.** Evidence for S1: Esdras's `dromos-briefing` skill reads `Dromos/Ledger/YYYY-MM.md`, so S1 waits on Esdras before release. ADR-015 (vault, `03-Tech-Decisions.md`) defines the ledger.
+- **L4 (2026-12-17)**, T4 exploration (read-only, while T1-T3 run).
+  - **How a painting reaches the screen.**
+    - A scene painting is a CSS `background-image: var(--dromos-art-light|dark)` with `background-size: cover` (styles.css:692, 695, 699, 4201, 4205).
+    - The light rule overrides the dark one, so the CSS requests one painting per scene.
+    - Walker, portrait, lamp and object paintings are image URLs from `walkerArtFrom`.
+    - `artFileFinder` matches `<name>.<ext>` exactly, so a variant file such as `landscape-light.w1080.webp` is ignored by today's finder. That makes variants backward compatible.
+  - **Consequence for S6.** "viewport × pixel ratio" undercounts the width a painting needs.
+    - With `cover`, the painting scales to `max(boxWidth, boxHeight × aspect)`.
+    - Example: a 3712×1160 landscape in a 384×200 box needs about 640 CSS px, which is 1800 device px at 2.81×.
+    - The picker must measure the rendered box.
+    - The "5 times less memory" target may land nearer 4× on the phone; to be measured.
+  - **Tools.** PIL 12.1.1 and `cwebp` are available for the variants script.
+- **L5 (2026-12-17)**, T1 done by writer A (`14b9891`).
+  - **Design.**
+    - `HabiticaClient` shares a `GET` of the same path while it is in flight and for 5 s after a 2xx.
+    - Each caller gets a `structuredClone`.
+    - Writes empty the cache when they start and when they end.
+    - A credentials change also empties it. This is outside the spec, and was driven by the existing test "reads the credentials on every request".
+    - The 429 hold blocks every method.
+    - `habitica.gone` is kept in `HabiticaTaskStatusSource` with the device store.
+  - **RED.** Client: 7 of 15 tests failing. Status source: 5 of 8 failing.
+  - **GREEN.** `npm test`: 203 files, 2818 passed. Lint: 0 errors. Build: ok. Parent spot check: `test/adapters/habitica`, 188 passed.
+  - **Docs.** The parent updated the README network section and added the CHANGELOG `[Unreleased]` entry.
+  - **Open question from the writer.** The cache compares the credentials in memory; they are never logged.
+- **L6 (2026-12-17)**, the independent verifier on T1 returned S2 PASS and S3 PASS, with no blockers.
+  - It ran `test/adapters/habitica` and `SyncCampaigns`: 229 passed. 17 probes passed.
+  - Accepted concerns, not fixed and outside the spec:
+    1. The 429 hold survives a credentials change.
+    2. A huge `Retry-After` holds requests until the plugin reloads.
+    3. `structuredClone` needs a recent WebView.
+  - Its new probes go back to writer A as regression tests. The scratch is `/tmp/verify-perf-t1.Yprk74`; the parent removes it after.
+- **L7 (2026-12-17)**, T2 done by writer B (`3262b26`).
+  - **What changed.**
+    - `GameSnapshot.writes` and `GameState.markWrite()` count each SyncGame run that appended rows, rewrote the projection or saved `Character.md`.
+    - `homeRefresh.ts` re-reads the character and the avatar only when that count moved. The week and the titles are read once.
+    - `createTranslator` caches one function per language.
+    - `clockTick.ts` stops the 30 s tick out of sight, using `watchSight`.
+    - `React.memo` on `Scene`, the `Landscape` drawing, `StallArt`, `ShopPanel` and the two portraits.
+    - Not memoized: the panels that read `clock.today()` in render.
+  - **Behavior change, accepted under S4.** A title Esdras grants during a sync shows on the next refresh.
+  - **Testing exception.** The repo has no jsdom. The decisions moved into pure modules, which are tested; the `HomeScreen` wiring is not. The repo harness `tools/art/perf/screens.cjs home` rendered the new home with the 66 paintings without errors: drawn 18.4% CPU, painted 2.7%, painted with loops 6.9%, 1 round, desktop.
+  - **Seam check on `feat/perf`.** 206 files, 2854 tests passed. Lint: 0 errors. Build: ok.
+- **L8 (2026-12-17)**, T3 done by writer C in the worktree (`d0a1c00`).
+  - Rows are ordered by month, then the shared `YYYY-MM.md`, then device notes by name.
+  - The repair uses the first date a line contains.
+  - Both deviate from the spec wording; the verifier judges them.
+  - The parent added the doc rows the writer could not reach: `docs/README.md` and `docs/installation.md`.
+  - Worktree suite: 208 files, 2850 tests passed.
+- **L9 (2026-12-17)**, T4 goes to a writer: the parent session is long (the context backstop). The parent keeps git and the run on the vault.
