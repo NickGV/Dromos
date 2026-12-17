@@ -95,6 +95,48 @@ Plan targets:
 
 Each release goes out only with the user's OK for the tag. The user then runs the report again on the phone and the tablet.
 
+### S8, a report that tells what to fix
+
+Proposal accepted in L16 (Spanish, verbatim): "que diga qué pintura usa cada escena y decodifique solo esas"; "que separe cada frame lento entre JavaScript y dibujo"; "que avise si Obsidian todavía estaba arrancando".
+
+- **Paintings shown.**
+  - While Dromos runs, each scene that paints a painting records:
+    - the scene;
+    - the theme;
+    - the file name it chose;
+    - its box, in CSS pixels, with the pixel ratio;
+    - the width the box needs, from `pixelsNeeded`.
+  - The Art section lists one line per scene and theme painted since the plugin loaded: the file, the box, the width needed, and the decode of that file (size, decoded MB, decode ms). It ends with the total of those.
+  - It decodes no other scene painting and no variant that was not shown.
+  - Walker, portrait and object images are not decoded; the section only counts them.
+  - The line "The screen needs N px of width (viewport width × pixel ratio)" goes away.
+  - Without a painted scene since the plugin loaded, the section says to open Dromos first.
+- **Slow frames attributed.**
+  - In the existing window of the first seconds after the view opens, Dromos also observes long animation frames (`PerformanceObserver`, type `long-animation-frame`) where the WebView supports them.
+  - For each frame over 50 ms in that window, slowest first, up to 10, the report gives:
+    - the frame's duration;
+    - its script time, split by origin: Dromos, Obsidian, or another plugin (another plugin is never named);
+    - its style and layout time;
+    - the rest of the frame.
+  - A slow frame with no long animation frame over it reads "not blocked on the main thread (paint, decode or GPU)".
+  - Without support, the report says the WebView does not support long animation frames.
+  - No script URL, file path or plugin name other than Dromos reaches the report.
+- **Startup flagged.**
+  - Each view open records how long Obsidian's window had been running (seconds) and whether the workspace layout was ready.
+  - The open line shows both. When the layout was not ready, it adds "Obsidian was still starting".
+- Unchanged: the report sends no Habitica request, writes nothing, and never holds the token, the user ID, or note titles and paths.
+- **Risk:** none. The change is diagnostics only, and nothing persisted changes.
+
+### S9, the game's Habitica read starts with the lists
+
+Proposal accepted in L16 (Spanish, verbatim): "En la misma versión saco el pedido de etiquetas junto con las listas."
+
+- SyncGame starts `fetchObservations` as soon as `Character.md` is found, while it reads the rest of the vault, instead of after those reads.
+- Without `Character.md`, it still sends nothing.
+- When a vault read fails, the status is still `error`. The request already started is dropped, with no unhandled rejection.
+- Inside `fetchObservations`, the order stays `tags`, then the lists, one after another, so a 401 or 429 stops the rest.
+- **Risk:** item 4 (async ordering: a request now runs while the vault is read). Independent verifier at the feature's end.
+
 ## Tasks
 
 | ID | Specs | Task | Route | Status | Commit |
@@ -105,6 +147,8 @@ Each release goes out only with the user's OK for the tag. The user then runs th
 | T4 | S6 | Explore how the paintings are loaded, then the variants script and the picker | delegated, writer D (context backstop: the parent session is long) | done; variants written to the vault | 529ee7a |
 | T5 | S7 | Release `feat/perf` with the user's OK; the user reruns the reports | inline | released 0.34.0; reruns read (L14): requests and sync likely met after a second open, open frames and memory not met | 0d3e7e1, 2cf130c (tag 0.34.0), e7ac5d1 |
 | T6 | S1, S7 | Hand-off to Esdras, then merge and release the ledger | inline, waits on Esdras | pending | |
+| T7 | S8 | Report: the paintings shown, slow frames attributed, startup flagged | delegated, writer E (context backstop: the parent session is long) | in progress | |
+| T8 | S9 | SyncGame starts the Habitica read while it reads the vault | inline | pending | |
 
 Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces, each over 100 changed lines, launched together. `createDromos.ts` is owned by T1 in the main tree and by T3 in the worktree; git merges the two. T2 does not touch it. `CHANGELOG.md` and `README.md` are edited by the parent at the end.
 
@@ -241,3 +285,7 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
     - Not verified that the app was cold.
   - **Steady sample:** slowest frame 142 ms; 3 long tasks totalling 206 ms, the longest 81 ms.
   - **Next:** unchanged from L14. Change the report so it shows the file each scene uses and decodes only those, and attributes the open's long frames: script, style and layout, or paint, and whether Obsidian was still starting. Then fix what it shows. Also find which sync asks for `tags` late, and start it with the lists.
+
+- **L16 (2026-12-17)**, the user: "dale si", accepting the proposal in the last reply: the report changes (S8) and the tags request alongside the lists (S9).
+  - The cause for S9: `HabiticaGameTaskSource.fetchObservations` asks for `tags` first, but SyncGame calls it only after `loadCharacter` and `readVault`. On a cold start those reads took about 1.2 s, so `tags` went out last.
+  - Branch `feat/perf-attribution`, from main `bf4b41f`.
