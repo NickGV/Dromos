@@ -103,7 +103,7 @@ Each release goes out only with the user's OK for the tag. The user then runs th
 | T2 | S4, S5 | UI: one read on open, stable translator, memo, clock pause | delegated, writer B (parallel with T1 and T3) | done | 3262b26 |
 | T3 | S1 | Ledger per device and the repair command, in the worktree | delegated, writer C (parallel with T1 and T2) | done on `feat/ledger-per-device`; verifier blocker resolved on recheck | d0a1c00, 8707a9d, 2f6c23f |
 | T4 | S6 | Explore how the paintings are loaded, then the variants script and the picker | delegated, writer D (context backstop: the parent session is long) | done; variants written to the vault | 529ee7a |
-| T5 | S7 | Release `feat/perf` with the user's OK; the user reruns the reports | inline | pending | |
+| T5 | S7 | Release `feat/perf` with the user's OK; the user reruns the reports | inline | released 0.34.0; device reruns pending | 0d3e7e1, 2cf130c (tag 0.34.0), e7ac5d1 |
 | T6 | S1, S7 | Hand-off to Esdras, then merge and release the ledger | inline, waits on Esdras | pending | |
 
 Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces, each over 100 changed lines, launched together. `createDromos.ts` is owned by T1 in the main tree and by T3 in the worktree; git merges the two. T2 does not touch it. `CHANGELOG.md` and `README.md` are edited by the parent at the end.
@@ -201,3 +201,8 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
     - `landscape-light.1080x338.webp` was inspected visually.
   - **Risk:** none. The variant naming is additive and optional, and the shapes changed are internal.
   - **Next:** T5, which needs the user's OK to merge `feat/perf` and tag 0.34.0.
+- **L13 (2026-12-17)**, user: "si dale porfafvor", which approves merging `feat/perf` and publishing 0.34.0 with the tag.
+  - `feat/perf` was merged into main (`0d3e7e1`). The CHANGELOG was dated 0.34.0 (`0679449`), then `npm version minor` (`2cf130c`, tag `0.34.0`), and the release was merged into main (`e7ac5d1`).
+  - On the release commit: 209 files and 2902 tests passed; lint had 0 errors and 4 existing warnings; the build was ok.
+  - The NickGV account was already active, so main and the tag were pushed directly. The "Release Obsidian plugin" workflow passed and published `main.js`, `manifest.json` and `styles.css`.
+  - **Next:** the user updates through BRAT and reruns **Show performance report** on the phone and the tablet, to check the S7 targets. T6 waits on Esdras.
