@@ -2,6 +2,16 @@
 
 All notable changes to Dromos are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **The letter waits until the tab has settled**: Esdras's letter is folded when the tab opens, and Obsidian no longer renders its text while the home is being drawn. The text is rendered the first time you unroll the letter, or once the tab has been open 3 seconds and nothing else is running, whichever comes first, so it is usually ready before you tap. Unrolling it looks the same.
+- **The performance report finds Dromos**:
+  - The slow frames of the first seconds split script time four ways: Dromos, Obsidian, other plugins and unnamed scripts. Dromos's code is now recognised wherever the WebView names it, so its time no longer shows as Obsidian's.
+  - The report measures Dromos's own work in that window, the home's first render and each Markdown render, and adds it to the slow frame it falls in.
+  - Each slow frame shows how much of it the main thread was blocked, and how long it was not.
+
 ## [0.35.0] - 2026-12-17
 
 ### Changed

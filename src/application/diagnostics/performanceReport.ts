@@ -1,6 +1,7 @@
+import type { DromosWork } from '../../ports';
 import type { PerfSnapshot, RequestEntry, SpanEntry, ViewEvent } from './PerfLog';
 import { SLOW_FRAME_MS } from './frameStats';
-import type { ScriptTimes, SlowFrame, SlowFrames } from './slowFrames';
+import type { FrameBlock, SlowFrame, SlowFrames } from './slowFrames';
 import type { ArtImageResult, ArtProbe, DeviceProbe, FramesProbe, ProbeResults, Reading, VaultReadResult, VideoProbe, ViewVisibility } from './probeResults';
 
 export interface PerformanceReportInput {
@@ -78,7 +79,7 @@ function viewLines(events: readonly ViewEvent[]): string[] {
 	const lines = [`- Events: opened ${opened}, closed ${closed}`];
 	for (const event of events) {
 		if (event.kind === 'frames') {
-			lines.push(`- ${event.at}: first seconds after opening: ${plural(event.frames, 'frame', 'frames')}, ${whole(event.slow)} over ${SLOW_FRAME_MS} ms, slowest ${ms(event.worstMs)}`, ...slowFrameLines(event.slowFrames));
+			lines.push(`- ${event.at}: first seconds after opening: ${plural(event.frames, 'frame', 'frames')}, ${whole(event.slow)} over ${SLOW_FRAME_MS} ms, slowest ${ms(event.worstMs)}`, ...slowFrameLines(event.slowFrames), ...workLines(event.works));
 		} else if (event.kind === 'opened') {
 			const state = event.layoutReady ? 'workspace layout ready' : 'workspace layout not ready, Obsidian was still starting';
 			lines.push(`- ${event.at}: opened, Obsidian had been running ${whole(event.sinceStartSeconds)} s, ${state}`);
@@ -87,20 +88,27 @@ function viewLines(events: readonly ViewEvent[]): string[] {
 	return lines;
 }
 
-function scriptText(scripts: ScriptTimes): string {
-	const total = scripts.dromos + scripts.obsidian + scripts.other;
-	return `script ${ms(total)} (Dromos ${ms(scripts.dromos)}, Obsidian or unnamed ${ms(scripts.obsidian)}, other plugins ${ms(scripts.other)})`;
+function blockText(block: FrameBlock): string {
+	const { scriptMs } = block;
+	const scripts = scriptMs.dromos + scriptMs.obsidian + scriptMs.other + scriptMs.unnamed;
+	const split = `script ${ms(scripts)}: Dromos ${ms(scriptMs.dromos)}, Obsidian ${ms(scriptMs.obsidian)}, other plugins ${ms(scriptMs.other)}, unnamed ${ms(scriptMs.unnamed)}; style and layout ${ms(block.styleLayoutMs)}; rest ${ms(block.restMs)}`;
+	return `blocked ${ms(block.blockedMs)} (${split})`;
 }
 
 function slowFrameText(frame: SlowFrame): string {
-	if (frame.blocked === null) return `  - ${ms(frame.durationMs)}: not blocked on the main thread (paint, decode or GPU)`;
-	const { scriptMs, styleLayoutMs, restMs } = frame.blocked;
-	return `  - ${ms(frame.durationMs)}: ${scriptText(scriptMs)}, style and layout ${ms(styleLayoutMs)}, rest ${ms(restMs)}`;
+	const own = frame.dromosWork.length === 0 ? '' : `; Dromos work in it: ${frame.dromosWork.map((work) => `${work.name} ${ms(work.overlapMs)}`).join(', ')}`;
+	if (frame.blocked === null) return `  - ${ms(frame.durationMs)}: not blocked on the main thread (paint, decode or GPU)${own}`;
+	return `  - ${ms(frame.durationMs)}: ${blockText(frame.blocked)}, not blocked ${ms(frame.notBlockedMs)}${own}`;
 }
 
 function slowFrameLines(slowFrames: SlowFrames): string[] {
 	if (!slowFrames.supported) return ['  - slow frames not attributed: the WebView does not support long animation frames'];
 	return slowFrames.frames.map(slowFrameText);
+}
+
+/** Dromos's own measures of the open, each with where it started and how long it took (perf S11). */
+function workLines(works: readonly DromosWork[]): string[] {
+	return works.map((work) => `  - Dromos work: ${work.name}, started ${ms(work.startMs)} after opening, took ${ms(work.durationMs)}`);
 }
 
 function spanLines(spans: readonly SpanEntry[]): string[] {

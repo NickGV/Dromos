@@ -60,7 +60,9 @@ describe('formatPerformanceReport', () => {
 
 	describe('View', () => {
 		const opened = { at: AT, kind: 'opened' as const, sinceStartSeconds: 42.4, layoutReady: true };
-		const frames = (slowFrames: Extract<PerfSnapshot['viewEvents'][number], { kind: 'frames' }>['slowFrames']) => ({ at: AT, kind: 'frames' as const, frames: 290, slow: 3, worstMs: 120.4, slowFrames });
+		type FramesEvent = Extract<PerfSnapshot['viewEvents'][number], { kind: 'frames' }>;
+		const frames = (slowFrames: FramesEvent['slowFrames'], works: FramesEvent['works'] = []) => ({ at: AT, kind: 'frames' as const, frames: 290, slow: 3, worstMs: 120.4, slowFrames, works });
+		const slowFrame = (over: Partial<FramesEvent['slowFrames'] extends infer S ? (S extends { frames: readonly (infer F)[] } ? F : never) : never>) => ({ durationMs: 80, notBlockedMs: 80, blocked: null, dromosWork: [], ...over });
 
 		it('counts openings and closings and lists the first-5-seconds frames', () => {
 			const text = section(report({ viewEvents: [opened, frames({ supported: true, frames: [] }), { at: AT, kind: 'closed' }] }), 'View');
@@ -80,18 +82,37 @@ describe('formatPerformanceReport', () => {
 			expect(text).toContain('Obsidian had been running 3 s, workspace layout not ready, Obsidian was still starting');
 		});
 
-		it('splits each slow frame between scripts by origin, style and layout, and the rest', () => {
-			const text = section(report({ viewEvents: [frames({ supported: true, frames: [{ durationMs: 210.4, blocked: { scriptMs: { dromos: 20, obsidian: 100.2, other: 10 }, styleLayoutMs: 30, restMs: 50 } }] })] }), 'View');
-			expect(text).toContain('  - 210 ms: script 130 ms (Dromos 20 ms, Obsidian or unnamed 100 ms, other plugins 10 ms), style and layout 30 ms, rest 50 ms');
+		it('splits each slow frame by what blocked it: script by origin, style and layout, the rest, and the gap that was not blocked', () => {
+			const blocked = { blockedMs: 190.2, scriptMs: { dromos: 20, obsidian: 100.2, other: 10, unnamed: 7 }, styleLayoutMs: 30, restMs: 23 };
+			const text = section(report({ viewEvents: [frames({ supported: true, frames: [slowFrame({ durationMs: 210.4, notBlockedMs: 20.2, blocked })] })] }), 'View');
+			expect(text).toContain('  - 210 ms: blocked 190 ms (script 137 ms: Dromos 20 ms, Obsidian 100 ms, other plugins 10 ms, unnamed 7 ms; style and layout 30 ms; rest 23 ms), not blocked 20 ms');
 		});
 
 		it('says a slow frame with no long animation frame over it was not blocked on the main thread', () => {
-			const text = section(report({ viewEvents: [frames({ supported: true, frames: [{ durationMs: 80, blocked: null }] })] }), 'View');
+			const text = section(report({ viewEvents: [frames({ supported: true, frames: [slowFrame({ durationMs: 80 })] })] }), 'View');
 			expect(text).toContain('  - 80 ms: not blocked on the main thread (paint, decode or GPU)');
 		});
 
+		it('adds the Dromos work that overlaps a slow frame to its line', () => {
+			const dromosWork = [{ name: 'home first render' as const, overlapMs: 120.4 }, { name: 'markdown render' as const, overlapMs: 8 }];
+			const text = section(report({ viewEvents: [frames({ supported: true, frames: [slowFrame({ durationMs: 150, notBlockedMs: 150, dromosWork })] })] }), 'View');
+			expect(text).toContain('  - 150 ms: not blocked on the main thread (paint, decode or GPU); Dromos work in it: home first render 120 ms, markdown render 8 ms');
+		});
+
+		it('lists each Dromos measure of the open with its start and its duration', () => {
+			const works = [{ name: 'home first render' as const, startMs: 12.4, durationMs: 131.6 }, { name: 'markdown render' as const, startMs: 900, durationMs: 41 }];
+			const text = section(report({ viewEvents: [frames({ supported: true, frames: [] }, works)] }), 'View');
+			expect(text).toContain('  - Dromos work: home first render, started 12 ms after opening, took 132 ms');
+			expect(text).toContain('  - Dromos work: markdown render, started 900 ms after opening, took 41 ms');
+		});
+
+		it('lists the Dromos measures even where the WebView cannot attribute slow frames', () => {
+			const text = section(report({ viewEvents: [frames({ supported: false }, [{ name: 'home first render', startMs: 5, durationMs: 90 }])] }), 'View');
+			expect(text).toContain('Dromos work: home first render, started 5 ms after opening, took 90 ms');
+		});
+
 		it('lists the slow frames in the order given', () => {
-			const text = section(report({ viewEvents: [frames({ supported: true, frames: [{ durationMs: 300, blocked: null }, { durationMs: 90, blocked: null }] })] }), 'View');
+			const text = section(report({ viewEvents: [frames({ supported: true, frames: [slowFrame({ durationMs: 300 }), slowFrame({ durationMs: 90 })] })] }), 'View');
 			expect(text.indexOf('300 ms:')).toBeLessThan(text.indexOf('90 ms:'));
 		});
 
@@ -100,7 +121,7 @@ describe('formatPerformanceReport', () => {
 		});
 
 		it('prints no URL, path or plugin name', () => {
-			const text = report({ viewEvents: [opened, frames({ supported: true, frames: [{ durationMs: 210, blocked: { scriptMs: { dromos: 1, obsidian: 2, other: 3 }, styleLayoutMs: 4, restMs: 5 } }] })] });
+			const text = report({ viewEvents: [opened, frames({ supported: true, frames: [slowFrame({ durationMs: 210, blocked: { blockedMs: 15, scriptMs: { dromos: 1, obsidian: 2, other: 3, unnamed: 0 }, styleLayoutMs: 4, restMs: 5 } })] })] });
 			expect(text).not.toMatch(/https?:|app:|plugin:|\.js/);
 		});
 	});

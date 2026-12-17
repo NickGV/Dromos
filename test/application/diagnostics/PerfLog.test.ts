@@ -36,11 +36,11 @@ describe('PerfLog', () => {
 	it('records view openings with how long Obsidian had been running and whether its layout was ready, closings and the first frames', () => {
 		const { log } = create();
 		log.viewOpened({ sinceStartSeconds: 4.2, layoutReady: false });
-		log.viewFrames({ frames: 290, slow: 3, worstMs: 120 }, { supported: true, frames: [{ durationMs: 120, blocked: null }] });
+		log.viewFrames({ frames: 290, slow: 3, worstMs: 120 }, { supported: true, frames: [{ durationMs: 120, notBlockedMs: 120, blocked: null, dromosWork: [] }] });
 		log.viewClosed();
 		expect(log.snapshot().viewEvents).toEqual([
 			{ at: INSTANT.toISOString(), kind: 'opened', sinceStartSeconds: 4.2, layoutReady: false },
-			{ at: INSTANT.toISOString(), kind: 'frames', frames: 290, slow: 3, worstMs: 120, slowFrames: { supported: true, frames: [{ durationMs: 120, blocked: null }] } },
+			{ at: INSTANT.toISOString(), kind: 'frames', frames: 290, slow: 3, worstMs: 120, slowFrames: { supported: true, frames: [{ durationMs: 120, notBlockedMs: 120, blocked: null, dromosWork: [] }] }, works: [] },
 			{ at: INSTANT.toISOString(), kind: 'closed' },
 		]);
 	});
@@ -49,6 +49,40 @@ describe('PerfLog', () => {
 		const { log } = create();
 		log.viewFrames({ frames: 10, slow: 1, worstMs: 60 }, { supported: false });
 		expect(log.snapshot().viewEvents[0]).toMatchObject({ kind: 'frames', slowFrames: { supported: false } });
+	});
+
+	describe('Dromos work (perf S11)', () => {
+		it('records each measure with its start and duration and hands out copies', () => {
+			const { log } = create();
+			log.work({ name: 'home first render', startMs: 1200.5, durationMs: 130 });
+			log.work({ name: 'markdown render', startMs: 4100, durationMs: 41 });
+			const works = log.works();
+			expect(works).toEqual([
+				{ name: 'home first render', startMs: 1200.5, durationMs: 130 },
+				{ name: 'markdown render', startMs: 4100, durationMs: 41 },
+			]);
+			(works[0] as { durationMs: number }).durationMs = 1;
+			expect(log.works()[0]?.durationMs).toBe(130);
+		});
+
+		it('turns a time that is not finite or is negative into zero, never NaN', () => {
+			const { log } = create();
+			log.work({ name: 'markdown render', startMs: Number.NaN, durationMs: -5 });
+			expect(log.works()).toEqual([{ name: 'markdown render', startMs: 0, durationMs: 0 }]);
+		});
+
+		it('keeps only the newest 40', () => {
+			const { log } = create();
+			for (let i = 0; i < 50; i++) log.work({ name: 'markdown render', startMs: i, durationMs: 1 });
+			expect(log.works()).toHaveLength(40);
+			expect(log.works()[0]?.startMs).toBe(10);
+		});
+
+		it('keeps the measures of the open, with their start counted from the opening, in the frames event', () => {
+			const { log } = create();
+			log.viewFrames({ frames: 10, slow: 1, worstMs: 60 }, { supported: false }, [{ name: 'home first render', startMs: 12, durationMs: 90 }]);
+			expect(log.snapshot().viewEvents[0]).toMatchObject({ kind: 'frames', works: [{ name: 'home first render', startMs: 12, durationMs: 90 }] });
+		});
 	});
 
 	it('keeps only the newest 50 spans, 60 requests and 20 view events', () => {
