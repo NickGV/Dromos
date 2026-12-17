@@ -65,7 +65,7 @@ The audit's open questions (L1) that the report must answer:
 |---|---|---|---|---|---|
 | T1 | S2, S5 | Recording: perf log (application), timed use-case decorator, timed HTTP decorator with endpoint sanitizing, plugin-load persistence, view open/close and the first-5-s frame sampler; wired in `createDromos`, `main.ts`, `DromosView`. Tests for the pure parts. | delegated (context backstop) | done: tests 201 files / 2772 passed, lint 0 errors, build ok | c421fb7 |
 | T2 | S1, S3, S4, S5, S6 | On-demand probes (device, video, art, vault reads, frames), the report formatter, the modal with Copy, the command, i18n en/es, README and CHANGELOG. Tests for the formatter and pure helpers. | delegated (context backstop, continuation of T1's writer) | done: tests 202 files / 2794 passed, lint 0 errors, build ok; browser run on an emulated phone (L4); verifier PASS, no blockers (L5) | (this commit) |
-| T3 | S1-S6 | Release with the user's go-ahead; run on phone, iPad, laptop and desktop; read the reports and close the audit. | inline | pending | |
+| T3 | S1-S6 | Release with the user's go-ahead; run on phone, iPad, laptop and desktop; read the reports and close the audit. | inline | in progress: 0.33.0 released with the user's go-ahead (L6); device runs pending | bc0f769 (tag 0.33.0) |
 
 Risk: item 2. The HTTP decorator sits next to the credentials headers, and S5 forbids the token in any output. An independent check reads the decorator and the report for any path to headers or credentials.
 
@@ -96,3 +96,8 @@ Risk: item 2. The HTTP decorator sits next to the credentials headers, and S5 fo
     - Closing the modal mid-probe lets an in-flight decode or video load run to its timeout, which is bounded.
     - Deduplicated `syncCampaigns` callers each record a span.
   - Next: T3, the release, needs the user's go-ahead.
+- **L6 (2026-12-17)**, the user: "si dale  porfavor", accepting the merge to `main` and the 0.33.0 release.
+  - The feature was merged `--no-ff` into `main` (77df86a).
+  - On `release/0.33.0`: the changelog was dated (a853dc9) and `npm version minor` ran (bc0f769, tag `0.33.0`). The release branch was merged into `main`.
+  - Checks before the tag: lint 0 errors, tests 2794 passed, build ok.
+  - Next: the user runs **Show performance report** on the phone, the iPad, the laptop and the PC and pastes each report.
