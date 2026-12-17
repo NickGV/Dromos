@@ -441,4 +441,7 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
   - Esdras's points were checked in the repository; all hold.
   - The consolidated proposal was appended to `odd/handoff/v1-brief-esdras.md`, and it waits for Nick's OK.
   - The ledger contract change (ADR-023, `dromos-briefing`, `weekly-review`) waits for Nick's OK in Esdras's own session.
+- **L29 (2026-12-17)**, Nick approved M13 as consolidated ("si").
+  - Esdras was asked to write it into the vault: `02-Phases.md`, phase `m13` and its six tasks in the project README, the hub `active` with `priority: medium`.
+  - The ledger contract change still waits for Nick's OK in Esdras's own session.
 
