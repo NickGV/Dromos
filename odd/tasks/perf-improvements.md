@@ -147,8 +147,8 @@ Proposal accepted in L16 (Spanish, verbatim): "En la misma versión saco el pedi
 | T4 | S6 | Explore how the paintings are loaded, then the variants script and the picker | delegated, writer D (context backstop: the parent session is long) | done; variants written to the vault | 529ee7a |
 | T5 | S7 | Release `feat/perf` with the user's OK; the user reruns the reports | inline | released 0.34.0; reruns read (L14): requests and sync likely met after a second open, open frames and memory not met | 0d3e7e1, 2cf130c (tag 0.34.0), e7ac5d1 |
 | T6 | S1, S7 | Hand-off to Esdras, then merge and release the ledger | inline, waits on Esdras | pending | |
-| T7 | S8 | Report: the paintings shown, slow frames attributed, startup flagged | delegated, writer E (context backstop: the parent session is long) | in progress | |
-| T8 | S9 | SyncGame starts the Habitica read while it reads the vault | inline | pending | |
+| T7 | S8 | Report: the paintings shown, slow frames attributed, startup flagged | delegated, writer E (context backstop: the parent session is long) | done; to be confirmed on a device | 867e8a2 |
+| T8 | S9 | SyncGame starts the Habitica read while it reads the vault | inline | done; verifier PASS; probes pinned | b06b626, e11cbe9 |
 
 Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces, each over 100 changed lines, launched together. `createDromos.ts` is owned by T1 in the main tree and by T3 in the worktree; git merges the two. T2 does not touch it. `CHANGELOG.md` and `README.md` are edited by the parent at the end.
 
@@ -289,3 +289,31 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
 - **L16 (2026-12-17)**, the user: "dale si", accepting the proposal in the last reply: the report changes (S8) and the tags request alongside the lists (S9).
   - The cause for S9: `HabiticaGameTaskSource.fetchObservations` asks for `tags` first, but SyncGame calls it only after `loadCharacter` and `readVault`. On a cold start those reads took about 1.2 s, so `tags` went out last.
   - Branch `feat/perf-attribution`, from main `bf4b41f`.
+- **L17 (2026-12-17)**, T8 done inline (`b06b626`).
+  - SyncGame starts `fetchObservations` right after `loadCharacter` finds the note. An empty `catch` handler keeps a failure from going unhandled, and the result is awaited after `readVault`.
+  - **RED:** 2 of 95 tests failed (`source.calls` was 0). One was the new "starts the Habitica read while the vault is still being read". The other was the existing vault-failure test, whose expectation changed from 0 calls to 1, as S9 accepts.
+  - **GREEN:** 95 of 95 passed, including the new "vault and Habitica both fail, no unhandled rejection".
+  - The existing tests "no credentials" and "Character.md missing" still pin 0 calls.
+  - CHANGELOG `[Unreleased]`: "The game sync asks Habitica sooner".
+  - **Pending:** `docs/habitica.md` still says "About eight reads" for an open, which has been stale since T1 (about 4 now). The parent fixes it after writer E returns, because the writer may touch `docs/`.
+- **L18 (2026-12-17)**, the independent verifier on T8 returned S9 PASS, with no blockers.
+  - In a scratch copy of `b06b626`: 210 files and 2913 tests passed, its 9 probes included; `tsc` was clean.
+  - The baseline `SyncGame.test.ts`, run against the new code, failed only the vault-failure test it was meant to flip.
+  - Mutation check: with `observing.catch` removed, Vitest reported unhandled errors, so the handler is pinned.
+  - **Accepted concerns:**
+    - after a failed vault read, the dropped read can still send up to 4 GETs, and a 429 from it still sets the hold;
+    - a synchronous throw from the source now maps to `error` through the vault `catch`; the real source is `async`, so this cannot happen;
+    - `clock.today()` is read before the vault reads, which differs only across midnight.
+  - The probes were added as `test/application/SyncGame.perfS9.test.ts` (`e11cbe9`). The timers come from `node:timers/promises`, so lint adds no warning.
+  - Scratch `/tmp/tmp.zu7KTjolPQ` was removed.
+- **L19 (2026-12-17)**, T7 done by writer E; the parent finished and committed it (`867e8a2`).
+  - **Recording.** A `PaintingReporter` port, provided through a React context from `DromosView`, takes what `useSizedPainting(view, { scene, night })` reports. The width needed comes from a new `neededWidth`, which `chooseVariant` now also uses.
+  - **Decoding.** `planArtDecodes` picks only the shown files to decode. Walker, portrait and object images are only counted.
+  - **Slow frames.** `observeLongAnimationFrames` watches the 5 s window. Each rAF gap over 50 ms is matched to the long animation frame that overlaps it most.
+  - **Startup.** Each open records `performance.now()` and `workspace.layoutReady`.
+  - **Writer gap, fixed by the parent.** The surface named `SceneLayers.tsx` under `organisms/` and `molecules/`; the real file is `src/ui/atoms/SceneLayers.tsx`. The parent applied the writer's one-line edit there, so the Library and Shop scenes report too.
+  - **Parent change.** Script time without a plugin source is labelled "Obsidian or unnamed", not "Obsidian". Whether Obsidian runs plugin code under `plugin:<id>` is not confirmed on a device, so Dromos's own time could otherwise land in "Obsidian" unseen. README and test updated.
+  - **RED/GREEN.** RED was observed for `slowFrames`, `artPlan`, `sceneArtView` and `paintingVariants`. `PerfLog`, `performanceReport` and `longAnimationFrames` were written before their tests ran, so they have no RED.
+  - **Seam check:** 213 files, 2970 tests passed; lint 0 errors and the 4 existing warnings; build ok.
+  - `docs/habitica.md` now says about four reads per open, shared lists, and remembered deleted to-dos (the item pending from L17).
+  - **Risk:** none (diagnostics only). No verifier.
