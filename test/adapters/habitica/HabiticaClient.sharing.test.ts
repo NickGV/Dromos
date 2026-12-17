@@ -219,3 +219,141 @@ describe('HabiticaClient: shared GETs and the account', () => {
 		expect(http.requests.map((request) => request.headers['x-api-user'])).toEqual(['first', 'second']);
 	});
 });
+
+// Verifier probes: callers that join one request, and writes interleaved with reads.
+interface Deferred {
+	readonly method: string;
+	readonly resolve: (response: HttpResponse) => void;
+	readonly reject: (error: Error) => void;
+}
+
+function manual(clock = { ms: 0 }) {
+	const pending: Deferred[] = [];
+	const http: HttpFunction = (request) =>
+		new Promise((resolve, reject) => {
+			pending.push({ method: request.method, resolve, reject });
+		});
+	const client = new HabiticaClient(http, () => ({ userId: 'user', apiToken: 'token' }), { now: () => clock.ms });
+	return { pending, client, clock };
+}
+
+// Lets the credentials await of each caller finish, so every request that will go out has gone out.
+async function flush(): Promise<void> {
+	for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+}
+
+describe('HabiticaClient: joined callers and write interleavings', () => {
+	it.each([
+		['500', 'Unknown'],
+		['429', 'RateLimited'],
+		['offline', 'Offline'],
+	] as const)('every caller that joined one request sees its %s, and nothing is kept', async (mode, kind) => {
+		const { pending, client } = manual();
+		const callers = [client.get(LIST), client.get(LIST), client.find(LIST)];
+		await flush();
+		expect(pending).toHaveLength(1);
+
+		if (mode === 'offline') pending[0]?.reject(new Error('network down'));
+		else pending[0]?.resolve(respond(mode === '500' ? 500 : 429, {}, mode === '429' ? { 'Retry-After': '7' } : {}));
+		const errors = await Promise.all(callers.map(failureOf));
+
+		expect(errors.map((error) => error.kind)).toEqual([kind, kind, kind]);
+		if (mode === '429') expect(errors.map((error) => error.retryAfterSeconds)).toEqual([7, 7, 7]);
+		if (mode === '429') return; // the hold, not the cache, answers the next request
+		const next = client.get(LIST);
+		await flush();
+		expect(pending).toHaveLength(2);
+		pending[1]?.resolve(ok([1]));
+		expect(await next).toEqual([1]);
+	});
+
+	it('does not keep a GET that was in flight when a POST started, whichever answers first', async () => {
+		const { pending, client } = manual();
+		const read = client.get(LIST);
+		await flush();
+		const write = client.post(ONE, {});
+		await flush();
+		pending[0]?.resolve(ok([1]));
+		await read;
+		pending[1]?.resolve(ok({}));
+		await write;
+
+		const next = client.get(LIST);
+		await flush();
+		expect(pending).toHaveLength(3);
+		pending[2]?.resolve(ok([2]));
+		expect(await next).toEqual([2]);
+	});
+
+	it('does not keep a GET that started during a write and answered after it ended', async () => {
+		const { pending, client } = manual();
+		const write = client.post(ONE, {});
+		await flush();
+		const read = client.get(LIST);
+		await flush();
+		pending[0]?.resolve(ok({}));
+		await write;
+		pending[1]?.resolve(ok([3]));
+		await read;
+
+		const next = client.get(LIST);
+		await flush();
+		expect(pending).toHaveLength(3);
+		pending[2]?.resolve(ok([4]));
+		expect(await next).toEqual([4]);
+	});
+
+	it.each([
+		['post', 500],
+		['post', 'offline'],
+		['put', 500],
+		['put', 'offline'],
+	] as const)('a %s that fails (%s) still empties what is kept', async (method, failure) => {
+		const { http, client } = setup();
+		http.on(LIST_URL, ok(['kept']));
+		http.onMethod(method === 'post' ? 'POST' : 'PUT', ONE_URL, failure === 'offline' ? new Error('network down') : respond(500, {}));
+		await client.get(LIST);
+
+		await failureOf(client[method](ONE, {}));
+		await client.get(LIST);
+
+		expect(http.sent().filter((line) => line === `GET ${LIST_URL}`)).toHaveLength(2);
+	});
+
+	it('counts the 5 s from the answer, not from the request', async () => {
+		const { pending, client, clock } = manual();
+		const read = client.get(LIST);
+		await flush();
+		clock.ms = 3_000;
+		pending[0]?.resolve(ok([1]));
+		await read;
+
+		clock.ms = 7_999;
+		await client.get(LIST);
+
+		expect(pending).toHaveLength(1);
+	});
+
+	it('holds later GETs after a 429 that came from a POST', async () => {
+		const { clock, http, client } = setup();
+		http.onMethod('POST', ONE_URL, respond(429, {}));
+		await failureOf(client.post(ONE, {}));
+
+		expect(await failureOf(client.get(LIST))).toMatchObject({ kind: 'RateLimited', retryAfterSeconds: 60 });
+		expect(http.sent()).toHaveLength(1);
+		clock.ms += 60_000;
+		http.on(LIST_URL, ok([]));
+		await client.get(LIST);
+		expect(http.sent()).toHaveLength(2);
+	});
+
+	it('does not hold after a 429 with Retry-After: 0', async () => {
+		const { http, client } = setup();
+		http.on(LIST_URL, respond(429, {}, { 'Retry-After': '0' }));
+
+		await failureOf(client.get(LIST));
+		await failureOf(client.get(LIST));
+
+		expect(http.sent()).toHaveLength(2);
+	});
+});

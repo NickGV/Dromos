@@ -384,4 +384,36 @@ describe('HabiticaTaskStatusSource: deleted to-dos remembered (perf-improvements
 
 		expect((await source.fetchStatuses({ todos: [id(1)], dailies: [] })).get(id(1))).toEqual({ kind: 'deleted' });
 	});
+
+	it('trims a store seeded with more than 500 ids to 500 after one new 404', async () => {
+		const seeded = Array.from({ length: 700 }, (_, index) => id(index + 1));
+		const { source, http, store } = withStore({ 'habitica.gone': seeded });
+		http.on(`${BASE}/tasks/${id(9001)}`, respond(404, { success: false }));
+
+		await source.fetchStatuses({ todos: [id(9001)], dailies: [] });
+
+		const kept = store.read('habitica.gone') as string[];
+		expect(kept).toHaveLength(500);
+		expect(kept.at(-1)).toBe(id(9001));
+		expect(kept[0]).toBe(id(202));
+	});
+
+	it('tolerates a stored list that mixes ids with other values', async () => {
+		const { source, http } = withStore({ 'habitica.gone': [1, null, {}, id(1)] });
+
+		const statuses = await source.fetchStatuses({ todos: [id(1)], dailies: [] });
+
+		expect(statuses.get(id(1))).toEqual({ kind: 'deleted' });
+		expect(http.requests).toHaveLength(0);
+	});
+
+	it('keeps the 404 found earlier in a batch when a later lookup fails', async () => {
+		const { source, http, store } = withStore();
+		http.on(`${BASE}/tasks/${id(1)}`, respond(404, { success: false }));
+		http.on(`${BASE}/tasks/${id(2)}`, respond(429, {}, { 'Retry-After': '5' }));
+
+		await failureOf(source.fetchStatuses({ todos: [id(1), id(2)], dailies: [] }));
+
+		expect(store.read('habitica.gone')).toEqual([id(1)]);
+	});
 });
