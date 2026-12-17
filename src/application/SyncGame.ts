@@ -212,9 +212,12 @@ export class SyncGame {
 		// The skill notes go first: they are the only place the day of an unlock is kept, and the
 		// ledger rows can be planned again by the next sync, so a failure between the two writes
 		// loses nothing that matters.
-		await this.writeNotes(game, async () => {
-			if (newRows.length > 0) await ledger.append(newRows);
-			await characters.saveCharacter(characterProjection(game, gameStart, clock.now().toISOString()));
+		await this.writeNotes(game, async (wrote) => {
+			if (newRows.length > 0) {
+				await ledger.append(newRows);
+				wrote();
+			}
+			if ((await characters.saveCharacter(characterProjection(game, gameStart, clock.now().toISOString()))) === 'saved') wrote();
 		});
 
 		this.lastStreaks = streaks;
@@ -234,9 +237,15 @@ export class SyncGame {
 			const game = this.project(vault, rows, this.lastStreaks, this.lastObservations);
 
 			const projection = characterProjection(game, gameStart, null);
-			await this.writeNotes(game, async () => {
-				if (loaded.kind === 'missing') await characters.createCharacter(projection, clock.today());
-				else if ((await characters.saveCharacter(projection)) === 'missing') throw new Error('Character.md disappeared during the rebuild');
+			await this.writeNotes(game, async (wrote) => {
+				if (loaded.kind === 'missing') {
+					await characters.createCharacter(projection, clock.today());
+					wrote();
+					return;
+				}
+				const saved = await characters.saveCharacter(projection);
+				if (saved === 'missing') throw new Error('Character.md disappeared during the rebuild');
+				if (saved === 'saved') wrote();
 			});
 
 			state.recordRebuild(gameResult(vault, game));
@@ -310,19 +319,26 @@ export class SyncGame {
 	/**
 	 * Writes the skill notes, then `rest`. A note already written will never report its unlock
 	 * again, so when anything after it fails the announcement is kept here; a level-up needs no
-	 * such care, because the next run plans the same rows and reports it.
+	 * such care, because the next run plans the same rows and reports it. Whatever was written, even
+	 * by a run that then failed, is counted on the state (perf S4): `rest` calls `wrote` after each write of its own.
 	 */
-	private async writeNotes(game: GameProjection, rest: () => Promise<void>): Promise<void> {
+	private async writeNotes(game: GameProjection, rest: (wrote: () => void) => Promise<void>): Promise<void> {
 		const written = new Set<string>();
+		let touched = false;
+		const wrote = (): void => {
+			touched = true;
+		};
 		try {
 			for (const { skill, standing, xp } of game.entries) {
-				await this.deps.skills.writeProjection(skill.id, { unlocked: skill.unlocked, unlockedOn: skill.unlockedOn, level: standing.level, xp, xpToNext: standing.xpToNext });
+				if (await this.deps.skills.writeProjection(skill.id, { unlocked: skill.unlocked, unlockedOn: skill.unlockedOn, level: standing.level, xp, xpToNext: standing.xpToNext })) wrote();
 				written.add(skill.id);
 			}
-			await rest();
+			await rest(wrote);
 		} catch (error) {
 			this.deps.state.addEvents(game.events.filter((event) => event.kind === 'skill-unlocked' && written.has(event.skillId)));
 			throw error;
+		} finally {
+			if (touched) this.deps.state.markWrite();
 		}
 	}
 }

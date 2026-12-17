@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { BriefingState, CharacterState, ChooseTitle, GameEvent, GameSnapshot, HomeSnapshot, LoadAvatar, LoadHome, LoadSceneArt, LoadTitles, LoadWeekReport, QuestSnapshot, RequestBriefing, StageStanding, SyncGame, SyncQuests, TitlesReading } from '../../application';
 import type { WeekReport } from '../../domain';
 import type { Language, Translator } from '../../i18n';
@@ -48,6 +48,8 @@ import { weekReportView } from '../presenters/weekReportView';
 import { openLetter, storedLetterMark } from './briefingLetter';
 import { storedOpenCampaigns, toggleCampaign } from './campaignFold';
 import { CampaignsPanel, type CampaignsDeps } from './CampaignsPanel';
+import { startClockTick } from './clockTick';
+import { readAfterSync, vaultWrittenSince, writesOf } from './homeRefresh';
 import { noteSeen, settleVisit, storedLastSeen } from './lastVisit';
 import { LibraryPanel, type CardModal, type LibraryDeps } from './LibraryPanel';
 import { ReadingDeskPanel } from './ReadingDeskPanel';
@@ -135,9 +137,6 @@ interface Place {
 	readonly screen: DromosScreen;
 	readonly campaign: string | null;
 }
-
-/** Re-render period that keeps "Sincronizado hace N min" current. Local only: it sends no request. */
-const CLOCK_TICK_MS = 30_000;
 
 /** Numbers the open views, so each one's letter has its own ids in the window (aria-controls). */
 let viewCount = 0;
@@ -247,11 +246,12 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 	const frame = useRef<HTMLDivElement>(null);
 	const main = useRef<HTMLElement>(null);
 	useScreenFocus(screen, frame, main);
-	useClockTick();
+	useClockTick(frame);
 	useSettingsChange(deps.subscribeSettings);
 	const t = deps.translator();
-	const skills = skillsPageView(game, t);
-	const ceremony = ceremonyView(game.events, [...skills.earned, ...skills.locked], t);
+	// Presenters run again only when their inputs change, not on every render of the clock's tick (perf S5).
+	const skills = useMemo(() => skillsPageView(game, t), [game, t]);
+	const ceremony = useMemo(() => ceremonyView(game.events, [...skills.earned, ...skills.locked], t), [game.events, skills, t]);
 	const phase = useCeremonyPhase(ceremony?.level ?? null);
 	const go = useCallback((next: DromosScreen): void => setPlace((current) => ({ ...current, screen: next })), []);
 	const openHistory = useCallback((): void => {
@@ -347,6 +347,8 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 	}, [deps]);
 
 	const refresh = useCallback(async (): Promise<void> => {
+		// Counted before anything is read, so a write that lands while the sync runs says what was read is out of date.
+		const writesBefore = writesOf(deps.gameSnapshot());
 		const home = await deps.loadHome.execute();
 		if (!mounted.current) return;
 		setCharacter(home.character);
@@ -354,6 +356,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 		setArt(deps.sceneArt.execute());
 		setWalkerArt(deps.walkerArt.walker(PAINTED_OBJECT_IDS));
 		setArrival(null);
+		// The figure, the week and the titles are read here and not again: the sync does not change the week or the titles.
 		void readAvatar();
 		void readWeek();
 		const titlesRead = readTitles();
@@ -376,21 +379,20 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 			setGame(deps.gameSnapshot());
 			announce();
 		}
-		try {
-			const updated = await deps.loadHome.execute();
-			if (mounted.current) showLaterRead(updated);
-		} finally {
+		// The character and the figure are read again only if the sync wrote to the vault (perf S4); a sync that wrote nothing left them as read on open.
+		await readAfterSync({
+			wrote: vaultWrittenSince(writesBefore, deps.gameSnapshot()),
+			readHome: async () => {
+				const updated = await deps.loadHome.execute();
+				if (mounted.current) showLaterRead(updated);
+			},
 			// After the character is read again, so the bar and the walker set off once, to the new values.
-			if (mounted.current) seeVisit();
+			seeVisit: () => {
+				if (mounted.current) seeVisit();
+			},
 			// The sync may have earned a skill or a level: the figure may have grown.
-			void readAvatar();
-			// Esdras may have granted a title meanwhile; the sync line has settled, so it is said at once.
-			void readTitles().then((later) => {
-				if (mounted.current && later !== null) setArrival(later);
-			});
-			// Kairos or Cheshbon may have written meanwhile.
-			void readWeek();
-		}
+			readAvatar: () => void readAvatar(),
+		});
 	}, [deps, announce, showLaterRead, seeVisit, readAvatar, readTitles, readWeek]);
 
 	useEffect(() => {
@@ -420,22 +422,35 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 
 	const home = screen === 'home';
 	const offline = quests.status.kind === 'offline';
-	const questPanel = questPanelView(questListView(quests.quests, deps.clock.today(), t, game.questPrices), t, { expanded: questsExpanded, openMissions, filter: questFilter });
-	const chronicle = home ? chronicleView(game.deeds, deps.clock.today(), t, { expanded: chronicleExpanded }) : null;
-	const weekCard = home ? weekReportView(week, deps.clock.today(), t) : null;
+	// The day is an input of these views: they are drawn again when it turns, not before.
+	const today = deps.clock.today();
+	const questPanel = useMemo(
+		() => questPanelView(questListView(quests.quests, today, t, game.questPrices), t, { expanded: questsExpanded, openMissions, filter: questFilter }),
+		[quests.quests, today, t, game.questPrices, questsExpanded, openMissions, questFilter],
+	);
+	const chronicle = useMemo(() => (home ? chronicleView(game.deeds, today, t, { expanded: chronicleExpanded }) : null), [home, game.deeds, today, t, chronicleExpanded]);
+	const weekCard = useMemo(() => (home ? weekReportView(week, today, t) : null), [home, week, today, t]);
+	// The time of day the scene shows, and with it the landscape's painting (landscape-art S4).
+	const period = dayPeriod(deps.clock.now());
+	// The scene and the portraits are memoized components: the paintings handed to them keep their identity until what they come from changes (perf S5).
+	const landscapePainting = useMemo(() => landscapeArtView(art.landscape, period), [art.landscape, period]);
+	const walkerPainting = useMemo(() => walkerArtView(walkerArt, avatar), [walkerArt, avatar]);
+	const bustPainting = useMemo(() => bustArtView(walkerArt, avatar), [walkerArt, avatar]);
+	const esdrasPortrait = useMemo(() => portraitPaintingView(art.esdras), [art.esdras]);
 	const banner = withTitleArrival(syncBannerView(quests, deps.clock.now(), t), arrival);
 	const language = deps.language();
 	// A character level opens the panel once the ribbon unfurls; skill events alone open it at once.
 	const showCeremony = home && ceremony !== null && (ceremony.level === null || phase === 'final');
 	const characterCeremony = ceremony?.level != null ? { level: ceremony.level, phase } : null;
+	const ribbon = useMemo(() => (showCeremony && ceremony.ribbon ? <LevelRibbon kicker={ceremony.ribbon.kicker} title={ceremony.ribbon.title} /> : null), [showCeremony, ceremony]);
 	const standing = character.kind === 'found' ? character.character : null;
 	const motion = canAnimate();
 	// While the open sync runs the bar and the walker wait at the record's place, if they may move later.
 	const held = visit.kind === 'waiting' && motion && standing ? heldProgress(lastSeen, standing) : null;
 	const cardVisit = visitCardView({ delta: visit.kind === 'settled' ? visit.delta : null, held, ceremony: characterCeremony?.phase ?? null, motion }, t);
 	const walker = walkerView(standing, characterCeremony === null ? (held?.fraction ?? null) : null, characterCeremony);
-	const plaqueSkills = plaqueSkillsView(skills, t);
-	const panel = panelState(character, t);
+	const plaqueSkills = useMemo(() => plaqueSkillsView(skills, t), [skills, t]);
+	const panel = useMemo(() => panelState(character, t), [character, t]);
 	const owner = panel.kind === 'found' ? panel.view.name : null;
 	// Built when the portrait is selected, never per render: the road as the figure's read left it.
 	const openStages =
@@ -514,8 +529,6 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 		}
 		card.show(<StageCard view={stageCardView(stages, avatar, owner, deps.clock.today(), deps.translator(), walkerArt)} />);
 	}, [stages, avatar, owner, language, walkerArt, deps]);
-	// The time of day the scene shows, and with it the landscape's painting (landscape-art S4).
-	const period = dayPeriod(deps.clock.now());
 	return (
 		<I18nProvider t={t}>
 			{/* `lang` on the frame covers the signpost; the one on <main> stays for the content. */}
@@ -529,14 +542,14 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 						offline={offline}
 						onGo={go}
 						onSettings={deps.openSettings}
-						ribbon={showCeremony && ceremony.ribbon ? <LevelRibbon kicker={ceremony.ribbon.kicker} title={ceremony.ribbon.title} /> : null}
+						ribbon={ribbon}
 						walker={walker.fraction}
 						gateLabel={walker.gateLevel === null ? null : t('character.level', { level: walker.gateLevel })}
 						period={period}
 						campfire={questPanel.dayComplete}
 						avatar={avatar}
-						painting={landscapeArtView(art.landscape, period)}
-						walkerPainting={walkerArtView(walkerArt, avatar)}
+						painting={landscapePainting}
+						walkerPainting={walkerPainting}
 					/>
 					<CharacterPanel
 						state={panel}
@@ -544,7 +557,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 						visit={cardVisit}
 						heading={home}
 						avatar={avatar}
-						painting={bustArtView(walkerArt, avatar)}
+						painting={bustPainting}
 						onOpenStages={openStages}
 						onOpenTitles={openTitles}
 						titleNews={titleNews}
@@ -576,7 +589,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 								letterId={letterId}
 								onToggle={toggleLetter}
 								onFold={foldLetter}
-								portrait={portraitPaintingView(art.esdras)}
+								portrait={esdrasPortrait}
 							/>
 						) : null}
 						{home ? (
@@ -603,10 +616,10 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 					{screen === 'chronicle' ? <ChronicleScreen view={historyView(game.history, selectedWeek, deps.clock.today(), t)} onSelectWeek={setSelectedWeek} onBack={goHome} /> : null}
 					{/* The library draws its own header card: on a shelf it names the shelf and leads back. */}
 					{screen === 'library' ? (
-						<LibraryPanel deps={deps.library} language={language} period={dayPeriod(deps.clock.now())} syncKey={syncKey} />
+						<LibraryPanel deps={deps.library} language={language} period={period} syncKey={syncKey} />
 					) : null}
 					{/* The Shop draws its own header card and its stall, the gold on its plaque (M10 S4, S6); it reads Habitica on open and on Sync. */}
-					{screen === 'shop' ? <ShopPanel deps={deps.shop} language={language} syncKey={syncKey} period={dayPeriod(deps.clock.now())} /> : null}
+					{screen === 'shop' ? <ShopPanel deps={deps.shop} language={language} syncKey={syncKey} period={period} /> : null}
 				</main>
 				{/* Outside the screens, so it is never mounted again: it announces the line of the visit once. */}
 				<p className="dromos-visually-hidden dromos-since-news" role="status">
@@ -696,12 +709,13 @@ function prefersReducedMotion(): boolean {
 	return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function useClockTick(): void {
+/** Draws the home again every 30 s to keep the times current, but not while the view is out of sight (perf S5). */
+function useClockTick(frame: RefObject<HTMLElement>): void {
 	const [, setTick] = useState(0);
 	useEffect(() => {
-		const id = window.setInterval(() => setTick((tick) => tick + 1), CLOCK_TICK_MS);
-		return () => window.clearInterval(id);
-	}, []);
+		const target = frame.current;
+		return target ? startClockTick({ target, tick: () => setTick((tick) => tick + 1) }) : undefined;
+	}, [frame]);
 }
 
 function useSettingsChange(subscribe: HomeScreenDeps['subscribeSettings']): void {

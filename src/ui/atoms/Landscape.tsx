@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { PaintedThemes } from '../presenters/landscapeArtView';
 import type { SceneVideoView } from '../presenters/sceneArtView';
 import { FAR_SCALE, GATE, GATE_SHAPE } from '../presenters/walkerView';
@@ -94,8 +94,10 @@ export function LandscapeArt({ videos }: { readonly videos: readonly SceneVideoV
 /**
  * The drawn landscape, from the sky to the roadside, filled with the sky's gradient `sky`: everything
  * but the gate and what the scene draws over it, hidden or left out under a painting (landscape-art S3).
+ * Memoized (perf S5): its one prop is a string, so it is not drawn again when the walker or the campfire
+ * changes, or when the landscape goes still out of sight.
  */
-function Drawing({ sky }: { readonly sky: string }) {
+const Drawing = memo(function Drawing({ sky }: { readonly sky: string }) {
 	return (
 		<>
 			<rect width="960" height="300" fill={`url(#${sky})`} />
@@ -174,7 +176,7 @@ function Drawing({ sky }: { readonly sky: string }) {
 			<Fireflies />
 		</>
 	);
-}
+});
 
 /**
  * The landscape's element and whether it is out of sight, so its loops hold still there. It starts

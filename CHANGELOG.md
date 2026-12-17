@@ -7,6 +7,7 @@ All notable changes to Dromos are documented here. The format follows [Keep a Ch
 ### Changed
 
 - **Fewer Habitica requests**: opening Dromos no longer asks Habitica for the same list two or three times. A list one sync reads is shared with the others for 5 seconds, so an open sends about 6 requests instead of 11. A linked to-do Habitica no longer has is remembered on each device and never looked up again. After Habitica says too many requests were sent, Dromos waits the time it asked for (60 seconds when it names none) before sending another.
+- **Lighter home**: opening Dromos reads the week and the titles once, and reads the character and the figure again after the sync only when the sync wrote to the vault. The landscape, the stall and the portraits draw again only when what they show changes, and the clock stops while the Dromos tab is out of sight.
 
 ## [0.33.0] - 2026-12-17
 

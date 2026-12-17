@@ -42,6 +42,12 @@ describe('createTranslator', () => {
 		expect(createTranslator('es')('character.level', { level: 4, extra: 'x' })).toBe('Nivel 4');
 	});
 
+	it('returns the same function for the same language, so a render that asks again gets what it had (perf S5)', () => {
+		expect(createTranslator('en')).toBe(createTranslator('en'));
+		expect(createTranslator('es')).toBe(createTranslator('es'));
+		expect(createTranslator('en')).not.toBe(createTranslator('es'));
+	});
+
 	it('does not read a placeholder value as a template', () => {
 		expect(createTranslator('en')('campaign.progress.aria', { title: '{level} $& {title}' })).toBe('Progress of {level} $& {title}');
 	});

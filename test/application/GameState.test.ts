@@ -46,4 +46,19 @@ describe('GameState', () => {
 			history,
 		});
 	});
+
+	it('counts the writes of the game to the vault and keeps the count through every other change (perf S4)', () => {
+		const state = new GameState();
+		expect(state.snapshot().writes).toBeUndefined();
+
+		state.markWrite();
+		state.recordSuccess(result(), NOW);
+		state.setStatus({ kind: 'syncing' });
+		state.addEvents([]);
+		state.dismissEvents();
+		expect(state.snapshot().writes).toBe(1);
+
+		state.markWrite();
+		expect(state.snapshot().writes).toBe(2);
+	});
 });

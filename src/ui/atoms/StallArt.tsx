@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import { watchSight } from './landscape/sight';
 import { Market } from './stall/Market';
 import { Merchant } from './stall/Merchant';
@@ -84,9 +84,10 @@ function Purse() {
  * over it all. Every fill and stroke is a token, so the theme and the time of day (the stall's
  * `data-period`) repaint it as they repaint the landscape. Narrow panes slice its sides away and keep
  * the merchant. It lives in slow loops the stylesheet holds still under reduced motion, offline and
- * while it is out of sight. It is a drawing: screen readers skip it.
+ * while it is out of sight. It is a drawing: screen readers skip it. It takes no props and is memoized (perf S5),
+ * so a render of the shop that changes only its tabs or its wares leaves it alone.
  */
-export function StallArt() {
+export const StallArt = memo(function StallArt() {
 	// Unique per view, as the landscape's sky: two open Dromos tabs must not share one gradient.
 	const sky = `dromos-stall-sky-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 	const { ref, still } = useStillOutOfSight();
@@ -114,7 +115,7 @@ export function StallArt() {
 			<Awning />
 		</svg>
 	);
-}
+});
 
 /**
  * The drawing's element and whether it is out of sight, so its loops hold still there, as the
