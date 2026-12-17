@@ -147,7 +147,7 @@ Proposal accepted in L16 (Spanish, verbatim): "En la misma versión saco el pedi
 | T4 | S6 | Explore how the paintings are loaded, then the variants script and the picker | delegated, writer D (context backstop: the parent session is long) | done; variants written to the vault | 529ee7a |
 | T5 | S7 | Release `feat/perf` with the user's OK; the user reruns the reports | inline | released 0.34.0; reruns read (L14): requests and sync likely met after a second open, open frames and memory not met | 0d3e7e1, 2cf130c (tag 0.34.0), e7ac5d1 |
 | T6 | S1, S7 | Hand-off to Esdras, then merge and release the ledger | inline, waits on Esdras | pending | |
-| T7 | S8 | Report: the paintings shown, slow frames attributed, startup flagged | delegated, writer E (context backstop: the parent session is long) | done; to be confirmed on a device | 867e8a2 |
+| T7 | S8 | Report: the paintings shown, slow frames attributed, startup flagged | delegated, writer E (context backstop: the parent session is long) | released 0.35.0; to be confirmed on a device | 867e8a2 |
 | T8 | S9 | SyncGame starts the Habitica read while it reads the vault | inline | done; verifier PASS; probes pinned | b06b626, e11cbe9 |
 
 Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces, each over 100 changed lines, launched together. `createDromos.ts` is owned by T1 in the main tree and by T3 in the worktree; git merges the two. T2 does not touch it. `CHANGELOG.md` and `README.md` are edited by the parent at the end.
@@ -317,3 +317,8 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
   - **Seam check:** 213 files, 2970 tests passed; lint 0 errors and the 4 existing warnings; build ok.
   - `docs/habitica.md` now says about four reads per open, shared lists, and remembered deleted to-dos (the item pending from L17).
   - **Risk:** none (diagnostics only). No verifier.
+- **L20 (2026-12-17)**, the user: "si", which approves merging `feat/perf-attribution` and publishing 0.35.0.
+  - Merge, the dated changelog, `npm version minor` (tag `0.35.0`), and the release merge into main (`ad85660`).
+  - On the release commit: 213 files and 2970 tests passed; lint had 0 errors; the build was ok.
+  - Main and the tag were pushed with NickGV. The "Release Obsidian plugin" workflow passed and published `main.js`, `manifest.json` and `styles.css`.
+  - **Next:** the user runs the report on the phone and the tablet, once on a cold start of Obsidian and once on a warm reopen of Dromos. Then the parent fixes what the attribution shows.
