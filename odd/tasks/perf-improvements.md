@@ -103,7 +103,7 @@ Each release goes out only with the user's OK for the tag. The user then runs th
 | T2 | S4, S5 | UI: one read on open, stable translator, memo, clock pause | delegated, writer B (parallel with T1 and T3) | done | 3262b26 |
 | T3 | S1 | Ledger per device and the repair command, in the worktree | delegated, writer C (parallel with T1 and T2) | done on `feat/ledger-per-device`; verifier blocker resolved on recheck | d0a1c00, 8707a9d, 2f6c23f |
 | T4 | S6 | Explore how the paintings are loaded, then the variants script and the picker | delegated, writer D (context backstop: the parent session is long) | done; variants written to the vault | 529ee7a |
-| T5 | S7 | Release `feat/perf` with the user's OK; the user reruns the reports | inline | released 0.34.0; device reruns pending | 0d3e7e1, 2cf130c (tag 0.34.0), e7ac5d1 |
+| T5 | S7 | Release `feat/perf` with the user's OK; the user reruns the reports | inline | released 0.34.0; reruns read (L14): requests and sync likely met after a second open, open frames and memory not met | 0d3e7e1, 2cf130c (tag 0.34.0), e7ac5d1 |
 | T6 | S1, S7 | Hand-off to Esdras, then merge and release the ledger | inline, waits on Esdras | pending | |
 
 Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces, each over 100 changed lines, launched together. `createDromos.ts` is owned by T1 in the main tree and by T3 in the worktree; git merges the two. T2 does not touch it. `CHANGELOG.md` and `README.md` are edited by the parent at the end.
@@ -206,3 +206,25 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
   - On the release commit: 209 files and 2902 tests passed; lint had 0 errors and 4 existing warnings; the build was ok.
   - The NickGV account was already active, so main and the tag were pushed directly. The "Release Obsidian plugin" workflow passed and published `main.js`, `manifest.json` and `styles.css`.
   - **Next:** the user updates through BRAT and reruns **Show performance report** on the phone and the tablet, to check the S7 targets. T6 waits on Esdras.
+- **L14 (2026-12-17)**, the user pasted two reports on 0.34.0, opened about 10 s apart (phone 17:21:44, tablet 17:21:55).
+  - **Phone, against S7:**
+
+    | Target | 0.33.0 | 0.34.0 | Met |
+    |---|---|---|---|
+    | Open frame over 100 ms | slowest 292 ms, 10 over 50 ms | slowest 200 ms, 9 over 50 ms | no |
+    | Requests per open (5 or fewer) | 11 | 6 | expected on the next open |
+    | Sync under 1 s | syncCampaigns 2.3 s | syncCampaigns 1242 ms, syncGame 928 ms, syncQuests 598 ms | expected on the next open |
+    | Painting memory 5 times less | 17 MB per painting | not measured by the report | no: about 2.1 times by the cover math |
+
+    - The requests were `tags`, `dailys`, `todos`, `completedTodos`, plus 2 `GET /tasks/:id` 404s. This was the first open on 0.34.0, so those ids are only now in `habitica.gone`. `HabiticaTaskStatusSource` reads them first, so the next open should skip both lookups (about 400 ms of sequential requests) and `completedTodos`.
+    - Steady sample: slowest frame 133 → 116 ms; long tasks 185 → 163 ms, the longest 63 ms. The 200 ms open frame is not one JS long task, so it is likely rendering (style, layout, paint or image upload). The report cannot tell which.
+  - **Tablet:**
+    - Open: slowest frame 283 → 317 ms, frames over 50 ms 12 → 8, about 36 → 45 fps. The steady sample was clean (slowest 33 ms, no long tasks).
+    - Habitica: 3 requests, then `todos` answered 429, and the hold sent nothing more.
+    - Probable cause: the same account was used within one minute by both devices. The plugin loads at 17:21:15 (tablet) and 17:21:23 (phone) were likely 0.33.0 before BRAT's update, at 11 requests each. Not verified.
+  - **What the report gets wrong now:**
+    - Art decodes every file of `Dromos/Arte`, variants included: 106 images and 494 MB decoded in a row, which is heavy on the 4 GB tablet.
+    - It never says which file each scene shows, and its "screen needs" line still uses viewport times pixel ratio.
+    - The picker itself is fine. `useSizedPainting` measures in a layout effect, and `sizedPaintingView` names no painting until the box is known, so no original loads first.
+  - **Painting memory by the cover math:** the landscape box on the phone needs about 2700 px, which takes the 2560 variant: 8.2 MB instead of 17.2 MB, about 2.1 times less. The tablet's 2400 px also lands on 2560. The 5 times target needs a narrower crop for narrow screens, not only a smaller copy.
+  - **Next:** a second open on the phone, alone, to confirm requests and sync. Then a report change: show the file each scene uses and only decode those, and attribute the open's long frames (script against rendering). Then fix what the attribution shows.
