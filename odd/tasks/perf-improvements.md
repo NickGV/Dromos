@@ -27,9 +27,12 @@ Plan: "cada dispositivo escribe su propia nota del mes y Dromos las une al leer"
   - Repeats count once through `uniqueRows`, which stays unchanged.
   - The old shared `YYYY-MM.md` notes are still read and never written again.
 - **Repair.** A new command, **Repair the ledger** (id `repair-ledger`):
-  - It lists, per note, each unreadable line where every Habitica id has a readable row in the ledger, dated on the first `YYYY-MM-DD` the line starts with.
+  - It lists, per note, each unreadable line where every fragment has a readable twin (L10, L11):
+    - A fragment is the cells from a Habitica id up to the next id or the end of the line.
+    - Its twin is a readable row with the same id, dated on the first `YYYY-MM-DD` the line contains, whose `kind`, `skill` (empty when none) and `xp` appear among the fragment's cells, and whose `source` appears followed by its `n` (L11).
+    - A fragment without a source cell has no twin.
   - It shows the count in a confirmation modal.
-  - Only on confirm, it removes those lines.
+  - Only on confirm, it removes those lines, re-checked inside the write.
   - Every other unreadable line stays, and the modal reports it.
   - It never touches a readable row.
 - **Docs and hand-off.**
@@ -98,7 +101,7 @@ Each release goes out only with the user's OK for the tag. The user then runs th
 |---|---|---|---|---|---|
 | T1 | S2, S3 | Habitica: shared lists, remembered deleted to-dos, 429 hold | delegated, writer A (parallel with T2 and T3) | done; verifier PASS; probes pinned | 14b9891, 317c47d |
 | T2 | S4, S5 | UI: one read on open, stable translator, memo, clock pause | delegated, writer B (parallel with T1 and T3) | done | 3262b26 |
-| T3 | S1 | Ledger per device and the repair command, in the worktree | delegated, writer C (parallel with T1 and T2) | done on `feat/ledger-per-device`; independent verifier running (Risk items 1 and 3) | d0a1c00 |
+| T3 | S1 | Ledger per device and the repair command, in the worktree | delegated, writer C (parallel with T1 and T2) | done on `feat/ledger-per-device`; verifier blocker resolved on recheck | d0a1c00, 8707a9d, 2f6c23f |
 | T4 | S6 | Explore how the paintings are loaded, then the variants script and the picker | delegated, writer D (context backstop: the parent session is long) | in progress | |
 | T5 | S7 | Release `feat/perf` with the user's OK; the user reruns the reports | inline | pending | |
 | T6 | S1, S7 | Hand-off to Esdras, then merge and release the ledger | inline, waits on Esdras | pending | |
@@ -161,3 +164,26 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
   - The parent added the doc rows the writer could not reach: `docs/README.md` and `docs/installation.md`.
   - Worktree suite: 208 files, 2850 tests passed.
 - **L9 (2026-12-17)**, T4 goes to a writer: the parent session is long (the context backstop). The parent keeps git and the run on the vault.
+- **L10 (2026-12-17)**, the independent verifier on T3 returned S1 PARTIAL, with one blocker.
+  - **The blocker.** The repair rule "every id has a readable row on the date" removes 20 real fused lines. Each holds the only record of a `streak` row (a daily, 2026-12-09, 10 xp).
+  - The synthetic probes show the same class: a broken `revert` whose `complete` is readable, and a broken row for skill `y` whose readable twin has skill `x`.
+  - The modal, the CHANGELOG, the docs and the hand-off all say "only repeats", which is false for those lines.
+  - **Correction (one batch).** S1's repair rule now reads as follows. For each Habitica id in a broken line, its fragment is the cells from that id up to the next id or the end of the line. The line is removable only when every fragment has a readable twin: a readable row with the same id, the line's date, and whose `kind`, `skill` (empty when none), `xp` and `source` all appear among the fragment's cells. A fragment without a source cell has no twin.
+  - **The batch also includes:**
+    - the plan is re-checked inside the write, so a line whose twin is gone by the confirm stays;
+    - the hand-off names the stored key `dromos:ledger.device`;
+    - the hand-off's glob is narrowed to `YYYY-MM.md` and `YYYY-MM.<device>.md`.
+  - **Accepted, not fixed:**
+    - a `*.sync-conflict-*` copy is read as a device note (its rows count once);
+    - without local storage, the device name lives in memory;
+    - the chronicle's order within a day depends on device names;
+    - a four-character suffix collision is possible.
+  - The verifier judged both deviations sound: the shared note first, and the first date in the line.
+- **L11 (2026-12-17)**, T3 correction `8707a9d` (writer C): the fragment-twin rule, and the re-plan inside `vault.process`.
+  - **On a read-only copy of the real ledger:** 83 unreadable lines, 37 removable and 46 kept. All 20 fused streak lines are kept.
+  - **The recheck, limited to the blocker:** resolved. REVERT, MULTISKILL and STALE TWIN each removed 0 lines. Suite: 209 files, 2881 passed.
+  - **A new finding, which earns no second correction:** the twin did not compare `n`.
+    - The parent closed it inline with `2f6c23f`. RED: one new test, "keeps a second complete of the same day (n 2)", failed. GREEN: 209 files, 2882 passed. Lint: 0 errors. Build: ok.
+    - The verifier saw no removable real line whose `n` differs from its twin, so the count stays 37.
+  - **Scratch removed:** `/tmp/verify-ledger-device.JK6JKd`, `/tmp/ledger-real-*` and `/tmp/verify-perf-t1.*`.
+  - **Next for S1 (T6):** the user hands `odd/handoff/ledger-per-device-esdras.md` to Esdras, then merge and release.
