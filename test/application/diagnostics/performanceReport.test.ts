@@ -4,7 +4,7 @@ import type { ProbeResults } from '../../../src/application/diagnostics/probeRes
 import { formatPerformanceReport, type PerformanceReportInput } from '../../../src/application/diagnostics/performanceReport';
 
 const AT = '2026-12-16T10:00:00.000Z';
-const EMPTY_PERF: PerfSnapshot = { spans: [], requests: [], viewEvents: [], loads: [] };
+const EMPTY_PERF: PerfSnapshot = { spans: [], requests: [], viewEvents: [], loads: [], paintings: [] };
 const NOT_RUN = { ok: false, reason: 'not measured' } as const;
 const NO_PROBES: ProbeResults = { device: NOT_RUN, frames: NOT_RUN, vaultReads: NOT_RUN, art: NOT_RUN, video: NOT_RUN };
 
@@ -59,20 +59,49 @@ describe('formatPerformanceReport', () => {
 	});
 
 	describe('View', () => {
+		const opened = { at: AT, kind: 'opened' as const, sinceStartSeconds: 42.4, layoutReady: true };
+		const frames = (slowFrames: Extract<PerfSnapshot['viewEvents'][number], { kind: 'frames' }>['slowFrames']) => ({ at: AT, kind: 'frames' as const, frames: 290, slow: 3, worstMs: 120.4, slowFrames });
+
 		it('counts openings and closings and lists the first-5-seconds frames', () => {
-			const text = section(
-				report({
-					viewEvents: [
-						{ at: AT, kind: 'opened' },
-						{ at: AT, kind: 'frames', frames: 290, slow: 3, worstMs: 120.4 },
-						{ at: AT, kind: 'closed' },
-					],
-				}),
-				'View',
-			);
+			const text = section(report({ viewEvents: [opened, frames({ supported: true, frames: [] }), { at: AT, kind: 'closed' }] }), 'View');
 			expect(text).toContain('opened 1, closed 1');
 			expect(text).toContain('290 frames, 3 over 50 ms, slowest 120 ms');
 			expect(text).not.toContain('view not open');
+		});
+
+		it('shows how long Obsidian had been running and that its layout was ready', () => {
+			const text = section(report({ viewEvents: [opened] }), 'View');
+			expect(text).toContain(`${AT}: opened, Obsidian had been running 42 s, workspace layout ready`);
+			expect(text).not.toContain('still starting');
+		});
+
+		it('adds "Obsidian was still starting" when the layout was not ready', () => {
+			const text = section(report({ viewEvents: [{ ...opened, sinceStartSeconds: 3, layoutReady: false }] }), 'View');
+			expect(text).toContain('Obsidian had been running 3 s, workspace layout not ready, Obsidian was still starting');
+		});
+
+		it('splits each slow frame between scripts by origin, style and layout, and the rest', () => {
+			const text = section(report({ viewEvents: [frames({ supported: true, frames: [{ durationMs: 210.4, blocked: { scriptMs: { dromos: 20, obsidian: 100.2, other: 10 }, styleLayoutMs: 30, restMs: 50 } }] })] }), 'View');
+			expect(text).toContain('  - 210 ms: script 130 ms (Dromos 20 ms, Obsidian or unnamed 100 ms, other plugins 10 ms), style and layout 30 ms, rest 50 ms');
+		});
+
+		it('says a slow frame with no long animation frame over it was not blocked on the main thread', () => {
+			const text = section(report({ viewEvents: [frames({ supported: true, frames: [{ durationMs: 80, blocked: null }] })] }), 'View');
+			expect(text).toContain('  - 80 ms: not blocked on the main thread (paint, decode or GPU)');
+		});
+
+		it('lists the slow frames in the order given', () => {
+			const text = section(report({ viewEvents: [frames({ supported: true, frames: [{ durationMs: 300, blocked: null }, { durationMs: 90, blocked: null }] })] }), 'View');
+			expect(text.indexOf('300 ms:')).toBeLessThan(text.indexOf('90 ms:'));
+		});
+
+		it('says the WebView does not support long animation frames', () => {
+			expect(section(report({ viewEvents: [frames({ supported: false })] }), 'View')).toContain('the WebView does not support long animation frames');
+		});
+
+		it('prints no URL, path or plugin name', () => {
+			const text = report({ viewEvents: [opened, frames({ supported: true, frames: [{ durationMs: 210, blocked: { scriptMs: { dromos: 1, obsidian: 2, other: 3 }, styleLayoutMs: 4, restMs: 5 } }] })] });
+			expect(text).not.toMatch(/https?:|app:|plugin:|\.js/);
 		});
 	});
 
@@ -207,38 +236,48 @@ describe('formatPerformanceReport', () => {
 	});
 
 	describe('Art', () => {
-		const art = (images: Extract<ProbeResults['art'], { ok: true }>['value']['images']): ProbeResults['art'] => ({ ok: true, value: { screenPixelWidth: 2360, images } });
+		const shown = (scene: string, theme: 'light' | 'dark', file: string, outcome: Extract<ProbeResults['art'], { ok: true }>['value']['images'][number]['outcome'], pixelsNeeded: number | null = 1800) => ({
+			scene,
+			theme,
+			file,
+			box: { width: 384, height: 200, ratio: 2.8125 },
+			pixelsNeeded,
+			outcome,
+		});
+		const art = (images: Extract<ProbeResults['art'], { ok: true }>['value']['images'], notDecoded = 0): ProbeResults['art'] => ({ ok: true, value: { images, notDecoded } });
 
-		it('prints one line per image with size, decoded MB and decode time, then the total and the screen width once', () => {
+		it('prints one line per scene and theme with the file, the box, the width needed and the decode, then the total', () => {
 			const text = section(
-				report({}, { art: art([
-					{ name: 'wall-light.webp', outcome: { kind: 'decoded', width: 2048, height: 1024, decodeMs: 120.6 } },
-					{ name: 'shop.png', outcome: { kind: 'decoded', width: 1000, height: 500, decodeMs: 8 } },
-				]) }),
+				report({}, { art: art([shown('wall', 'light', 'wall-light.1920x600.webp', { kind: 'decoded', width: 1920, height: 600, decodeMs: 120.6 }), shown('shop', 'dark', 'shop-dark.png', { kind: 'decoded', width: 1000, height: 500, decodeMs: 8 }, null)]) }),
 				'Art',
 			);
-			expect(text).toContain('wall-light.webp: 2048×1024, 8.4 MB decoded, decode 121 ms');
-			expect(text).toContain('shop.png: 1000×500, 2.0 MB decoded, decode 8 ms');
-			expect(text).toContain('Total decoded: 10.4 MB in 2 images');
-			expect(text.match(/2360 px/g)).toHaveLength(1);
+			expect(text).toContain('wall, light: wall-light.1920x600.webp: box 384 × 200 px at 2.81x, needs 1800 px wide; 1920×600, 4.6 MB decoded, decode 121 ms');
+			expect(text).toContain('shop, dark: shop-dark.png: box 384 × 200 px at 2.81x, needs n/a (no variants); 1000×500, 2.0 MB decoded, decode 8 ms');
+			expect(text).toContain('Total decoded: 6.6 MB in 2 images');
+		});
+
+		it('counts the images it did not decode', () => {
+			const text = section(report({}, { art: art([shown('wall', 'light', 'a.webp', { kind: 'decoded', width: 10, height: 10, decodeMs: 1 })], 7) }), 'Art');
+			expect(text).toContain('Not decoded: 7 other image files in the art folder');
+		});
+
+		it('no longer prints the screen width line', () => {
+			const text = section(report({}, { art: art([shown('wall', 'light', 'a.webp', { kind: 'decoded', width: 10, height: 10, decodeMs: 1 })]) }), 'Art');
+			expect(text).not.toContain('The screen needs');
 		});
 
 		it('reports a timeout and a failure per image and leaves them out of the total', () => {
 			const text = section(
-				report({}, { art: art([
-					{ name: 'a.webp', outcome: { kind: 'timeout' } },
-					{ name: 'b.webp', outcome: { kind: 'failed' } },
-					{ name: 'c.webp', outcome: { kind: 'decoded', width: 100, height: 100, decodeMs: 1 } },
-				]) }),
+				report({}, { art: art([shown('wall', 'light', 'a.webp', { kind: 'timeout' }), shown('desk', 'light', 'b.webp', { kind: 'failed' }), shown('shelf', 'light', 'c.webp', { kind: 'decoded', width: 100, height: 100, decodeMs: 1 })]) }),
 				'Art',
 			);
-			expect(text).toContain('a.webp: timeout');
-			expect(text).toContain('b.webp: failed');
+			expect(text).toContain('wall, light: a.webp: timeout');
+			expect(text).toContain('desk, light: b.webp: failed');
 			expect(text).toContain('Total decoded: 0.0 MB in 1 image');
 		});
 
-		it('says "no paintings" for an empty folder', () => {
-			expect(section(report({}, { art: art([]) }), 'Art')).toContain('no paintings');
+		it('says to open Dromos first when no scene has painted', () => {
+			expect(section(report({}, { art: art([], 12) }), 'Art')).toContain('open Dromos first');
 		});
 	});
 

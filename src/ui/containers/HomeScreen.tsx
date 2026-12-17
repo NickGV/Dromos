@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import type { BriefingState, CharacterState, ChooseTitle, GameEvent, GameSnapshot, HomeSnapshot, LoadAvatar, LoadHome, LoadSceneArt, LoadTitles, LoadWeekReport, QuestSnapshot, RequestBriefing, StageStanding, SyncGame, SyncQuests, TitlesReading } from '../../application';
 import type { WeekReport } from '../../domain';
 import type { Language, Translator } from '../../i18n';
-import type { Clock, DeviceStore } from '../../ports';
+import type { Clock, DeviceStore, PaintingReporter } from '../../ports';
 import type { IconRender } from '../atoms/Icon';
 import { LevelRibbon } from '../atoms/LevelRibbon';
 import type { MarkdownRender } from '../atoms/MarkdownBlock';
@@ -106,6 +106,8 @@ export interface HomeScreenDeps {
 	readonly clock: Clock;
 	/** This device's own small state: the mark of the last letter of Esdras opened here (game-ui S13), and what it last saw of the game (S15). */
 	readonly deviceStore: DeviceStore;
+	/** Told which painting each scene shows, for the performance report (perf S8); without one, scenes report nothing. */
+	readonly paintingReporter?: PaintingReporter;
 	readonly campaigns: CampaignsDeps;
 	/** The library screen (M7 S5): the books, the card and its actions. */
 	readonly library: LibraryDeps;

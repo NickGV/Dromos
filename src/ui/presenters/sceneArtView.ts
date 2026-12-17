@@ -1,5 +1,6 @@
 import type { ArtScene, PaintingVariant, SceneArt, ScenePainting } from '../../domain';
-import { chooseVariant, type PaintingBox, type PaintingVariants } from './paintingVariants';
+import type { PaintingShown } from '../../ports';
+import { chooseVariant, neededWidth, type PaintingBox, type PaintingVariants } from './paintingVariants';
 
 /**
  * How one scene shows its paintings (own-art S3): a class per theme that has one, which the
@@ -90,6 +91,53 @@ export function sizedPaintingView<V extends ScenePaintingView>(view: V, box: Pai
 		return painting === undefined ? video : { ...video, poster: box === null ? undefined : chooseVariant(painting, box) };
 	});
 	return { ...view, style, videos };
+}
+
+/**
+ * The file name inside a CSS `url("…")` this module made with `cssUrl` (perf S8): the last segment of the URL,
+ * without its host, its path or the cache query Obsidian adds. `null` for anything that is not a `url("…")`.
+ */
+export function paintingFileName(cssValue: string | undefined): string | null {
+	const url = /^url\("(.*)"\)$/s.exec(cssValue ?? '')?.[1]?.replace(/\\(.)/g, '$1');
+	const last = (url ?? '').split(/[?#]/)[0]?.split('/').pop() ?? '';
+	if (last === '') return null;
+	try {
+		return decodeURIComponent(last);
+	} catch {
+		return last;
+	}
+}
+
+/** What decides which theme a scene paints: the app's theme, and whether a Library scene is in its night hours. */
+export interface ThemeSetting {
+	readonly lightTheme: boolean;
+	readonly night: boolean;
+}
+
+/**
+ * The theme whose painting a scene shows, as the stylesheet picks it (perf S8): the dark painting in the
+ * dark theme; in the light theme the light painting, which at night turns to the dark one when the scene has
+ * it. `null` when the theme has no painting, and the drawing shows.
+ */
+export function shownTheme(setting: ThemeSetting, has: { readonly light: boolean; readonly dark: boolean }): 'light' | 'dark' | null {
+	if (!setting.lightTheme) return has.dark ? 'dark' : null;
+	if (setting.night && has.dark) return 'dark';
+	return has.light ? 'light' : null;
+}
+
+/**
+ * What a scene painted once it chose its files with `sizedPaintingView` (perf S8): the scene, the theme it
+ * shows, the file name it chose, its box and the width the box needs. `null` before the box is measured, or
+ * when the shown theme has no painting.
+ */
+export function shownPainting(sized: ScenePaintingView, scene: string, setting: ThemeSetting, box: PaintingBox | null): PaintingShown | null {
+	if (box === null) return null;
+	const theme = shownTheme(setting, { light: '--dromos-art-light' in sized.style, dark: '--dromos-art-dark' in sized.style });
+	if (theme === null) return null;
+	const file = paintingFileName(sized.style[`--dromos-art-${theme}`]);
+	if (file === null) return null;
+	const variants = sized.variants?.[theme];
+	return { scene, theme, file, box, pixelsNeeded: variants === undefined ? null : neededWidth(variants, box) };
 }
 
 export function sceneArtView(art: SceneArt): SceneArtView {

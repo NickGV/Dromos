@@ -4,6 +4,7 @@ export * from './TodoPickerModal';
 export * from './DromosSettingTab';
 export * from './frameSampler';
 export * from './LocalDeviceStore';
+export * from './longAnimationFrames';
 export * from './PluginSettingsStore';
 export * from './SystemClipboard';
 export * from './SystemClock';

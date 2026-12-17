@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PerfLog } from '../../../src/application/diagnostics/PerfLog';
+import type { PaintingShown } from '../../../src/ports';
 import { FixedClock } from '../../fakes/FixedClock';
 import { InMemoryDeviceStore } from '../../fakes/InMemoryDeviceStore';
 
@@ -32,16 +33,22 @@ describe('PerfLog', () => {
 		]);
 	});
 
-	it('records view openings, closings and the first frames', () => {
+	it('records view openings with how long Obsidian had been running and whether its layout was ready, closings and the first frames', () => {
 		const { log } = create();
-		log.viewOpened();
-		log.viewFrames({ frames: 290, slow: 3, worstMs: 120 });
+		log.viewOpened({ sinceStartSeconds: 4.2, layoutReady: false });
+		log.viewFrames({ frames: 290, slow: 3, worstMs: 120 }, { supported: true, frames: [{ durationMs: 120, blocked: null }] });
 		log.viewClosed();
 		expect(log.snapshot().viewEvents).toEqual([
-			{ at: INSTANT.toISOString(), kind: 'opened' },
-			{ at: INSTANT.toISOString(), kind: 'frames', frames: 290, slow: 3, worstMs: 120 },
+			{ at: INSTANT.toISOString(), kind: 'opened', sinceStartSeconds: 4.2, layoutReady: false },
+			{ at: INSTANT.toISOString(), kind: 'frames', frames: 290, slow: 3, worstMs: 120, slowFrames: { supported: true, frames: [{ durationMs: 120, blocked: null }] } },
 			{ at: INSTANT.toISOString(), kind: 'closed' },
 		]);
+	});
+
+	it('records that the WebView cannot tell long animation frames', () => {
+		const { log } = create();
+		log.viewFrames({ frames: 10, slow: 1, worstMs: 60 }, { supported: false });
+		expect(log.snapshot().viewEvents[0]).toMatchObject({ kind: 'frames', slowFrames: { supported: false } });
 	});
 
 	it('keeps only the newest 50 spans, 60 requests and 20 view events', () => {
@@ -49,7 +56,7 @@ describe('PerfLog', () => {
 		for (let i = 0; i < 80; i++) {
 			log.span(`s${i}`, i, true);
 			log.request({ method: 'GET', endpoint: `/e${i}`, status: 200, ms: i });
-			log.viewOpened();
+			log.viewOpened({ sinceStartSeconds: i, layoutReady: true });
 		}
 		const snapshot = log.snapshot();
 		expect(snapshot.spans).toHaveLength(50);
@@ -75,6 +82,47 @@ describe('PerfLog', () => {
 		log.request({ method: 'GET', endpoint: '/x', status: 200, ms: -5 });
 		expect(log.snapshot().spans[0]?.ms).toBe(0);
 		expect(log.snapshot().requests[0]?.ms).toBe(0);
+	});
+
+	describe('paintings shown', () => {
+		const wall = { scene: 'wall', theme: 'light' as const, file: 'wall-light.1080x340.webp', box: { width: 384, height: 200, ratio: 2 }, pixelsNeeded: 800 };
+
+		it('records what a scene painted: the scene, the theme, the file, its box and the width it needs', () => {
+			const { log } = create();
+			log.paintingShown(wall);
+			expect(log.snapshot().paintings).toEqual([wall]);
+		});
+
+		it('keeps one entry per scene and theme, the latest, in the order the scenes first painted', () => {
+			const { log } = create();
+			log.paintingShown(wall);
+			log.paintingShown({ ...wall, theme: 'dark', file: 'wall-dark.1080x340.webp' });
+			log.paintingShown({ ...wall, file: 'wall-light.1920x600.webp', pixelsNeeded: 1800 });
+			expect(log.snapshot().paintings.map((entry) => `${entry.scene} ${entry.theme} ${entry.file}`)).toEqual(['wall light wall-light.1920x600.webp', 'wall dark wall-dark.1080x340.webp']);
+		});
+
+		it('keeps only the file name of what it is given, never a path, a URL or a query', () => {
+			const { log } = create();
+			log.paintingShown({ ...wall, file: 'app://abc/C:/Users/me/vault/Dromos/Arte/wall-light.webp?1700000000' });
+			expect(log.snapshot().paintings[0]?.file).toBe('wall-light.webp');
+		});
+
+		it('keeps a painting without variants as one that needs no width, and never NaN', () => {
+			const { log } = create();
+			log.paintingShown({ ...wall, box: { width: Number.NaN, height: -1, ratio: 2 }, pixelsNeeded: null });
+			expect(log.snapshot().paintings[0]).toMatchObject({ box: { width: 0, height: 0, ratio: 2 }, pixelsNeeded: null });
+		});
+
+		it('hands out copies', () => {
+			const { log } = create();
+			log.paintingShown(wall);
+			(log.snapshot().paintings as PaintingShown[]).length = 0;
+			expect(log.snapshot().paintings).toHaveLength(1);
+		});
+
+		it('starts empty', () => {
+			expect(create().log.snapshot().paintings).toEqual([]);
+		});
 	});
 
 	describe('plugin loads', () => {

@@ -2,6 +2,16 @@
 
 All notable changes to Dromos are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **A performance report that says what to fix**:
+  - **Art:** the section lists the painting each scene showed since the plugin loaded: the file chosen for that screen, its box and the width it needs. It decodes only those, instead of every file of the art folder, which with the smaller copies is 106 images.
+  - **Slow frames:** where the WebView supports it, each slow frame of the first seconds after the tab opens is split into script time (Dromos; Obsidian or unnamed; other plugins, never named), style and layout, and the rest. A slow frame no script blocked is reported as such.
+  - **Startup:** each opening says how long Obsidian had been running and whether it was still starting.
+- **The game sync asks Habitica sooner**: it sends its first request as soon as it finds `Character.md`, while it reads the rest of the vault, instead of after. On a slow start, when Obsidian is still loading and those reads take a second, the sync no longer waits for them before asking. Without `Character.md` it still sends nothing. If a vault read fails, the sync still stops with an error, and the answer Habitica sent is not used.
+
 ## [0.34.0] - 2026-12-17
 
 ### Changed

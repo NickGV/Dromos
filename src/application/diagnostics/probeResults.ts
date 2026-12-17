@@ -1,3 +1,4 @@
+import type { PaintingShown } from '../../ports';
 import type { FrameStats } from './frameStats';
 
 /**
@@ -61,16 +62,16 @@ export type ArtImageOutcome =
 	| { readonly kind: 'timeout' }
 	| { readonly kind: 'failed' };
 
-export interface ArtImageResult {
-	/** The file name inside the art folder, which the report may show. */
-	readonly name: string;
+/** One painting a scene showed, with how its file decoded (perf S8). The file is a name only. */
+export interface ArtImageResult extends PaintingShown {
 	readonly outcome: ArtImageOutcome;
 }
 
 export interface ArtProbe {
-	/** Viewport width × `devicePixelRatio`: the width in pixels the screen actually needs. */
-	readonly screenPixelWidth: number;
+	/** The paintings the scenes showed since the plugin loaded, one per scene and theme: the only ones decoded. */
 	readonly images: readonly ArtImageResult[];
+	/** The other image files of the art folder (paintings not shown, their variants, walker, portrait and objects), counted and not decoded. */
+	readonly notDecoded: number;
 }
 
 export interface VideoFileResult {
