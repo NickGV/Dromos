@@ -437,3 +437,8 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
   - Part 1 is closed. T5 is closed on the targets as measured; the warm-reopen report was not taken.
   - T6, the ledger release, stays open. It now goes through Esdras directly: the parent messages the local `esdras` session with both hand-offs.
   - Scratch `/tmp/dromos-perf-erggjd` was removed.
+- **L28 (2026-12-17)**, Esdras answered the v1 brief and the ledger hand-off.
+  - Esdras's points were checked in the repository; all hold.
+  - The consolidated proposal was appended to `odd/handoff/v1-brief-esdras.md`, and it waits for Nick's OK.
+  - The ledger contract change (ADR-023, `dromos-briefing`, `weekly-review`) waits for Nick's OK in Esdras's own session.
+

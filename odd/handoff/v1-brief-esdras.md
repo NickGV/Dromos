@@ -69,3 +69,66 @@ En cualquiera de los dos casos, lo de "Después de M5" que sigue abierto (el cha
 - **Lo que pide el ledger por dispositivo** (el ADR-015 y `dromos-briefing`), según su propio hand-off.
 
 Después, desde Dromos, Nick envía cada tarea a Habitica con **Send to Habitica**. Así quedan vinculadas y dan XP al completarlas.
+
+---
+
+## Propuesta consolidada con la respuesta de Esdras (2026-12-17)
+
+Esdras contestó el 2026-12-17. Esta sección reemplaza a las anteriores donde las contradice, y espera el OK de Nick antes de escribirse en el vault.
+
+### Lo que se verificó en el repositorio
+
+- `transitionKey` (`src/domain/ledger/foldLedger.ts:73`) usa la fecha solo en las filas que no son to-dos. El ADR-015 tiene una clave vieja.
+- El código y los docs de la rama `feat/ledger-per-device` no citan el ADR-015 por número. Un ADR-023 nuevo no rompe nada.
+- La regla 3 del Quick Path de `03-Tech-Decisions.md` pide un ADR nuevo para cambiar una decisión.
+- `weekly-review` (paso 2) también lee `Dromos/Ledger/`, igual que `dromos-briefing`.
+- **Repair the ledger** borra solo las líneas que son copias de filas legibles. Una línea sin id, un fragmento sin `source`, o una fila sin gemela legible (un bono de racha, una reversión, una fila de otra skill) queda para corregir a mano (`docs/frontmatter.md`, sección del ledger).
+
+### M12
+
+Queda fuera de la v1 y pasa a ser la 1.1. Lo que vive en el vault (el ADR y el oficio de la carta) puede avanzar desde el 2026-12-22 sin publicar nada del plugin.
+
+### Criterios de done de la 1.0.0
+
+1. **El ledger es seguro entre dispositivos:**
+   - el ledger por dispositivo está publicado;
+   - todos los dispositivos se actualizaron el mismo día;
+   - **Repair the ledger** se corrió y las líneas que deja se corrigieron a mano;
+   - al cerrar la ventana no hay líneas ilegibles nuevas.
+2. **Las metas de rendimiento están escritas en `02-Phases.md` con lo medido.** Nick dio la parte de rendimiento por cerrada el 2026-12-17. Lo medido:
+   - 4 pedidos a Habitica por apertura;
+   - 4,6 MB de pintura en el teléfono;
+   - sincronización de 2 s o menos, limitada por Habitica;
+   - 64 ms de trabajo propio de Dromos al abrir.
+3. **Dos semanas sin errores** en todos los dispositivos:
+   - "sin errores" quiere decir ninguna línea ilegible nueva, nada de XP perdido o duplicado y ningún fallo al abrir;
+   - durante la ventana solo se publican arreglos, y una versión que cambie el comportamiento reinicia el conteo.
+4. **La documentación está al día**, en el vault y en el repositorio.
+5. **M13 no trae funciones nuevas.**
+
+**Dispositivos:** dos escritorios Linux (Ubuntu y Omarchy), el teléfono Android y la tablet Android. La tablet aparece en los reportes de rendimiento de Nick; Esdras no la tenía registrada. Cada escritorio cuenta por separado.
+
+### Tareas de M13
+
+| # | Tarea | Quién |
+|---|---|---|
+| 1 | Escribir el ADR-023 "Ledger por dispositivo", corregir la clave en el ADR-015 y actualizar `dromos-briefing` (la sección "Cómo leer el ledger") y `weekly-review` | Esdras |
+| 2 | Publicar el ledger por dispositivo, actualizar todos los dispositivos el mismo día, correr **Repair the ledger** y corregir a mano las líneas que deja | Nick y el repositorio |
+| 3 | Dos semanas sin errores, desde el día en que todos los dispositivos tienen el ledger por dispositivo (las dos fechas van en el título) | Nick |
+| 4 | Documentación del vault: `02-Phases.md`, el README del proyecto, `04-Game-Design.md` si habla del ledger, y la línea de `Dromos/` en `vault-context.md` | Esdras |
+| 5 | Documentación del repositorio: el README, `docs/`, el CHANGELOG y la propuesta vieja de la 1.0.0 en `CLAUDE.md` | El repositorio |
+| 6 | Publicar la 1.0.0 | Nick |
+
+La tarea 3 del borrador (cerrar las metas de rendimiento) desaparece, porque Nick ya las cerró. La tarea 4 (decidir M12) también, porque una decisión no es una quest y queda tomada al aprobar M13.
+
+### Cierre de la campaña y estado del hub
+
+- **Al cerrar:** M13 pasa a `completed`, el README vuelve a `paused` y M12 queda en `planning`.
+  - No se archiva con `project-lifecycle`: mover `02 - Projects/Dromos/` rompería los enlaces de `dromos-briefing`, `RULES.md` y `vault-context.md`.
+- **Mientras dura M13:** el hub pasa a `status: active` con `priority: medium`, para que el briefing no ponga a Dromos antes que Recuperar cerebro.
+
+### Fechas
+
+- **Objetivo:** el domingo 2027-01-10.
+- **La 1.0.0 puede salir desde el 2027-01-05,** si la ventana empieza a tiempo y no hay errores.
+- Si la ventana arranca después del 2026-12-21, las dos fechas se corren.
