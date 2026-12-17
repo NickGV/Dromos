@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HABITICA_X_CLIENT, HabiticaClient } from '../../../src/adapters/habitica/HabiticaClient';
 import { HabiticaTaskStatusSource } from '../../../src/adapters/habitica/HabiticaTaskStatusSource';
 import { TaskSourceError } from '../../../src/ports/TaskSourceError';
+import { InMemoryDeviceStore } from '../../fakes/InMemoryDeviceStore';
 import { FakeHttp, respond, type FakeOutcome } from './FakeHttp';
 
 const TOKEN = 'secret-token-0000-4000-8000-123456789abc';
@@ -294,5 +295,93 @@ describe('HabiticaTaskStatusSource.fetchStatuses: the open to-do list (link-exis
 		const { source } = setup(envelope([todo(id(1)), todo(id(2))]));
 
 		expect([...(await source.fetchStatuses({ todos: [id(1)], dailies: [] }))]).toEqual([[id(1), { kind: 'open' }]]);
+	});
+});
+
+describe('HabiticaTaskStatusSource: deleted to-dos remembered (perf-improvements S3)', () => {
+	function withStore(initial: Record<string, unknown> = {}, maxLookups = 10) {
+		const made = setup();
+		const store = new InMemoryDeviceStore(initial);
+		return { ...made, store, source: new HabiticaTaskStatusSource(made.client, maxLookups, store) };
+	}
+
+	it('keeps a to-do id that answered 404 under habitica.gone', async () => {
+		const { source, http, store } = withStore();
+		http.on(`${BASE}/tasks/${id(1)}`, respond(404, { success: false }));
+		http.on(`${BASE}/tasks/${id(2)}`, envelope(todo(id(2))));
+
+		await source.fetchStatuses({ todos: [id(1), id(2)], dailies: [] });
+
+		expect(store.read('habitica.gone')).toEqual([id(1)]);
+	});
+
+	it('answers a remembered id deleted without any request', async () => {
+		const { source, http } = withStore({ 'habitica.gone': [id(1)] });
+
+		const statuses = await source.fetchStatuses({ todos: [id(1)], dailies: [] });
+
+		expect(statuses.get(id(1))).toEqual({ kind: 'deleted' });
+		expect(http.requests).toHaveLength(0);
+	});
+
+	it('still reads the lists for the other ids and looks up only those', async () => {
+		const { source, http } = withStore({ 'habitica.gone': [id(1)] });
+		http.on(`${BASE}/tasks/${id(2)}`, envelope(todo(id(2))));
+
+		const statuses = await source.fetchStatuses({ todos: [id(1), id(2)], dailies: [] });
+
+		expect(statuses.get(id(1))).toEqual({ kind: 'deleted' });
+		expect(statuses.get(id(2))).toEqual({ kind: 'open' });
+		expect(http.sent()).not.toContain(`GET ${BASE}/tasks/${id(1)}`);
+	});
+
+	it('does not spend the lookup budget on a remembered id', async () => {
+		const { source, http } = withStore({ 'habitica.gone': [id(1)] }, 1);
+		http.on(`${BASE}/tasks/${id(2)}`, envelope(todo(id(2))));
+
+		const statuses = await source.fetchStatuses({ todos: [id(1), id(2)], dailies: [] });
+
+		expect(statuses.get(id(2))).toEqual({ kind: 'open' });
+	});
+
+	it('keeps at most 500 ids, dropping the oldest first, and no repeats', async () => {
+		const known = Array.from({ length: 500 }, (_, index) => id(index + 1));
+		const { source, http, store } = withStore({ 'habitica.gone': known });
+		http.on(`${BASE}/tasks/${id(900)}`, respond(404, { success: false }));
+
+		await source.fetchStatuses({ todos: [id(900)], dailies: [] });
+
+		const kept = store.read('habitica.gone') as string[];
+		expect(kept).toHaveLength(500);
+		expect(kept[0]).toBe(id(2));
+		expect(kept.at(-1)).toBe(id(900));
+		expect(new Set(kept).size).toBe(500);
+	});
+
+	it('never remembers a failure, an open to-do, a daily or a task beyond the lookup budget', async () => {
+		const { source, http, store } = withStore();
+		http.on(`${BASE}/tasks/${id(1)}`, respond(500, {}));
+		await failureOf(source.fetchStatuses({ todos: [id(1)], dailies: [] }));
+		http.on(`${BASE}/tasks/${id(1)}`, envelope(todo(id(1))));
+		await source.fetchStatuses({ todos: [id(1)], dailies: [] });
+		await source.fetchStatuses({ todos: [], dailies: [id(2)] });
+
+		expect(store.writes).toHaveLength(0);
+	});
+
+	it('ignores a stored value that is not a list of ids', async () => {
+		const { source, http } = withStore({ 'habitica.gone': 'nope' });
+		http.on(`${BASE}/tasks/${id(1)}`, respond(404, { success: false }));
+
+		const statuses = await source.fetchStatuses({ todos: [id(1)], dailies: [] });
+
+		expect(statuses.get(id(1))).toEqual({ kind: 'deleted' });
+	});
+
+	it('works without a store, as before', async () => {
+		const { source, http } = setup();
+		http.on(`${BASE}/tasks/${id(1)}`, respond(404, { success: false }));
+
+		expect((await source.fetchStatuses({ todos: [id(1)], dailies: [] })).get(id(1))).toEqual({ kind: 'deleted' });
 	});
 });
