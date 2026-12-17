@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import type { PaintedThemes } from '../presenters/landscapeArtView';
 import type { SceneVideoView } from '../presenters/sceneArtView';
 import { FAR_SCALE, GATE, GATE_SHAPE } from '../presenters/walkerView';
@@ -79,11 +79,12 @@ export function Landscape({ children = null, painted = 'none' }: LandscapeProps)
 /**
  * The user's painting of the landscape (landscape-art S1-S3), behind the drawing and framed as it is:
  * the stylesheet shows each theme's painting from the scene's custom properties, and a painting's loop
- * plays over it (scene-video S1-S4). It is decoration: screen readers skip it.
+ * plays over it (scene-video S1-S4). It is decoration: screen readers skip it. Its box is the painting's
+ * (perf S6): `boxRef` is what the scene measures to choose the variant that covers it.
  */
-export function LandscapeArt({ videos }: { readonly videos: readonly SceneVideoView[] }) {
+export function LandscapeArt({ videos, boxRef }: { readonly videos: readonly SceneVideoView[]; readonly boxRef?: Ref<HTMLDivElement> }) {
 	return (
-		<div className="dromos-landscape-art" aria-hidden="true">
+		<div ref={boxRef} className="dromos-landscape-art" aria-hidden="true">
 			{videos.map((video) => (
 				<SceneVideo key={video.theme} view={video} />
 			))}

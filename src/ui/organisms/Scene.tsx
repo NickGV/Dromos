@@ -2,6 +2,7 @@ import { memo, type ReactNode } from 'react';
 import { Campfire } from '../atoms/Campfire';
 import { GatePlaque } from '../atoms/GatePlaque';
 import { Landscape, LandscapeArt } from '../atoms/Landscape';
+import { useSizedPainting } from '../atoms/paintingBox';
 import { Walker } from '../atoms/Walker';
 import { Signpost, type DromosScreen } from '../molecules/Signpost';
 import { FIRST_AVATAR, type AvatarView } from '../presenters/avatar';
@@ -41,17 +42,21 @@ export interface SceneProps {
  * nothing overlaps its foot. The world reacts (S17): the sky follows the time of day, through
  * `data-period`, and a campfire burns on a complete day. With the user's painting (landscape-art S1-S3)
  * the painting takes the drawn landscape's place behind the gate, the walker and the campfire, in each
- * theme that has one, and over it the walker can be the user's painting of his stage (S9).
+ * theme that has one, and over it the walker can be the user's painting of his stage (S9). A painting with
+ * variants (perf S6) is shown in the smallest one that covers the painting's box, which the scene measures
+ * before it is first painted: with `cover` and the scene's minimum height that box is wider than the pane
+ * on a phone, so the pane's width alone would undercount it.
  *
  * It is memoized (perf S5): the home draws again every 30 s and on each quest toggle, and this is its
  * heaviest drawing, so it is drawn again only when one of its props changes; the container keeps the
  * paintings and the ribbon it hands over with the same identity until what they come from changes.
  */
 export const Scene = memo(function Scene({ screen, offline, onGo, onSettings, ribbon = null, walker = null, gateLabel = null, period = 'day', campfire = false, avatar = FIRST_AVATAR, painting = null, walkerPainting = null }: SceneProps) {
-	const classes = ['dromos-scene', offline ? 'is-offline' : null, painting?.className].filter(Boolean).join(' ');
+	const { ref, painting: sized } = useSizedPainting<LandscapeArtView>(painting);
+	const classes = ['dromos-scene', offline ? 'is-offline' : null, sized?.className].filter(Boolean).join(' ');
 	return (
-		<div className={classes} data-period={period} style={painting?.style}>
-			{painting ? <LandscapeArt videos={painting.videos} /> : null}
+		<div className={classes} data-period={period} style={sized?.style}>
+			{sized ? <LandscapeArt videos={sized.videos} boxRef={ref} /> : null}
 			<Landscape painted={painting?.painted ?? 'none'}>
 				{campfire ? <Campfire /> : null}
 				<Walker fraction={walker} avatar={avatar} painting={painting ? walkerPainting : null} />
