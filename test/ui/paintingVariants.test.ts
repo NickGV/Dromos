@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseVariant, growBox, pixelsNeeded, type PaintingBox, type PaintingVariants } from '../../src/ui/presenters/paintingVariants';
+import { chooseVariant, growBox, neededWidth, pixelsNeeded, type PaintingBox, type PaintingVariants } from '../../src/ui/presenters/paintingVariants';
 
 const ORIGINAL = 'app://v/landscape-light.webp';
 /** The landscape of the vault: 3712 x 1160, with the three variants the script writes. */
@@ -96,5 +96,15 @@ describe('growBox: a box never shrinks while the scene is mounted (perf S6)', ()
 		const first = growBox(null, box(500, 100));
 		expect(chooseVariant(landscape, first)).toBe('app://v/landscape-light.1080x338.webp');
 		expect(chooseVariant(landscape, growBox(first, box(1400, 300)))).toBe('app://v/landscape-light.1920x600.webp');
+	});
+});
+
+describe('neededWidth: the width the box needs of a painting with variants (perf S8)', () => {
+	it('is pixelsNeeded at the aspect of the variants, so the report and the choice agree', () => {
+		expect(neededWidth(landscape, box(384, 200, 2.81))).toBe(pixelsNeeded(box(384, 200, 2.81), 1080 / 338));
+	});
+
+	it('is null for a painting without variants, which has no aspect to cover with', () => {
+		expect(neededWidth({ original: ORIGINAL, variants: [] }, box(384, 200, 2))).toBeNull();
 	});
 });

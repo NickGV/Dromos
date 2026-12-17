@@ -28,7 +28,7 @@ export interface SceneLayersProps {
  */
 export function SceneLayers({ scene, className, period, drawing, painting: unsized = null, children }: SceneLayersProps) {
 	// The scene's box is its background layer's: the layer fills the scene.
-	const { ref, painting } = useSizedPainting(unsized);
+	const { ref, painting } = useSizedPainting(unsized, { scene, night: period === 'night' });
 	const classes = ['dromos-library-scene', `is-${scene}`, className, painting?.className].filter(Boolean).join(' ');
 	return (
 		<div ref={ref} className={classes} data-scene={scene} data-period={period} style={painting?.style}>

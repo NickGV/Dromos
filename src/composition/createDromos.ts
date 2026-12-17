@@ -15,7 +15,7 @@ import {
 } from '../adapters/habitica';
 import type { ViewVisibility } from '../application/diagnostics/probeResults';
 import type { VaultReadProbe } from '../adapters/obsidian/performanceProbe';
-import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, DromosSettingTab, renderIcon, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, PerformanceReportModal, PluginSettingsStore, runPerformanceProbes, sampleFrames, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
+import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, DromosSettingTab, renderIcon, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, observeLongAnimationFrames, PerformanceReportModal, PluginSettingsStore, runPerformanceProbes, sampleFrames, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
 import {
 	artFolderPath,
 	notePathIn,
@@ -36,7 +36,7 @@ import {
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { formatPerformanceReport, frameStats, PerfLog, timedMethod, BuyOffer, BuyReward, CampaignState, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
+import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMethod, BuyOffer, BuyReward, CampaignState, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
 import type { Settings } from '../ports';
 import { VIEW_TYPE_DROMOS, type ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
@@ -174,7 +174,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 
 	// The view's own copy of the campaigns sync is timed; `sendDeps` keeps the original for `isDeleted` and `openTodos`.
 	const timedSyncCampaigns = timedMethod(syncCampaigns, 'execute', 'syncCampaigns', perfLog, now);
-	const viewLifecycle = createViewLifecycle(perfLog);
+	const viewLifecycle = createViewLifecycle(perfLog, plugin.manifest.id, () => plugin.app.workspace.layoutReady);
 	// The report's vault reads (S3) reuse the repositories above, each once; none of them touches Habitica.
 	const vaultReads: readonly VaultReadProbe[] = [
 		{ name: 'markdown files', run: () => Promise.resolve({ count: plugin.app.vault.getMarkdownFiles().length }) },
@@ -249,6 +249,8 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			questSnapshot: () => state.snapshot(),
 			clock,
 			deviceStore,
+			// Each scene says which painting it shows; the report decodes those files and no others (perf S8).
+			paintingReporter: perfLog,
 			translator: () => createTranslator(settings.language),
 			language: () => settings.language,
 			subscribeSettings: (onChange) => {
@@ -311,7 +313,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 				t: createTranslator(settings.language),
 				clipboard: new SystemClipboard(),
 				produce: async (progress, signal, win) => {
-					const probes = await runPerformanceProbes(win, { pluginVersion: plugin.manifest.version, paintings: () => paintingSource.list(), vaultReads, viewVisibility }, progress, signal);
+					const probes = await runPerformanceProbes(win, { pluginVersion: plugin.manifest.version, paintings: () => paintingSource.list(), paintingsShown: () => perfLog.snapshot().paintings, vaultReads, viewVisibility }, progress, signal);
 					return formatPerformanceReport({ generatedAt: clock.now().toISOString(), perf: perfLog.snapshot(), probes });
 				},
 			}).open(),
@@ -328,22 +330,28 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 }
 
 /**
- * Records the view opening and closing, and the frames of its first {@link FRAME_SAMPLE_MS} in the view's
- * own window. Closing early records what was sampled; nothing here ever throws into the view.
+ * Records the view opening (with how long Obsidian's window had been running and whether its layout was
+ * ready, perf S8) and closing, and the frames of its first {@link FRAME_SAMPLE_MS} in the view's own window,
+ * with the long animation frames seen in that same window where the WebView reports them. Closing early
+ * records what was sampled; nothing here ever throws into the view.
  */
-function createViewLifecycle(perfLog: PerfLog): ViewLifecycle {
+function createViewLifecycle(perfLog: PerfLog, pluginId: string, layoutReady: () => boolean): ViewLifecycle {
 	let sampling: { readonly controller: AbortController; readonly done: Promise<void> } | null = null;
 	return {
 		opened: (win) => {
 			try {
-				perfLog.viewOpened();
+				perfLog.viewOpened({ sinceStartSeconds: win.performance.now() / 1000, layoutReady: layoutReady() });
 				sampling?.controller.abort();
 				const controller = new AbortController();
+				const longFrames = observeLongAnimationFrames(win, pluginId);
 				const done = sampleFrames(win, FRAME_SAMPLE_MS, controller.signal).then(
 					(stamps) => {
-						if (stamps.length >= 2) perfLog.viewFrames(frameStats(stamps));
+						const frames = longFrames.stop();
+						if (stamps.length >= 2) perfLog.viewFrames(frameStats(stamps), longFrames.supported ? { supported: true, frames: attributeSlowFrames(stamps, frames) } : { supported: false });
 					},
-					() => undefined,
+					() => {
+						longFrames.stop();
+					},
 				);
 				sampling = { controller, done };
 			} catch {

@@ -1,7 +1,8 @@
 import { apiVersion, Platform } from 'obsidian';
+import { planArtDecodes } from '../../application/diagnostics/artPlan';
 import { frameStats } from '../../application/diagnostics/frameStats';
 import type { ArtImageOutcome, ArtImageResult, ArtProbe, DeviceProbe, FramesProbe, LongTaskStats, ProbeProgress, ProbeResults, Reading, VaultReadResult, VideoFileResult, VideoProbe, ViewVisibility } from '../../application/diagnostics/probeResults';
-import type { Painting } from '../../ports';
+import type { Painting, PaintingShown } from '../../ports';
 import { sampleFrames } from './frameSampler';
 
 /** One timed read of the vault, built by the composition from the repositories the plugin already has. */
@@ -15,6 +16,8 @@ export interface PerformanceProbeDeps {
 	readonly pluginVersion: string;
 	/** The art folder's files, from the same source the scenes read. */
 	readonly paintings: () => readonly Painting[];
+	/** What the scenes painted since the plugin loaded (perf S8): the only paintings the Art probe decodes. */
+	readonly paintingsShown: () => readonly PaintingShown[];
 	readonly vaultReads: readonly VaultReadProbe[];
 	/** Whether the Dromos view is open, and on screen right now. */
 	readonly viewVisibility: () => ViewVisibility;
@@ -24,7 +27,6 @@ export const FRAME_SAMPLE_MS = 5000;
 export const IMAGE_TIMEOUT_MS = 10_000;
 export const VIDEO_TIMEOUT_MS = 5000;
 
-const IMAGE_FILE = /\.(webp|png|jpe?g)$/i;
 const VIDEO_FILE = /\.webm$/i;
 
 /** A window's own constructors, which `Window` alone does not type: a pop-out has its own. */
@@ -147,14 +149,15 @@ async function decodeImage(win: Window, painting: Painting): Promise<ArtImageOut
 }
 
 async function readArt(win: Window, deps: PerformanceProbeDeps, report: (progress: ProbeProgress) => void, signal: AbortSignal): Promise<ArtProbe> {
-	const images = deps.paintings().filter((painting) => IMAGE_FILE.test(painting.name));
-	const results: ArtImageResult[] = [];
-	for (const [index, painting] of images.entries()) {
+	const { targets, notDecoded } = planArtDecodes(deps.paintingsShown(), deps.paintings());
+	const images: ArtImageResult[] = [];
+	for (const [index, target] of targets.entries()) {
 		if (signal.aborted) break;
-		report({ step: 'art', done: index + 1, total: images.length });
-		results.push({ name: painting.name, outcome: await decodeImage(win, painting) });
+		report({ step: 'art', done: index + 1, total: targets.length });
+		const outcome: ArtImageOutcome = target.url === null ? { kind: 'failed' } : await decodeImage(win, { name: target.shown.file, url: target.url });
+		images.push({ ...target.shown, outcome });
 	}
-	return { screenPixelWidth: win.innerWidth * win.devicePixelRatio, images: results };
+	return { images, notDecoded };
 }
 
 function loadVideo(win: Window, painting: Painting): Promise<VideoFileResult> {

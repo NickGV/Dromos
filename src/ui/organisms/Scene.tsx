@@ -52,7 +52,7 @@ export interface SceneProps {
  * paintings and the ribbon it hands over with the same identity until what they come from changes.
  */
 export const Scene = memo(function Scene({ screen, offline, onGo, onSettings, ribbon = null, walker = null, gateLabel = null, period = 'day', campfire = false, avatar = FIRST_AVATAR, painting = null, walkerPainting = null }: SceneProps) {
-	const { ref, painting: sized } = useSizedPainting<LandscapeArtView>(painting);
+	const { ref, painting: sized } = useSizedPainting<LandscapeArtView>(painting, { scene: 'landscape' });
 	const classes = ['dromos-scene', offline ? 'is-offline' : null, sized?.className].filter(Boolean).join(' ');
 	return (
 		<div className={classes} data-period={period} style={sized?.style}>

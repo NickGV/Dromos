@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NO_SCENE_ART } from '../../src/domain';
-import { cssUrl, portraitPaintingView, sceneArtView, scenePaintingView, sizedPaintingView } from '../../src/ui/presenters/sceneArtView';
+import { cssUrl, paintingFileName, portraitPaintingView, sceneArtView, scenePaintingView, shownPainting, shownTheme, sizedPaintingView } from '../../src/ui/presenters/sceneArtView';
 
 describe('scenePaintingView: what a scene needs to show its paintings (own-art S3)', () => {
 	it('marks each theme that has a painting and passes its URL to the stylesheet', () => {
@@ -115,5 +115,69 @@ describe('scenePaintingView and sizedPaintingView: the variant a scene paints wi
 		const view = sizedPaintingView(scenePaintingView({ ...painting, darkVariants: undefined })!, phone);
 		expect(view.style['--dromos-art-dark']).toBe('url("app://v/d.webp")');
 		expect(view.style['--dromos-art-light']).toBe('url("app://v/l.1920x600.webp")');
+	});
+});
+
+describe('paintingFileName: the file a scene chose, from the CSS value it painted with (perf S8)', () => {
+	it('keeps the file name only, never the path, the host or the cache query', () => {
+		expect(paintingFileName(cssUrl('app://abc123/C:/Users/me/logos/Dromos/Arte/wall-light.1920x600.webp?1700000000'))).toBe('wall-light.1920x600.webp');
+		expect(paintingFileName(cssUrl('capacitor://localhost/_capacitor_file_/Documents/logos/Dromos/Arte/desk-dark.webp'))).toBe('desk-dark.webp');
+	});
+
+	it('decodes an escaped name, and gives nothing for no painting', () => {
+		expect(paintingFileName(cssUrl('app://v/Arte/mi%20pintura.webp'))).toBe('mi pintura.webp');
+		expect(paintingFileName(undefined)).toBeNull();
+		expect(paintingFileName('none')).toBeNull();
+	});
+});
+
+describe('shownTheme: the theme a scene paints (perf S8)', () => {
+	it('is the dark painting in the dark theme, and nothing when there is none', () => {
+		expect(shownTheme({ lightTheme: false, night: false }, { light: true, dark: true })).toBe('dark');
+		expect(shownTheme({ lightTheme: false, night: false }, { light: true, dark: false })).toBeNull();
+	});
+
+	it('is the light painting in the light theme, and nothing when there is none', () => {
+		expect(shownTheme({ lightTheme: true, night: false }, { light: true, dark: true })).toBe('light');
+		expect(shownTheme({ lightTheme: true, night: false }, { light: false, dark: true })).toBeNull();
+	});
+
+	it('turns to the dark painting at night in the light theme, and keeps a lone light painting', () => {
+		expect(shownTheme({ lightTheme: true, night: true }, { light: true, dark: true })).toBe('dark');
+		expect(shownTheme({ lightTheme: true, night: true }, { light: true, dark: false })).toBe('light');
+	});
+});
+
+describe('shownPainting: what a scene reports it painted (perf S8)', () => {
+	const v = (width: number, height: number, url: string) => ({ width, height, url });
+	const painting = { light: 'app://v/Arte/l.webp', dark: 'app://v/Arte/d.webp', lightVideo: null, darkVideo: null, lightVariants: [v(1080, 338, 'app://v/Arte/l.1080x338.webp'), v(1920, 600, 'app://v/Arte/l.1920x600.webp')] };
+	const phone = { width: 384, height: 200, ratio: 2.81 };
+	const dark = { lightTheme: false, night: false };
+	const light = { lightTheme: true, night: false };
+
+	it('names the scene, the theme, the file it chose, the box and the width the box needs', () => {
+		const view = sizedPaintingView(scenePaintingView(painting)!, phone);
+		const shown = shownPainting(view, 'wall', light, phone);
+		expect(shown).toMatchObject({ scene: 'wall', theme: 'light', file: 'l.1920x600.webp', box: phone });
+		// The same width `chooseVariant` sized the box by: 3.2 x 200 x 2.81 is about 1800 device pixels.
+		expect(shown?.pixelsNeeded).toBeGreaterThan(1790);
+		expect(shown?.pixelsNeeded).toBeLessThan(1810);
+	});
+
+	it('reports a painting without variants by its file, with no width needed', () => {
+		const plain = scenePaintingView({ light: null, dark: 'app://v/Arte/shop-dark.webp', lightVideo: null, darkVideo: null })!;
+		expect(shownPainting(plain, 'shop', dark, phone)).toEqual({ scene: 'shop', theme: 'dark', file: 'shop-dark.webp', box: phone, pixelsNeeded: null });
+	});
+
+	it('reports the dark painting of a scene at night in the light theme', () => {
+		const view = sizedPaintingView(scenePaintingView(painting)!, phone);
+		expect(shownPainting(view, 'wall', { lightTheme: true, night: true }, phone)?.file).toBe('d.webp');
+	});
+
+	it('reports nothing before the box is measured, or for a theme with no painting', () => {
+		const view = sizedPaintingView(scenePaintingView(painting)!, null);
+		expect(shownPainting(view, 'wall', light, null)).toBeNull();
+		const lightOnly = scenePaintingView({ light: 'app://v/Arte/l.webp', dark: null, lightVideo: null, darkVideo: null })!;
+		expect(shownPainting(lightOnly, 'wall', dark, phone)).toBeNull();
 	});
 });

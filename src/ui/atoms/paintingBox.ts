@@ -1,6 +1,19 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import type { PaintingReporter } from '../../ports';
 import { growBox, type PaintingBox } from '../presenters/paintingVariants';
-import { sizedPaintingView, type ScenePaintingView } from '../presenters/sceneArtView';
+import { shownPainting, sizedPaintingView, type ScenePaintingView } from '../presenters/sceneArtView';
+
+/**
+ * Where the scenes say what they painted (perf S8). The view provides it from the composition; without one,
+ * as in the tests, a scene reports nothing.
+ */
+export const PaintingReportContext = createContext<PaintingReporter | null>(null);
+
+/** The scene's size in CSS pixels now, and the pixel ratio of the window it is in. */
+export function measureBox(target: Element): PaintingBox {
+	const { width, height } = target.getBoundingClientRect();
+	return { width, height, ratio: target.ownerDocument?.defaultView?.devicePixelRatio || 1 };
+}
 
 /** What `watchBox` needs of a ResizeObserver: the browser's, or a fake in the tests. */
 export type BoxObserver = new (callback: ResizeObserverCallback) => Pick<ResizeObserver, 'observe' | 'disconnect'>;
@@ -13,10 +26,7 @@ export type BoxObserver = new (callback: ResizeObserverCallback) => Pick<ResizeO
  * Returns the function that stops watching.
  */
 export function watchBox(target: Element, onBox: (box: PaintingBox) => void, Observer: BoxObserver | undefined = target.ownerDocument?.defaultView?.ResizeObserver): () => void {
-	const report = (): void => {
-		const { width, height } = target.getBoundingClientRect();
-		onBox({ width, height, ratio: target.ownerDocument?.defaultView?.devicePixelRatio || 1 });
-	};
+	const report = (): void => onBox(measureBox(target));
 	report();
 	if (typeof Observer !== 'function') return () => undefined;
 	const observer = new Observer(report);
@@ -33,8 +43,12 @@ const useBeforePaint = typeof document === 'undefined' ? useEffect : useLayoutEf
  * it is and nothing is measured. The box is measured before the first paint, so the first frame already
  * has the right file, and again whenever the element is resized; it only ever grows (`growBox`), so a
  * resize never swaps a painting for a blurrier one while the scene is mounted.
+ *
+ * With `report` (perf S8), the scene also tells the {@link PaintingReportContext} which painting it shows
+ * once it has painted: its name, the theme in view, the file it chose, its box and the width the box needs.
+ * `night` is whether the scene turns to its dark painting at night in the light theme.
  */
-export function useSizedPainting<V extends ScenePaintingView, E extends HTMLElement = HTMLDivElement>(view: V | null): { readonly ref: RefObject<E>; readonly painting: V | null } {
+export function useSizedPainting<V extends ScenePaintingView, E extends HTMLElement = HTMLDivElement>(view: V | null, report?: { readonly scene: string; readonly night?: boolean }): { readonly ref: RefObject<E>; readonly painting: V | null } {
 	const ref = useRef<E>(null);
 	const sized = view?.variants !== undefined;
 	const [box, setBox] = useState<PaintingBox | null>(null);
@@ -49,5 +63,20 @@ export function useSizedPainting<V extends ScenePaintingView, E extends HTMLElem
 		);
 	}, [sized]);
 	const painting = useMemo(() => (view === null ? null : sizedPaintingView(view, box)), [view, box]);
+	const reporter = useContext(PaintingReportContext);
+	const scene = report?.scene;
+	const night = report?.night === true;
+	useEffect(() => {
+		const target = ref.current;
+		if (reporter === null || scene === undefined || painting === null || !target) return;
+		try {
+			const lightTheme = target.ownerDocument?.body?.classList.contains('theme-light') ?? false;
+			// A painting without variants has no box state: measure it once, here.
+			const shown = shownPainting(painting, scene, { lightTheme, night }, sized ? box : measureBox(target));
+			if (shown !== null) reporter.paintingShown(shown);
+		} catch {
+			// Reporting never breaks a scene.
+		}
+	}, [reporter, scene, night, painting, sized, box]);
 	return { ref, painting };
 }

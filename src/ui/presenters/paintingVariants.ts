@@ -38,10 +38,20 @@ export const VARIANT_TOLERANCE = 0.85;
  * without variants is its original. A box with no size yet needs nothing, so it takes the smallest variant.
  */
 export function chooseVariant(painting: PaintingVariants, box: PaintingBox): string {
+	const needed = neededWidth(painting, box);
+	if (needed === null) return painting.original;
+	const tolerated = Math.round(needed * VARIANT_TOLERANCE);
+	return painting.variants.find((variant) => variant.width >= tolerated)?.url ?? painting.original;
+}
+
+/**
+ * The width in device pixels `box` needs of a painting with variants (perf S8): `pixelsNeeded` at the
+ * aspect the variants' names keep. `null` for a painting without variants, which has no aspect to go by.
+ * `chooseVariant` sizes by it, and the performance report prints it.
+ */
+export function neededWidth(painting: PaintingVariants, box: PaintingBox): number | null {
 	const [smallest] = painting.variants;
-	if (smallest === undefined) return painting.original;
-	const needed = Math.round(pixelsNeeded(box, smallest.width / smallest.height) * VARIANT_TOLERANCE);
-	return painting.variants.find((variant) => variant.width >= needed)?.url ?? painting.original;
+	return smallest === undefined ? null : pixelsNeeded(box, smallest.width / smallest.height);
 }
 
 /**
