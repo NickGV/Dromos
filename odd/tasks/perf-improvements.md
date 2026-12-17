@@ -228,3 +228,16 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
     - The picker itself is fine. `useSizedPainting` measures in a layout effect, and `sizedPaintingView` names no painting until the box is known, so no original loads first.
   - **Painting memory by the cover math:** the landscape box on the phone needs about 2700 px, which takes the 2560 variant: 8.2 MB instead of 17.2 MB, about 2.1 times less. The tablet's 2400 px also lands on 2560. The 5 times target needs a narrower crop for narrow screens, not only a smaller copy.
   - **Next:** a second open on the phone, alone, to confirm requests and sync. Then a report change: show the file each scene uses and only decode those, and attribute the open's long frames (script against rendering). Then fix what the attribution shows.
+- **L15 (2026-12-17)**, the user pasted a second phone report on 0.34.0, taken alone. The plugin loaded at 18:42:16 and the view opened at 18:42:17.
+  - **Requests: 4** (`dailys`, `todos`, `completedTodos`, `tags`), with no `GET /tasks/:id`. The `habitica.gone` memory works, and the target of 5 or fewer is met.
+  - **Sync:**
+    - syncQuests 1067 ms, syncCampaigns 1632 ms, syncGame 2128 ms.
+    - Habitica was slower this time: `dailys` took 900 ms and `todos` 858 ms, against about 300 ms in L14.
+    - `tags` started last, 2.3 s after the open, while in L14 it went first. Some sync reads `tags` only after other work, so it runs one after another.
+    - Under 1 s cannot hold while one Habitica list takes 900 ms. What Dromos controls is how many requests it waits on in a row.
+  - **Open: slowest frame 442 ms**, 11 frames over 50 ms, 292 frames in 5 s.
+    - This open looks like an Obsidian cold start: the view opened 0.9 s after the plugin loaded.
+    - Vault-only reads were slow: loadTitles 1215 ms, loadAvatar.read 1711 ms and loadHome 97 ms. The same reads take 1 to 16 ms in the report's own vault section, so the main thread was busy with Obsidian's startup.
+    - Not verified that the app was cold.
+  - **Steady sample:** slowest frame 142 ms; 3 long tasks totalling 206 ms, the longest 81 ms.
+  - **Next:** unchanged from L14. Change the report so it shows the file each scene uses and decodes only those, and attributes the open's long frames: script, style and layout, or paint, and whether Obsidian was still starting. Then fix what it shows. Also find which sync asks for `tags` late, and start it with the lists.
