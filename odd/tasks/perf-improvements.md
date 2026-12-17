@@ -417,3 +417,9 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
   - **GREEN:** 215 files and 3013 tests passed; lint 0 errors and 4 known warnings; build ok.
   - **Risk:** none for both (S10 rewritten in L23), so no verifier.
   - Scratch `/tmp/dromos-perf-erggjd` is kept until the device rerun, then removed.
+- **L25 (2026-12-17)**, the user: "si dale  porfavor y dame un resumen de lo realizado".
+  - `feat/lighter-open` was merged, the changelog dated, `npm version minor` run (tag `0.36.0`), and the release merged into main (`feec660`).
+  - On the release commit: 215 files and 3013 tests passed; lint had 0 errors; the build was ok.
+  - Main and the tag were pushed with NickGV. The release workflow passed and published `main.js`, `manifest.json` and `styles.css`.
+  - **Next:** the user runs the report on the phone and the tablet, on a cold start and on a warm reopen.
+  - **Open:** T6, the ledger, waits on Esdras. Then part 2, v1 with Esdras.
