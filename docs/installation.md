@@ -39,7 +39,7 @@ The game starts on the day of your first successful sync. What you completed bef
 |---|---|
 | `Dromos: Open` | Opens the tab |
 | `Dromos: Rebuild state from ledger` | Recomputes `Character.md` and the skill notes from the ledger, with no Habitica request. See [Rebuilding](../README.md#rebuilding) |
-| `Dromos: Repair the ledger` | Lists the ledger lines that could not be read and that a readable row already covers (left by two devices writing the same note), and removes them after you confirm. Readable rows are never touched |
+| `Dromos: Repair the ledger` | Lists the ledger lines that could not be read and that only hold copies of readable rows (left by two devices writing the same note), and removes them after you confirm. Readable rows are never touched |
 
 ## Updating
 

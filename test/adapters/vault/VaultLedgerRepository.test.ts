@@ -197,12 +197,15 @@ describe('VaultLedgerRepository, removing unreadable lines', () => {
 	const bad = `| 2026-12-099 | ${A} | Rutina | daily | reposo | 5 | complete | 1 |`;
 	const keep = '| 2026-12-09 | nope | by hand | todo |  | ten | complete | 1 |';
 	const path = `${LEDGER}/2026-12.phone-ab12.md`;
-	const text = `${newLedgerNote('2026-12', '2026-12-01')}${formatLedgerRow(row({ habiticaId: A, kind: 'daily', date: '2026-12-09' }))}\n${bad}\n${keep}\nSome prose after the table.\n`;
+	const otherPath = `${LEDGER}/2026-12.desktop-aaaa.md`;
+	const twin = row({ habiticaId: A, kind: 'daily', skill: 'reposo', xp: 5, date: '2026-12-09' });
+	const text = `${newLedgerNote('2026-12', '2026-12-01')}${formatLedgerRow(twin)}\n${bad}\n${keep}\nSome prose after the table.\n`;
+	const asked = [{ path, line: 12, text: bad }];
 
 	it('removes exactly the lines asked for, and leaves every readable row, the frontmatter, the prose and the other unreadable lines', async () => {
 		const vault = fakeLedgerVault({ [path]: text }, [LEDGER]);
 
-		const removed = await repository(vault).removeUnreadable([{ path, line: 12, text: bad }]);
+		const removed = await repository(vault).removeUnreadable(asked);
 
 		expect(removed).toBe(1);
 		expect(vault.text(path)).toBe(text.replace(`${bad}\n`, ''));
@@ -213,7 +216,7 @@ describe('VaultLedgerRepository, removing unreadable lines', () => {
 		const edited = `Prose added on top.\n${text}`;
 		const vault = fakeLedgerVault({ [path]: edited }, [LEDGER]);
 
-		await repository(vault).removeUnreadable([{ path, line: 12, text: bad }]);
+		await repository(vault).removeUnreadable(asked);
 
 		expect(vault.text(path)).toBe(edited.replace(`${bad}\n`, ''));
 	});
@@ -222,10 +225,42 @@ describe('VaultLedgerRepository, removing unreadable lines', () => {
 		const fixed = text.replace(bad, formatLedgerRow(row({ habiticaId: A, kind: 'daily', date: '2026-12-10' })));
 		const vault = fakeLedgerVault({ [path]: fixed }, [LEDGER]);
 
-		const removed = await repository(vault).removeUnreadable([{ path, line: 12, text: bad }]);
+		const removed = await repository(vault).removeUnreadable(asked);
 
 		expect(removed).toBe(0);
 		expect(vault.text(path)).toBe(fixed);
+	});
+
+	it('re-plans inside the write: a line whose twin is gone by the confirm stays', async () => {
+		const vault = fakeLedgerVault({ [path]: `${newLedgerNote('2026-12', '2026-12-01')}${bad}\n`, [otherPath]: noteWith('2026-12', [twin]) }, [LEDGER]);
+		const ledger = repository(vault);
+		const plan = (await ledger.readAll()).unreadable;
+		expect(plan).toEqual([{ path, line: 11, text: bad }]);
+
+		await vault.app.vault.process({ path: otherPath } as never, () => newLedgerNote('2026-12', '2026-12-01'));
+		const removed = await ledger.removeUnreadable(plan);
+
+		expect(removed).toBe(0);
+		expect(vault.text(path)).toContain(bad);
+	});
+
+	it('still removes the line when its twin sits in another note that is still there', async () => {
+		const vault = fakeLedgerVault({ [path]: `${newLedgerNote('2026-12', '2026-12-01')}${bad}\n`, [otherPath]: noteWith('2026-12', [twin]) }, [LEDGER]);
+
+		const removed = await repository(vault).removeUnreadable([{ path, line: 11, text: bad }]);
+
+		expect(removed).toBe(1);
+		expect(vault.text(path)).toBe(newLedgerNote('2026-12', '2026-12-01'));
+	});
+
+	it('removes only the lines of the confirmed plan, not another line the fresh plan would also allow', async () => {
+		const other = `| 2026-12-099 | ${A} | Otra rutina | daily | reposo | 5 | complete | 1 |`;
+		const vault = fakeLedgerVault({ [path]: `${text}${other}\n` }, [LEDGER]);
+
+		await repository(vault).removeUnreadable(asked);
+
+		expect(vault.text(path)).toContain(other);
+		expect(vault.text(path)).not.toContain(`${bad}\n`);
 	});
 
 	it('does not write a note that is not a ledger note', async () => {

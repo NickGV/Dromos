@@ -668,8 +668,8 @@ export const es = {
 	'perf.failed': 'No se pudo medir. Cierra esta ventana e inténtalo de nuevo.',
 
 	'repair.title': 'Reparar el registro',
-	'repair.summary.one': '1 línea ilegible solo repite filas que el registro ya tiene. Quitarla no cambia ningún nivel.',
-	'repair.summary.other': '{count} líneas ilegibles solo repiten filas que el registro ya tiene. Quitarlas no cambia ningún nivel.',
+	'repair.summary.one': '1 línea ilegible solo contiene copias de filas que el registro ya lee. Quitarla no cambia ningún nivel.',
+	'repair.summary.other': '{count} líneas ilegibles solo contienen copias de filas que el registro ya lee. Quitarlas no cambia ningún nivel.',
 	'repair.note.one': '{note}: 1 línea',
 	'repair.note.other': '{note}: {count} líneas',
 	'repair.kept.one': 'Otra línea ilegible se queda. Corrígela a mano.',

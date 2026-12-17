@@ -6,8 +6,8 @@ export interface RepairLedgerDeps {
 }
 
 /**
- * "Repair the ledger" (perf-improvements S1): finds the unreadable lines the rest of the ledger already
- * covers (`planLedgerRepair`) so the user can confirm, and removes exactly those. `plan` writes nothing and
+ * "Repair the ledger" (perf-improvements S1): finds the unreadable lines that only hold copies of rows
+ * the ledger reads (`planLedgerRepair`) so the user can confirm, and removes those the ledger still covers when it writes. `plan` writes nothing and
  * rejects when the ledger cannot be read, so nothing is ever removed on a guess.
  */
 export class RepairLedger {

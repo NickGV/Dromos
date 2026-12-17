@@ -15,11 +15,11 @@ Texto para añadir a ADR-015 como enmienda con fecha, sin borrar el texto origin
 **Decisión.** Cada dispositivo escribe solo en su propia nota: `Dromos/Ledger/YYYY-MM.<dispositivo>.md`.
 
 - El nombre del dispositivo se genera una vez, en la primera escritura del registro: `<desktop|phone|tablet>-<4 caracteres base36 en minúscula>`, por ejemplo `phone-k3x9`.
-- Se guarda en el almacén local del dispositivo (`localStorage` de la bóveda, clave `ledger.device`) y nunca en `data.json` ni en una nota, porque Sync comparte ambos y todos los dispositivos tomarían el mismo nombre.
+- Se guarda en el almacén local del dispositivo (`localStorage` de la bóveda, clave `dromos:ledger.device`) y nunca en `data.json` ni en una nota, porque Sync comparte ambos y todos los dispositivos tomarían el mismo nombre.
 - Dromos lee como una sola tabla todas las notas de la carpeta llamadas `YYYY-MM.md` o `YYYY-MM.<dispositivo>.md`, en este orden: por mes, luego la nota compartida antigua, luego los dispositivos por nombre (comparación por unidades de código). El orden depende solo de los nombres, así que todos los dispositivos unen las mismas filas en el mismo orden y `uniqueRows` conserva la misma primera copia en todos.
 - Las notas `YYYY-MM.md` anteriores se siguen leyendo y no se vuelven a escribir.
 - Las filas repetidas, dentro de una nota o entre notas, cuentan una vez (`uniqueRows`, sin cambios). Una completación en un dispositivo y su reversión en otro se ven juntas al leer, y el resultado es el mismo que si todas las filas estuvieran en una sola nota.
-- El comando **Repair the ledger** (`repair-ledger`) quita, tras confirmar, las líneas ilegibles que solo repiten filas que el registro ya tiene: cada id de Habitica de la línea tiene una fila legible en el registro, en cualquier nota, con la fecha de la primera `YYYY-MM-DD` que contiene la línea. No toca filas legibles, el frontmatter ni el texto. Una línea sin id, o con un id sin esa fila, se queda.
+- El comando **Repair the ledger** (`repair-ledger`) quita, tras confirmar, las líneas ilegibles que solo contienen copias de filas que el registro ya lee. Para cada id de Habitica de la línea, su fragmento (las celdas desde ese id hasta el siguiente id o el final de la línea) debe tener una gemela legible en cualquier nota: una fila con el mismo id, con la fecha de la primera `YYYY-MM-DD` que contiene la línea, y cuyos `kind`, `skill` (una celda vacía si no tiene), `xp` y `source` aparecen todos entre las celdas del fragmento. Un fragmento sin celda de `source` no tiene gemela. Antes de borrar, Dromos vuelve a comprobar cada línea dentro de la escritura: si la gemela desapareció entre el plan y la confirmación, la línea se queda. No toca filas legibles, el frontmatter ni el texto. Una línea sin id, o con una fila sin gemela legible (un bono de racha, una reversión o la fila de otra habilidad), se queda para corregirla a mano.
 
 **Alternativas descartadas.**
 
@@ -37,7 +37,7 @@ Texto para añadir a ADR-015 como enmienda con fecha, sin borrar el texto origin
 
 ## (b) Cambio exacto en `.agents/skills/dromos-briefing/SKILL.md`
 
-Dondequiera que la habilidad lea `Dromos/Ledger/YYYY-MM.md`, debe leer todas las notas `Dromos/Ledger/YYYY-MM*.md` del mes como una sola tabla, contando una vez las filas repetidas.
+Dondequiera que la habilidad lea `Dromos/Ledger/YYYY-MM.md`, debe leer todas las notas `Dromos/Ledger/YYYY-MM.md` y `Dromos/Ledger/YYYY-MM.<dispositivo>.md` del mes como una sola tabla, contando una vez las filas repetidas.
 
 Reemplazo, en cada mención:
 
@@ -45,7 +45,9 @@ Reemplazo, en cada mención:
 
 por:
 
-> Lee todas las notas `Dromos/Ledger/YYYY-MM*.md` del mes (`YYYY-MM.md` y cada `YYYY-MM.<dispositivo>.md`) y trátalas como una sola tabla. Una fila repetida cuenta una vez: dos filas de un mismo cambio de una tarea (mismo `habitica_id`, `source`, `n` y `skill`; en las diarias, también la misma `date`) son el mismo cambio, y se conserva la primera. Una completación en una nota y su reversión en otra se leen juntas.
+> Lee todas las notas del mes que Dromos lee, `Dromos/Ledger/YYYY-MM.md` y cada `Dromos/Ledger/YYYY-MM.<dispositivo>.md`, y trátalas como una sola tabla. Una fila repetida cuenta una vez: dos filas de un mismo cambio de una tarea (mismo `habitica_id`, `source`, `n` y `skill`; en las diarias, también la misma `date`) son el mismo cambio, y se conserva la primera. Una completación en una nota y su reversión en otra se leen juntas.
+
+No leas otros nombres (por ejemplo copias de conflicto con espacios o paréntesis): Dromos tampoco los lee.
 
 Para las lecturas de varios meses, aplica lo mismo mes a mes: nunca asumas que existe una sola nota por mes ni que su nombre acaba en `.md` sin dispositivo.
 

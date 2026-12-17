@@ -261,8 +261,16 @@ describe('ledger note names', () => {
 		expect(parseLedgerNoteName('2026-12.phone-ab12.md')).toEqual({ month: '2026-12', device: 'phone-ab12' });
 	});
 
-	it.each(['notes.md', '2026-12.md.bak', '2026-12.txt', '2026-12..md', '2026-12.a.b.md', '2026-1.md', '2026-12 (conflict).md', '2026-12.pho ne.md'])('does not take %s for a ledger note', (name) => {
+	it.each(['notes.md', '2026-12.md.bak', '2026-12.txt', '2026-12..md', '2026-12.a.b.md', '2026-1.md', '2026-12 (conflict).md', '2026-12.pho ne.md', '2026-12 (1).md', '2026-12-01.md', 'x2026-12.md', '2026-12.é.md', '2026-12. a.md', '2026-12.md '])('does not take %s for a ledger note', (name) => {
 		expect(parseLedgerNoteName(name)).toBeNull();
+	});
+
+	it('reads a device part of letters, digits, dashes and underscores, whatever its case', () => {
+		expect(parseLedgerNoteName('2026-12.Desktop_X.md')).toEqual({ month: '2026-12', device: 'Desktop_X' });
+	});
+
+	it('orders by code unit: an uppercase device name before a lowercase one', () => {
+		expect(compareLedgerNotes({ month: '2026-12', device: 'B' }, { month: '2026-12', device: 'a' })).toBeLessThan(0);
 	});
 
 	it('orders by month, then the shared note first, then the devices by name', () => {

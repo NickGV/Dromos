@@ -15,7 +15,7 @@ const plan = {
 describe('repairLedgerView', () => {
 	it('says the total, the count per note by its file name, and how many unreadable lines stay', () => {
 		expect(repairLedgerView(plan, createTranslator('en'))).toEqual({
-			summary: '3 unreadable lines only repeat rows the ledger already has. Removing them changes no level.',
+			summary: '3 unreadable lines only hold copies of rows the ledger already reads. Removing them changes no level.',
 			notes: ['2026-12.md: 2 lines', '2026-12.phone-ab12.md: 1 line'],
 			kept: '1 other unreadable line stays. Fix it by hand.',
 		});
@@ -25,7 +25,7 @@ describe('repairLedgerView', () => {
 		const view = repairLedgerView({ ...plan, kept: [] }, createTranslator('es'));
 
 		expect(view.kept).toBeNull();
-		expect(view.summary).toBe('3 líneas ilegibles solo repiten filas que el registro ya tiene. Quitarlas no cambia ningún nivel.');
+		expect(view.summary).toBe('3 líneas ilegibles solo contienen copias de filas que el registro ya lee. Quitarlas no cambia ningún nivel.');
 	});
 
 	it('answers a toast when nothing can be removed, with the lines that stay', () => {

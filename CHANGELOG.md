@@ -10,7 +10,7 @@ All notable changes to Dromos are documented here. The format follows [Keep a Ch
 
 ### Added
 
-- **Repair the ledger**: a command that finds the unreadable ledger lines that only repeat rows the ledger already has (a date with an extra digit, or two rows fused on one line), shows how many would go from each note and how many unreadable lines stay, and removes them only when you confirm. It never touches a readable row, and a line it cannot match to a row stays for you to fix. The window is in English and Spanish.
+- **Repair the ledger**: a command that finds the unreadable ledger lines that only hold copies of rows the ledger already reads (a date with an extra digit, or two rows fused on one line), shows how many would go from each note and how many unreadable lines stay, and removes them only when you confirm, checking again as it writes. A line goes only when every row in it has a readable twin: the same task, day, kind, skill, XP and source. A line that holds anything else, such as a streak bonus or an uncheck with no readable row of its own, stays for you to fix. It never touches a readable row. The window is in English and Spanish.
 
 ## [0.33.0] - 2026-12-17
 

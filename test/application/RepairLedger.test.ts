@@ -11,7 +11,7 @@ const stranger = { path: NOTE, line: 13, text: '| 2026-12-09 | nope | typed by h
 // perf-improvements S1: "Repair the ledger": plan first, remove only on confirm, never a readable row.
 describe('RepairLedger', () => {
 	it('plans the covered line and the one it keeps, and writes nothing', async () => {
-		const ledger = new InMemoryLedgerRepository([row({ habiticaId: A, date: '2026-12-09' })], [covered, stranger]);
+		const ledger = new InMemoryLedgerRepository([row({ habiticaId: A, date: '2026-12-09', kind: 'daily', skill: 'reposo', xp: 5 })], [covered, stranger]);
 
 		const plan = await new RepairLedger({ ledger }).plan();
 
@@ -21,7 +21,7 @@ describe('RepairLedger', () => {
 	});
 
 	it('removes exactly the planned lines on apply, and answers how many went', async () => {
-		const ledger = new InMemoryLedgerRepository([row({ habiticaId: A, date: '2026-12-09' })], [covered, stranger]);
+		const ledger = new InMemoryLedgerRepository([row({ habiticaId: A, date: '2026-12-09', kind: 'daily', skill: 'reposo', xp: 5 })], [covered, stranger]);
 		const repair = new RepairLedger({ ledger });
 
 		const removed = await repair.apply(await repair.plan());

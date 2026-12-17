@@ -1,5 +1,5 @@
 import type { App, TFile } from 'obsidian';
-import type { LedgerRow } from '../../domain';
+import { planLedgerRepair, type LedgerRow } from '../../domain';
 import type { LedgerLoadResult, LedgerRepository, UnreadableLedgerEvent } from '../../ports';
 import { appendLedgerRows, compareLedgerNotes, ledgerNoteName, newLedgerNote, parseLedgerNote, parseLedgerNoteName, rowsByMonth, withoutUnreadableLines } from './ledgerNote';
 
@@ -79,17 +79,32 @@ export class VaultLedgerRepository implements LedgerRepository {
 		}
 	}
 
+	/**
+	 * Removes the confirmed lines that the ledger, as it is now, still lets go. The rows of the other notes are
+	 * read just before; those of the note being written are read inside `vault.process`, from the text it
+	 * writes, so what is checked is what is replaced. A line whose twin disappeared since the plan stays.
+	 */
 	private async removeNow(lines: readonly UnreadableLedgerEvent[]): Promise<number> {
 		const ledgerNotes = new Map(this.notes().map((file) => [file.path, file]));
 		const byPath = new Map<string, Set<string>>();
-		for (const line of lines) byPath.set(line.path, (byPath.get(line.path) ?? new Set()).add(line.text));
+		for (const line of lines) {
+			if (ledgerNotes.has(line.path)) byPath.set(line.path, (byPath.get(line.path) ?? new Set()).add(line.text));
+		}
+		if (byPath.size === 0) return 0;
+
+		const rowsOfOthers = new Map<string, readonly LedgerRow[]>();
+		for (const [path, file] of ledgerNotes) rowsOfOthers.set(path, parseLedgerNote(await this.app.vault.read(file)).rows);
 
 		let removed = 0;
-		for (const [path, texts] of byPath) {
+		for (const [path, confirmed] of byPath) {
 			const file = ledgerNotes.get(path);
 			if (file === undefined) continue;
+			const others = [...rowsOfOthers].filter(([other]) => other !== path).flatMap(([, rows]) => rows);
 			await this.app.vault.process(file, (text) => {
-				const result = withoutUnreadableLines(text, texts);
+				const result = withoutUnreadableLines(text, confirmed, (unreadable, rows) => {
+					const fresh = planLedgerRepair([...others, ...rows], unreadable.map((line) => ({ path, ...line })));
+					return new Set(fresh.removable.map((line) => line.text));
+				});
 				removed += result.removed;
 				return result.text;
 			});

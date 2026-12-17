@@ -39,4 +39,14 @@ describe('LedgerDevice', () => {
 
 		expect(device.name()).toBe(device.name());
 	});
+
+	it.each([undefined, 5, '', 'Desktop-ABCD', 'phone-k3x9x', 'phone-k3x', '../x-abcd', { a: 1 }, 'desktop-abcd\n'])('regenerates over the stored value %j, and writes only the device store', (bad) => {
+		const writes: unknown[] = [];
+		const device = new LedgerDevice({ read: () => bad, write: (key, value) => writes.push([key, value]) }, () => 'phone', () => 0.5);
+
+		const name = device.name();
+
+		expect(name).toMatch(/^phone-[0-9a-z]{4}$/);
+		expect(writes).toEqual([['ledger.device', name]]);
+	});
 });

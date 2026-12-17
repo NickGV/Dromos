@@ -26,7 +26,7 @@ Dromos shows your productive life as a calm RPG inside Obsidian. Your notes hold
 |---|---|---|
 | `Dromos/Character.md` | You: `name`, `title` | Writes the level, the XP and the stats |
 | `Dromos/Skills/<id>.md` | You or your guide: the definition | Writes the unlock, the level and the XP |
-| `Dromos/Ledger/YYYY-MM.<device>.md` | Dromos only, each device its own note | Adds rows; when it writes, removes exact repeated copies and keeps the first. The old shared `YYYY-MM.md` notes are still read and never written; **Repair the ledger** removes their broken lines that a readable row already covers |
+| `Dromos/Ledger/YYYY-MM.<device>.md` | Dromos only, each device its own note | Adds rows; when it writes, removes exact repeated copies and keeps the first. The old shared `YYYY-MM.md` notes are still read and never written; **Repair the ledger** removes their broken lines that only hold copies of readable rows |
 | `Dromos/Rules.md` | You, optional | Only reads it |
 | `Dromos/Briefing.md` | Esdras, your guide | Only reads it |
 | Project and research notes | You or your guide | Only writes `habitica_id` when you send something to Habitica |
