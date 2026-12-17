@@ -65,7 +65,7 @@ The audit's open questions (L1) that the report must answer:
 |---|---|---|---|---|---|
 | T1 | S2, S5 | Recording: perf log (application), timed use-case decorator, timed HTTP decorator with endpoint sanitizing, plugin-load persistence, view open/close and the first-5-s frame sampler; wired in `createDromos`, `main.ts`, `DromosView`. Tests for the pure parts. | delegated (context backstop) | done: tests 201 files / 2772 passed, lint 0 errors, build ok | c421fb7 |
 | T2 | S1, S3, S4, S5, S6 | On-demand probes (device, video, art, vault reads, frames), the report formatter, the modal with Copy, the command, i18n en/es, README and CHANGELOG. Tests for the formatter and pure helpers. | delegated (context backstop, continuation of T1's writer) | done: tests 202 files / 2794 passed, lint 0 errors, build ok; browser run on an emulated phone (L4); verifier PASS, no blockers (L5) | (this commit) |
-| T3 | S1-S6 | Release with the user's go-ahead; run on phone, iPad, laptop and desktop; read the reports and close the audit. | inline | in progress: 0.33.0 released with the user's go-ahead (L6); device runs pending | bc0f769 (tag 0.33.0) |
+| T3 | S1-S6 | Release with the user's go-ahead; run on phone, iPad, laptop and desktop; read the reports and close the audit. | inline | done: 0.33.0 released (L6); reports from an Android phone, an Android tablet and the PC read (L7); no laptop or iOS report | bc0f769 (tag 0.33.0) |
 
 Risk: item 2. The HTTP decorator sits next to the credentials headers, and S5 forbids the token in any output. An independent check reads the decorator and the report for any path to headers or credentials.
 
@@ -101,3 +101,40 @@ Risk: item 2. The HTTP decorator sits next to the credentials headers, and S5 fo
   - On `release/0.33.0`: the changelog was dated (a853dc9) and `npm version minor` ran (bc0f769, tag `0.33.0`). The release branch was merged into `main`.
   - Checks before the tag: lint 0 errors, tests 2794 passed, build ok.
   - Next: the user runs **Show performance report** on the phone, the iPad, the laptop and the PC and pastes each report.
+- **L7 (2026-12-17)**, the user pasted three reports (Dromos 0.33.0, Obsidian API 1.15.1):
+  - Android phone: 384×853 at 2.81×, 8 GB.
+  - Android tablet: 1200×800 at 2×, 4 GB.
+  - Desktop: 1920×1048 at 1×, 32 GB.
+  - No laptop or iOS report.
+  - **Open, first 5 s:**
+
+    | Device | Frames over 50 ms | Slowest frame | Frame rate |
+    |---|---|---|---|
+    | Phone | 10 | 292 ms | |
+    | Tablet | 12 | 283 ms | 181 frames, about 36 fps |
+    | Desktop | 0 | 33 ms | |
+
+  - **Steady sample:**
+    - Phone: 5 frames over 50 ms, slowest 133 ms, 3 long tasks totalling 185 ms.
+    - Tablet and desktop: clean.
+  - **Habitica:** 11 requests per open on every device.
+    - `dailys` ×3, `todos` ×3, `completedTodos` ×2, `tags` ×1.
+    - `GET /tasks/:id` ×2, which return 404 on every open: linked to-dos Habitica no longer has, settled against the ledger (ADR-021) each time.
+    - Requests take about 400 ms on mobile and 130 ms on desktop.
+    - syncCampaigns takes 2.3 s on the phone and 0.8 s on desktop.
+  - **Not bottlenecks:**
+    - plugin load: 8–31 ms
+    - vault reads: 6 ms or less at 569 notes
+    - JS heap: about 90 MB
+    - webm: VP9 loads in 18–65 ms
+  - **Art:** each painting is about 17 MB decoded; decode takes 40–80 ms on mobile and 10–20 ms on desktop. The width each screen needs:
+    - phone: 1080 px
+    - tablet: 2400 px
+    - desktop: 1920 px
+    - the paintings: 2048–3936 px
+  - **Data finding, not performance:** the ledger has rows a parser cannot read.
+    - 2026-12 has 78 unreadable lines and 2026-11 has 5.
+    - Shapes: dates such as `2026-12-099` and `2026-12-1111`, and two rows fused on one line.
+    - This is the signature of a text merge of concurrent appends: several devices open Dromos minutes apart and append the same Habitica completions before Obsidian Sync (the core `sync` plugin is on) delivers the other copy. The phone read 141 rows and the tablet 172 at nearly the same time.
+    - Checked offline against the vault copy: each of the 83 broken lines has a readable row with the same date and first Habitica id, and `uniqueRows` drops the 38 exact repeats. So no XP is lost yet. A future merge can break a row that has no twin.
+  - Next: the user chooses what to fix first. The proposal is the ledger (data integrity), then Habitica dedupe, then screen-sized art and a single refresh on open.
