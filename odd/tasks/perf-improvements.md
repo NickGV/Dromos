@@ -177,7 +177,7 @@ From L21 and L22, within part 1 as accepted in L2 ("mejorar lo mas posible todo 
 | T2 | S4, S5 | UI: one read on open, stable translator, memo, clock pause | delegated, writer B (parallel with T1 and T3) | done | 3262b26 |
 | T3 | S1 | Ledger per device and the repair command, in the worktree | delegated, writer C (parallel with T1 and T2) | done on `feat/ledger-per-device`; verifier blocker resolved on recheck | d0a1c00, 8707a9d, 2f6c23f |
 | T4 | S6 | Explore how the paintings are loaded, then the variants script and the picker | delegated, writer D (context backstop: the parent session is long) | done; variants written to the vault | 529ee7a |
-| T5 | S7 | Release `feat/perf` with the user's OK; the user reruns the reports | inline | released 0.34.0; reruns read (L14): requests and sync likely met after a second open, open frames and memory not met | 0d3e7e1, 2cf130c (tag 0.34.0), e7ac5d1 |
+| T5 | S7 | Release `feat/perf` with the user's OK; the user reruns the reports | inline | closed by the user (L27): requests met; memory 3.7x on the phone; sync bound by Habitica; Dromos's own open work 64 ms, the rest is Obsidian's startup | 0d3e7e1, 2cf130c (tag 0.34.0), e7ac5d1 |
 | T6 | S1, S7 | Hand-off to Esdras, then merge and release the ledger | inline, waits on Esdras | pending | |
 | T7 | S8 | Report: the paintings shown, slow frames attributed, startup flagged | delegated, writer E (context backstop: the parent session is long) | released 0.35.0; to be confirmed on a device | 867e8a2 |
 | T8 | S9 | SyncGame starts the Habitica read while it reads the vault | inline | done; verifier PASS; probes pinned | b06b626, e11cbe9 |
@@ -433,3 +433,7 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
   - **Reading:** on this cold start, Dromos's own share of the open (64 ms) is under the 100 ms target, and the long frames are Obsidian's startup.
   - **Pending:** one warm-reopen report, phone and tablet, to close S7's frame target.
   - Part 2: the brief for Esdras is `odd/handoff/v1-brief-esdras.md`.
+- **L27 (2026-12-17)**, the user: "demos la parte una por terminada, esdras esta activo asi que tu mismo le puedes preguntar y realizar las preguntas".
+  - Part 1 is closed. T5 is closed on the targets as measured; the warm-reopen report was not taken.
+  - T6, the ledger release, stays open. It now goes through Esdras directly: the parent messages the local `esdras` session with both hand-offs.
+  - Scratch `/tmp/dromos-perf-erggjd` was removed.
