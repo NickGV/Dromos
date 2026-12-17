@@ -444,4 +444,17 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
 - **L29 (2026-12-17)**, Nick approved M13 as consolidated ("si").
   - Esdras was asked to write it into the vault: `02-Phases.md`, phase `m13` and its six tasks in the project README, the hub `active` with `priority: medium`.
   - The ledger contract change still waits for Nick's OK in Esdras's own session.
+- **L30 (2026-12-17)**, Esdras applied the ledger contract with Nick's OK in its own session.
+  - What Esdras wrote:
+    - ADR-023 "Ledger por dispositivo", accepted;
+    - ADR-015 marked "accepted (enmendado por ADR-023)", with a dated note fixing its key;
+    - `dromos-briefing` 1.7, with "Cómo leer el ledger";
+    - `weekly-review` 2.8.
+  - The skill's naming rule matches `NOTE_NAME` in `ledgerNote.ts`: `YYYY-MM.md` or `YYYY-MM.<id>.md`, and conflict copies are not read.
+  - The worktree directory had disappeared, though the branch was intact at `2f6c23f`. It was pruned and recreated at the same path.
+  - Main was merged into `feat/ledger-per-device` (`bc12c6e`):
+    - conflicts: the `createDromos.ts` imports (union of both sides) and the CHANGELOG (Unreleased above 0.36.0);
+    - checks: 222 files and 3101 tests passed; lint had 0 errors; build ok.
+  - M13 still waits for Nick's OK in Esdras's session.
+  - **Next:** Nick's OK to merge and release 0.37.0.
 
