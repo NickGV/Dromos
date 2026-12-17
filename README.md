@@ -37,7 +37,7 @@ It does not replace anything. Obsidian keeps the knowledge, Habitica keeps the t
 - Dromos counts only from the day of its first sync: what you completed before is never turned into progress.
 - A stat shows the level its XP would have on the skill curve: it is fed by the unlocked skills that feed it, and `disciplina` also by the dailies that carry no skill.
 - A task counts for the character once and, in full, for each unlocked skill it is tagged with (`skill/<id>` tags; Dromos creates them in Habitica when you send a campaign task, and you add them by hand to your own tasks). Unchecking a task takes its XP back.
-- Everything is recorded as rows in `<folder>/Ledger/YYYY-MM.md`, one note a month; rows are only ever added.
+- Everything is recorded as rows in `<folder>/Ledger/`, one note a month for each device (`YYYY-MM.<device>.md`), so two devices never write the same note; Dromos reads them all as one table, and rows are only ever added. The command **Repair the ledger** removes the unreadable lines an older Sync merge left, after you confirm.
 
 A minimal `Character.md` (Dromos writes the numbers; you write `name` and `title`):
 

@@ -23,6 +23,40 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const INTEGER = /^-?\d+$/;
 const POSITIVE = /^[1-9]\d*$/;
 
+/** Which month and which device a ledger note belongs to; `device` is `null` for the old shared `YYYY-MM.md`. */
+export interface LedgerNoteName {
+	readonly month: string;
+	readonly device: string | null;
+}
+
+const NOTE_NAME = /^(\d{4}-\d{2})(?:\.([A-Za-z0-9_-]+))?\.md$/;
+
+/** The file name of a ledger note: `YYYY-MM.<device>.md`, or the old shared `YYYY-MM.md` without a device. */
+export function ledgerNoteName(month: string, device: string | null): string {
+	return device === null ? `${month}.md` : `${month}.${device}.md`;
+}
+
+/** The month and device a file name says, or `null` when it is not a ledger note. */
+export function parseLedgerNoteName(fileName: string): LedgerNoteName | null {
+	const match = NOTE_NAME.exec(fileName);
+	return match ? { month: match[1] as string, device: match[2] ?? null } : null;
+}
+
+/**
+ * The order the ledger is read in: by month, then the old shared note, then the devices by name, compared by
+ * code unit so every device and locale agrees. It depends only on the names, never on who reads or how
+ * Obsidian lists the files, so each device merges the same rows in the same order; the first copy of a
+ * repeat (`uniqueRows`) is then the same everywhere, and the old shared note, written before the
+ * devices had notes of their own, is read before them.
+ */
+export function compareLedgerNotes(left: LedgerNoteName, right: LedgerNoteName): number {
+	return compareText(left.month, right.month) || compareText(left.device ?? '', right.device ?? '');
+}
+
+function compareText(left: string, right: string): number {
+	return left < right ? -1 : left > right ? 1 : 0;
+}
+
 /** `YYYY-MM` of a `YYYY-MM-DD` date: the ledger keeps one note per month. */
 export function ledgerMonthOf(date: string): string {
 	return date.slice(0, 7);
@@ -56,6 +90,18 @@ export function parseLedgerNote(text: string): ParsedLedger {
 		else rows.push(row);
 	}
 	return { rows, unreadable };
+}
+
+/**
+ * `text` without the table lines that do not parse as a row and whose text is one of `texts`, and how many went.
+ * A line is matched by its text, never its number, and only while it is still unreadable, so a note edited
+ * since the lines were listed loses nothing else.
+ */
+export function withoutUnreadableLines(text: string, texts: ReadonlySet<string>): { readonly text: string; readonly removed: number } {
+	const lines = text.split('\n');
+	const drop = new Set(parseLedgerNote(text).unreadable.filter((line) => texts.has(line.text)).map((line) => line.line - 1));
+	if (drop.size === 0) return { text, removed: 0 };
+	return { text: lines.filter((_, index) => !drop.has(index)).join('\n'), removed: drop.size };
 }
 
 /** One table line for a row; a pipe in the title is escaped and a title stays on one line. */

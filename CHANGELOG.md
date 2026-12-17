@@ -2,6 +2,16 @@
 
 All notable changes to Dromos are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **The ledger is written per device**: each device now appends only to its own note, `<folder>/Ledger/YYYY-MM.<device>.md` (for example `2026-12.phone-k3x9.md`), and Dromos reads every note of the folder as one table. Before, several devices appended the same rows to one month note within minutes and Obsidian Sync merged the edits as text, leaving dates like `2026-12-099` and rows fused on one line. The device's name is made the first time it writes the ledger and stays on that device. The old `YYYY-MM.md` notes are still read and never written again. Levels do not change. Update every device together: an older version reads only the shared note, so it would not see what the others wrote and could add it again. [docs/frontmatter.md](docs/frontmatter.md#ledger) has the details.
+
+### Added
+
+- **Repair the ledger**: a command that finds the unreadable ledger lines that only repeat rows the ledger already has (a date with an extra digit, or two rows fused on one line), shows how many would go from each note and how many unreadable lines stay, and removes them only when you confirm. It never touches a readable row, and a line it cannot match to a row stays for you to fix. The window is in English and Spanish.
+
 ## [0.33.0] - 2026-12-17
 
 ### Added

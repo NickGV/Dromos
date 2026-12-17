@@ -15,9 +15,11 @@ import {
 } from '../adapters/habitica';
 import type { ViewVisibility } from '../application/diagnostics/probeResults';
 import type { VaultReadProbe } from '../adapters/obsidian/performanceProbe';
-import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, DromosSettingTab, renderIcon, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, PerformanceReportModal, PluginSettingsStore, runPerformanceProbes, sampleFrames, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
+import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, currentDeviceKind, DromosSettingTab, renderIcon, repairDoneMessage, repairNothingMessage, RepairLedgerModal, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, PerformanceReportModal, PluginSettingsStore, runPerformanceProbes, sampleFrames, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
 import {
 	artFolderPath,
+	LedgerDevice,
+	ledgerFolderPath,
 	notePathIn,
 	purseNotePath,
 	shopNotePath,
@@ -36,7 +38,7 @@ import {
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { formatPerformanceReport, frameStats, PerfLog, timedMethod, BuyOffer, BuyReward, CampaignState, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
+import { formatPerformanceReport, frameStats, PerfLog, timedMethod, BuyOffer, BuyReward, CampaignState, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RepairLedger, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
 import type { Settings } from '../ports';
 import { VIEW_TYPE_DROMOS, type ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
@@ -59,6 +61,8 @@ export interface Dromos {
 	readonly viewLifecycle: ViewLifecycle;
 	/** Opens the performance report: measures this device and shows the text to copy (perf-diagnostics S1). */
 	readonly showPerformanceReport: () => void;
+	/** "Repair the ledger": shows what it would remove and removes it only on confirm (perf-improvements S1). */
+	readonly repairLedger: () => Promise<void>;
 }
 
 /** How long the frames are sampled after the view opens (perf-diagnostics S2). */
@@ -99,7 +103,10 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const campaignState = new CampaignState();
 	const campaignRepository = new VaultCampaignRepository(plugin.app);
 	const vaultFolder = (): string => settings.vaultFolder;
-	const ledger = new VaultLedgerRepository(plugin.app, vaultFolder, () => clock.today());
+	// One note per month and device (perf-improvements S1): this device's name is made on its first write and kept in the device store.
+	const ledgerDevice = new LedgerDevice(deviceStore, currentDeviceKind, Math.random);
+	const ledger = new VaultLedgerRepository(plugin.app, notePathIn(vaultFolder, ledgerFolderPath), () => ledgerDevice.name(), () => clock.today());
+	const repairLedger = new RepairLedger({ ledger });
 	// One campaigns sync for the session: it also brings the streaks of the areas' reading habits (ADR-017),
 	// and reads the ledger only to tell a completed to-do Habitica forgot from a deleted one (ADR-021).
 	const syncCampaigns = new SyncCampaigns({
@@ -315,6 +322,33 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 					return formatPerformanceReport({ generatedAt: clock.now().toISOString(), perf: perfLog.snapshot(), probes });
 				},
 			}).open(),
+		repairLedger: async () => {
+			const t = createTranslator(settings.language);
+			let plan;
+			try {
+				plan = await repairLedger.plan();
+			} catch {
+				showNotice(t('repair.failed'));
+				return;
+			}
+			if (plan.removable.length === 0) {
+				showNotice(repairNothingMessage(plan, t));
+				return;
+			}
+			new RepairLedgerModal(plugin.app, {
+				t,
+				plan,
+				confirm: () => {
+					repairLedger.apply(plan).then(
+						(removed) => {
+							showNotice(repairDoneMessage(removed, t));
+							gameListeners.forEach((listener) => listener());
+						},
+						() => showNotice(t('repair.failed')),
+					);
+				},
+			}).open();
+		},
 		rebuildGame: async () => {
 			const outcome = await syncGame.rebuild();
 			showNotice(rebuildMessage(outcome, createTranslator(settings.language)));

@@ -664,4 +664,18 @@ export const en: Readonly<Record<MessageKey, string>> = {
 	'perf.copied': 'Report copied',
 	'perf.copyFailed': 'Could not copy the report',
 	'perf.failed': 'Could not measure. Close this window and try again.',
+
+	'repair.title': 'Repair the ledger',
+	'repair.summary.one': '1 unreadable line only repeats rows the ledger already has. Removing it changes no level.',
+	'repair.summary.other': '{count} unreadable lines only repeat rows the ledger already has. Removing them changes no level.',
+	'repair.note.one': '{note}: 1 line',
+	'repair.note.other': '{note}: {count} lines',
+	'repair.kept.one': '1 other unreadable line stays. Fix it by hand.',
+	'repair.kept.other': '{count} other unreadable lines stay. Fix them by hand.',
+	'repair.confirm': 'Remove',
+	'repair.cancel': 'Cancel',
+	'repair.nothing': 'No unreadable line to repair.',
+	'repair.done.one': 'Removed 1 line from the ledger.',
+	'repair.done.other': 'Removed {count} lines from the ledger.',
+	'repair.failed': 'Could not repair the ledger. Run the command again to see what is left.',
 };
