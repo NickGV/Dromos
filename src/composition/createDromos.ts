@@ -36,7 +36,7 @@ import {
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMethod, BuyOffer, BuyReward, CampaignState, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
+import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyOffer, BuyReward, CampaignState, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
 import type { Settings } from '../ports';
 import { VIEW_TYPE_DROMOS, type ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
@@ -135,7 +135,8 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const markResourceFinished = new MarkResourceFinished({ repository: resources, clock });
 	const linkAreaHabit = new LinkHabitToArea(sendDeps);
 	// One renderer for the briefing and the book card: both draw note text as Obsidian does.
-	const renderMarkdown = createMarkdownRender(plugin.app);
+	// Each render is measured for the performance report (perf S11): the letter's, and the book card's.
+	const renderMarkdown = timedMarkdownRender(createMarkdownRender(plugin.app), perfLog);
 	// Opens a note in another tab; the campaigns' "Open note" and the book card's "Abrir la nota".
 	const openNote = (path: string): void => {
 		const file = plugin.app.vault.getFileByPath(path);
@@ -251,6 +252,8 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			deviceStore,
 			// Each scene says which painting it shows; the report decodes those files and no others (perf S8).
 			paintingReporter: perfLog,
+			// The home's first render says how long it took, for the report (perf S11).
+			workReporter: perfLog,
 			translator: () => createTranslator(settings.language),
 			language: () => settings.language,
 			subscribeSettings: (onChange) => {
@@ -341,13 +344,17 @@ function createViewLifecycle(perfLog: PerfLog, pluginId: string, layoutReady: ()
 		opened: (win) => {
 			try {
 				perfLog.viewOpened({ sinceStartSeconds: win.performance.now() / 1000, layoutReady: layoutReady() });
+				const openedMs = perfLog.now();
 				sampling?.controller.abort();
 				const controller = new AbortController();
 				const longFrames = observeLongAnimationFrames(win, pluginId);
 				const done = sampleFrames(win, FRAME_SAMPLE_MS, controller.signal).then(
 					(stamps) => {
 						const frames = longFrames.stop();
-						if (stamps.length >= 2) perfLog.viewFrames(frameStats(stamps), longFrames.supported ? { supported: true, frames: attributeSlowFrames(stamps, frames) } : { supported: false });
+						// Dromos's own work that began in the window; each is listed from the opening, and overlaps the frames on the same clock.
+						const works = perfLog.works().filter((work) => work.startMs >= openedMs && work.startMs <= openedMs + FRAME_SAMPLE_MS);
+						const fromOpening = works.map((work) => ({ ...work, startMs: work.startMs - openedMs }));
+						if (stamps.length >= 2) perfLog.viewFrames(frameStats(stamps), longFrames.supported ? { supported: true, frames: attributeSlowFrames(stamps, frames, works) } : { supported: false }, fromOpening);
 					},
 					() => {
 						longFrames.stop();

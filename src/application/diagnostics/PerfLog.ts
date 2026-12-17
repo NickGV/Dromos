@@ -1,4 +1,4 @@
-import type { Clock, DeviceStore, PaintingReporter, PaintingShown } from '../../ports';
+import type { Clock, DeviceStore, DromosWork, PaintingReporter, PaintingShown, WorkReporter } from '../../ports';
 import type { FrameStats } from './frameStats';
 import type { SlowFrames } from './slowFrames';
 
@@ -30,7 +30,11 @@ export interface ViewStartup {
 export type ViewEvent =
 	| ({ readonly at: string; readonly kind: 'opened' } & ViewStartup)
 	| { readonly at: string; readonly kind: 'closed' }
-	| ({ readonly at: string; readonly kind: 'frames' } & FrameStats & { readonly slowFrames: SlowFrames });
+	| ({ readonly at: string; readonly kind: 'frames' } & FrameStats & {
+			readonly slowFrames: SlowFrames;
+			/** Dromos's own work in the window, each start counted from the opening (perf S11). */
+			readonly works: readonly DromosWork[];
+	  });
 
 /** One start of the plugin, kept on the device. */
 export interface LoadEntry {
@@ -61,6 +65,7 @@ export const MAX_REQUESTS = 60;
 export const MAX_VIEW_EVENTS = 20;
 export const MAX_LOADS = 10;
 export const MAX_PAINTINGS = 40;
+export const MAX_WORKS = 40;
 /** The device-store key of the persisted plugin loads. */
 export const LOADS_KEY = 'perf.loads';
 
@@ -72,6 +77,10 @@ function safeMs(ms: number): number {
 /** The last segment of a path or URL, without its query or fragment: all the report ever shows of a file's place. */
 function fileNameOnly(file: string): string {
 	return (file.split(/[?#]/)[0] ?? '').split(/[\\/]/).pop() ?? '';
+}
+
+function copyWork(work: DromosWork): DromosWork {
+	return { name: work.name, startMs: safeMs(work.startMs), durationMs: safeMs(work.durationMs) };
 }
 
 function push<T>(buffer: T[], entry: T, cap: number): void {
@@ -90,11 +99,12 @@ function isLoadEntry(value: unknown): value is LoadEntry {
  * while idle. Only the plugin loads are persisted, through the device store, so the report can tell
  * whether the app was relaunched. It never records credentials, note titles or paths.
  */
-export class PerfLog implements PaintingReporter {
+export class PerfLog implements PaintingReporter, WorkReporter {
 	private readonly spans: SpanEntry[] = [];
 	private readonly paintings = new Map<string, PaintingShown>();
 	private readonly requests: RequestEntry[] = [];
 	private readonly viewEvents: ViewEvent[] = [];
+	private readonly workDone: DromosWork[] = [];
 
 	constructor(private readonly deps: PerfLogDeps) {}
 
@@ -119,9 +129,21 @@ export class PerfLog implements PaintingReporter {
 		push(this.viewEvents, { at: this.stamp(), kind: 'closed' }, MAX_VIEW_EVENTS);
 	}
 
-	viewFrames(stats: FrameStats, slowFrames: SlowFrames): void {
+	/** The first seconds after the view opened: its frames, the slow ones attributed, and Dromos's own work in them (start counted from the opening). */
+	viewFrames(stats: FrameStats, slowFrames: SlowFrames, works: readonly DromosWork[] = []): void {
 		const { frames, slow, worstMs } = stats;
-		push(this.viewEvents, { at: this.stamp(), kind: 'frames', frames: safeMs(frames), slow: safeMs(slow), worstMs: safeMs(worstMs), slowFrames }, MAX_VIEW_EVENTS);
+		const measured = works.map(copyWork);
+		push(this.viewEvents, { at: this.stamp(), kind: 'frames', frames: safeMs(frames), slow: safeMs(slow), worstMs: safeMs(worstMs), slowFrames, works: measured }, MAX_VIEW_EVENTS);
+	}
+
+	/** Keeps one measure of Dromos's own work (perf S11): which, when it started and how long it took. */
+	work(entry: DromosWork): void {
+		push(this.workDone, copyWork(entry), MAX_WORKS);
+	}
+
+	/** Copies of the measures of Dromos's own work, oldest first, on the clock of {@link now}. */
+	works(): readonly DromosWork[] {
+		return this.workDone.map(copyWork);
 	}
 
 	/** Keeps the latest painting of each scene and theme, by file name only: a path or a URL is cut down to its last segment. */
@@ -153,7 +175,7 @@ export class PerfLog implements PaintingReporter {
 		return {
 			spans: this.spans.map((entry) => ({ ...entry })),
 			requests: this.requests.map((entry) => ({ ...entry })),
-			viewEvents: this.viewEvents.map((entry) => ({ ...entry })),
+			viewEvents: this.viewEvents.map((entry) => (entry.kind === 'frames' ? { ...entry, works: entry.works.map(copyWork) } : { ...entry })),
 			loads: this.readLoads(),
 			paintings: [...this.paintings.values()].map((entry) => ({ ...entry, box: { ...entry.box } })),
 		};

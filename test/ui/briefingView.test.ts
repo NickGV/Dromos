@@ -40,6 +40,22 @@ describe('briefingView', () => {
 		expect(view.signature).toBe('— Esdras');
 	});
 
+	// perf S10: while the letter is folded Dromos asks Obsidian to render nothing, so the view holds no Markdown then.
+	it('holds no markdown while the letter has not been shown, and keeps everything else of the letter', () => {
+		const state = { kind: 'found' as const, briefing: aBriefing({ created: TODAY, body: 'Shalom.', mission: { title: 'Cerrar Kairos', why: 'Porque sí.' } }) };
+		const folded = briefingView(state, TODAY, [], es, null, false);
+		const shown = briefingView(state, TODAY, [], es, null, true);
+
+		expect(folded.markdown).toBeNull();
+		expect(shown.markdown).toEqual({ body: 'Shalom.', sourcePath: 'Dromos/Briefing.md' });
+		expect({ ...folded, markdown: null }).toEqual({ ...shown, markdown: null });
+	});
+
+	it('shows the markdown by default, as before', () => {
+		const view = briefingView({ kind: 'found', briefing: aBriefing({ created: TODAY, body: 'Shalom.' }) }, TODAY, [], es);
+		expect(view.markdown?.body).toBe('Shalom.');
+	});
+
 	// Pin (S5, kept by S13): another day's letter stays readable, only dimmed.
 	it('dims a briefing of another day, keeping the text', () => {
 		const view = briefingView({ kind: 'found', briefing: aBriefing({ created: '2026-11-02', body: 'Shalom.' }) }, TODAY, [], es);

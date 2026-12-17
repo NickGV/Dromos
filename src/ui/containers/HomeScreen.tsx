@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import type { BriefingState, CharacterState, ChooseTitle, GameEvent, GameSnapshot, HomeSnapshot, LoadAvatar, LoadHome, LoadSceneArt, LoadTitles, LoadWeekReport, QuestSnapshot, RequestBriefing, StageStanding, SyncGame, SyncQuests, TitlesReading } from '../../application';
 import type { WeekReport } from '../../domain';
 import type { Language, Translator } from '../../i18n';
-import type { Clock, DeviceStore, PaintingReporter } from '../../ports';
+import type { Clock, DeviceStore, PaintingReporter, WorkReporter } from '../../ports';
 import type { IconRender } from '../atoms/Icon';
 import { LevelRibbon } from '../atoms/LevelRibbon';
 import type { MarkdownRender } from '../atoms/MarkdownBlock';
@@ -45,7 +45,8 @@ import { agoText, minutesSince, syncBannerView } from '../presenters/syncBanner'
 import { titleArrival, titlesCardView, withTitleArrival, type TitlesCardView } from '../presenters/titlesCardView';
 import { walkerView } from '../presenters/walkerView';
 import { weekReportView } from '../presenters/weekReportView';
-import { openLetter, storedLetterMark } from './briefingLetter';
+import { letterTextShown, openLetter, storedLetterMark } from './briefingLetter';
+import { scheduleLetterText, windowScheduler } from './letterText';
 import { storedOpenCampaigns, toggleCampaign } from './campaignFold';
 import { CampaignsPanel, type CampaignsDeps } from './CampaignsPanel';
 import { startClockTick } from './clockTick';
@@ -108,6 +109,8 @@ export interface HomeScreenDeps {
 	readonly deviceStore: DeviceStore;
 	/** Told which painting each scene shows, for the performance report (perf S8); without one, scenes report nothing. */
 	readonly paintingReporter?: PaintingReporter;
+	/** Told how long the home's first render and each Markdown render took, for the performance report (perf S11); without one, nothing is measured. */
+	readonly workReporter?: WorkReporter;
 	readonly campaigns: CampaignsDeps;
 	/** The library screen (M7 S5): the books, the card and its actions. */
 	readonly library: LibraryDeps;
@@ -207,6 +210,8 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 	const [place, setPlace] = useState<Place>({ screen: initialScreen, campaign: null });
 	// The letter folds on every open of the view and stays as it was while the screen changes (S13).
 	const [letterOpen, setLetterOpen] = useState(false);
+	// The letter's text is drawn at its first unroll, or once the view has been open a while and is idle, whichever comes first (perf S10).
+	const [letterText, setLetterText] = useState(false);
 	// The paintings, Esdras's portrait and the landscape among them (letter-art S2, landscape-art S1): read when the view opens and again on every sync.
 	const [art, setArt] = useState(() => deps.sceneArt.execute());
 	// The painted walker, read with them (landscape-art S9).
@@ -290,6 +295,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 			const mark = openLetter(briefing, deps.deviceStore);
 			if (mark) setReadMark(mark);
 		}
+		setLetterText((shown) => letterTextShown(shown, !letterOpen));
 		setLetterOpen(!letterOpen);
 	};
 	// The fold button at the letter's end: the focus goes back to the top toggle and the panel's head
@@ -396,6 +402,12 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 			readAvatar: () => void readAvatar(),
 		});
 	}, [deps, announce, showLaterRead, seeVisit, readAvatar, readTitles, readWeek]);
+
+	// Once the view has been open a while and the window is idle, the letter's text is drawn ahead of the first unroll; leaving cancels what is pending.
+	useEffect(() => {
+		if (letterText) return undefined;
+		return scheduleLetterText(windowScheduler(frame.current?.ownerDocument.defaultView ?? window), () => setLetterText(true));
+	}, [letterText]);
 
 	useEffect(() => {
 		mounted.current = true;
@@ -583,7 +595,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 					<div className="dromos-home-column is-start">
 						{home && briefing ? (
 							<BriefingPanel
-								view={briefingView(briefing, deps.clock.today(), skills.locked, t, readMark)}
+								view={briefingView(briefing, deps.clock.today(), skills.locked, t, readMark, letterText)}
 								renderMarkdown={deps.renderMarkdown}
 								onRequest={onRequestBriefing}
 								renderIcon={deps.renderIcon}

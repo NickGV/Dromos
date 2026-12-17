@@ -20,3 +20,12 @@ export function openLetter(briefing: BriefingState | null, store: DeviceStore): 
 	store.write(BRIEFING_READ_KEY, mark);
 	return mark;
 }
+
+/**
+ * Whether the text of the letter is drawn (perf S10). While the letter is folded Dromos asks Obsidian to
+ * render nothing, until the first unroll or the idle moment (see `scheduleLetterText`), whichever comes
+ * first. Once on it stays on while the view lives, so folding and unrolling again never renders it twice.
+ */
+export function letterTextShown(shown: boolean, open: boolean): boolean {
+	return shown || open;
+}

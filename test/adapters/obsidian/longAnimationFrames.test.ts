@@ -54,8 +54,8 @@ describe('observeLongAnimationFrames', () => {
 		expect(state.observed).toEqual([{ type: 'long-animation-frame' }]);
 		deliver(entry(100, 80, 'plugin:dromos'), entry(300, 60, 'plugin:dataview'));
 		expect(observation.stop()).toEqual([
-			{ startMs: 100, endMs: 180, scriptMs: { dromos: 40, obsidian: 0, other: 0 }, styleLayoutMs: 0 },
-			{ startMs: 300, endMs: 360, scriptMs: { dromos: 0, obsidian: 0, other: 30 }, styleLayoutMs: 0 },
+			{ startMs: 100, endMs: 180, scriptMs: { dromos: 40, obsidian: 0, other: 0, unnamed: 0 }, styleLayoutMs: 0 },
+			{ startMs: 300, endMs: 360, scriptMs: { dromos: 0, obsidian: 0, other: 30, unnamed: 0 }, styleLayoutMs: 0 },
 		]);
 	});
 
