@@ -137,6 +137,43 @@ Proposal accepted in L16 (Spanish, verbatim): "En la misma versión saco el pedi
 - Inside `fetchObservations`, the order stays `tags`, then the lists, one after another, so a 401 or 429 stops the rest.
 - **Risk:** item 4 (async ordering: a request now runs while the vault is read). Independent verifier at the feature's end.
 
+### S10, a lighter open
+
+From L21 and L22, within part 1 as accepted in L2 ("mejorar lo mas posible todo el tema del rendimiento").
+
+- **The letter's Markdown only when the letter is shown.**
+  - While the briefing letter is folded, Dromos asks Obsidian's `MarkdownRenderer` for nothing.
+  - The first unroll renders it once, and it stays rendered while the view lives.
+  - What a reader sees on unrolling is unchanged.
+- **The first frame holds the home's content when it is quick to read.**
+  - On open, the home waits up to 100 ms for its first read (`loadHome`, and the week, titles and avatar reads it already does on open).
+  - When they answer within that time, the first render shows the content, with no loading state and no second full layout.
+  - When they do not, the home shows the loading state as today and fills in when they answer.
+  - It still reads each of them once (S4).
+- **Not changed in this round:**
+  - the forced layout of `measureBox`, because taking it away risks one frame without the painting;
+  - the four always-on SVG animations, because they are part of the look and their device cost was not reproduced.
+- Local evidence: the harness at `/tmp/dromos-perf-erggjd` (L22), measured before and after.
+- **Risk:** item 4 (async ordering of the first render against the reads).
+
+### S11, attribution that finds Dromos
+
+- **Script origin.**
+  - **Dromos:** a script whose `sourceURL` contains `plugin:dromos` or `/plugins/dromos/` anywhere, case-insensitive.
+  - **Another plugin:** one that contains `plugin:<id>` or `/plugins/<id>/` with another id, never named.
+  - **Unnamed:** an empty `sourceURL`.
+  - **Obsidian:** any other.
+  - The report's split has four parts: Dromos, Obsidian, other plugins, unnamed.
+- **Dromos's own work, measured directly**, in the window of the first seconds after opening:
+  - the home's first render, from the start of its first render to the end of its layout effects;
+  - each Markdown render Dromos asks Obsidian for.
+  - Each slow frame line adds the Dromos work that overlaps it. The open lists each measure with its start and duration.
+- **What blocked the frame.**
+  - Each attributed slow frame shows the long animation frame's own blocked time, split into script, style and layout, and the rest of that blocked time.
+  - It also shows the time of the gap that was not blocked.
+- Unchanged: no URL, path or other plugin name in the report, and S8's privacy.
+- **Risk:** none (diagnostics).
+
 ## Tasks
 
 | ID | Specs | Task | Route | Status | Commit |
@@ -149,6 +186,8 @@ Proposal accepted in L16 (Spanish, verbatim): "En la misma versión saco el pedi
 | T6 | S1, S7 | Hand-off to Esdras, then merge and release the ledger | inline, waits on Esdras | pending | |
 | T7 | S8 | Report: the paintings shown, slow frames attributed, startup flagged | delegated, writer E (context backstop: the parent session is long) | released 0.35.0; to be confirmed on a device | 867e8a2 |
 | T8 | S9 | SyncGame starts the Habitica read while it reads the vault | inline | done; verifier PASS; probes pinned | b06b626, e11cbe9 |
+| T9 | S10 | Letter Markdown on unroll; first frame with content when quick | delegated, writer F (context backstop), together with T10 | in progress | |
+| T10 | S11 | Attribution: origin by contains, Dromos measures, blocked against not blocked | delegated, writer F, together with T9 | in progress | |
 
 Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces, each over 100 changed lines, launched together. `createDromos.ts` is owned by T1 in the main tree and by T3 in the worktree; git merges the two. T2 does not touch it. `CHANGELOG.md` and `README.md` are edited by the parent at the end.
 
@@ -348,3 +387,20 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
     - Profile the home locally with `tools/art/perf/screens.cjs`, a phone viewport at 2.81× and CPU throttling, in a Chrome trace.
     - Name the 200 ms script frame and the script-less 80–180 ms frames.
     - Fix those. Correct the two report flaws in the same release.
+
+- **L22 (2026-12-17)**, a local profile by a read-only explorer: the `screens.cjs` harness, a non-minified bundle, Chrome 159 headless, 384 × 853 at 2.8125×, CPU throttled 4× and 6×.
+
+  | | Local, 4× | Local, 6× | Device |
+  |---|---|---|---|
+  | First long frame | 118–123 ms | 153–158 ms | 210–233 ms |
+  | Following frames | 62–67 ms | 86–100 ms | 80–180 ms |
+  | Steady frames | 16.7 ms | 16.7 ms | 4 hitches in 5 s |
+
+  - **First frame:** 60–65% is the forced layout of `getBoundingClientRect`.
+    - Chain: `measureBox`, from `watchBox`, from the layout effect of `useSizedPainting` (`src/ui/atoms/paintingBox.ts`).
+    - At 6×: style 22 ms and a first layout of 67 ms. `HomeScreen` takes about 15 ms and react-dom about 50 ms.
+  - **Next frames:** a passive-effects task of 27 ms, where `MarkdownBlock` would call `MarkdownRenderer`, which the harness fakes. Then a layout of 42 ms when `loadHome` resolves and the page grows from 853 to 1234 px, plus 14–17 ms of SVG text shaping.
+  - **MarkdownRenderer** runs even while the letter is folded: `briefingView.ts:92` builds the markdown, and CSS only collapses it.
+  - **Steady frames:** 4 infinite SVG animations (`styles.css` 952, 972, 974, 1221) keep a 60 Hz draw loop running. On the main thread that costs about 1 ms a frame. GPU and raster could not be measured headless.
+  - **Decision:** S10 and S11, written together by one writer because both touch the open's code path.
+  - Branch `feat/lighter-open`, from main `307fb4a`.
