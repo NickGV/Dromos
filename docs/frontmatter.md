@@ -13,7 +13,7 @@ Every note Dromos uses is plain Markdown with YAML frontmatter. A missing or wro
 | `README.md` of a project | [Project](#project) |
 | A research and its sessions | [Research](#research) |
 | A book, `type: book` | [Book](#book) |
-| `Ledger/YYYY-MM.md` | [Ledger](#ledger) |
+| `Ledger/YYYY-MM.<device>.md` | [Ledger](#ledger) |
 | `Briefing.md` | [Briefing](#briefing) |
 | `Rules.md` | [Changing the rules](../README.md#changing-the-rules) |
 
@@ -184,7 +184,12 @@ The book card shows what you wrote in each section, read-only and rendered as th
 
 ## Ledger
 
-`<folder>/Ledger/YYYY-MM.md`, one note a month. Dromos adds rows, and every level comes from them. When it writes to a month, it also removes any row of the ledger table that repeats an earlier row cell for cell, keeping the first copy. Such copies appear when a device syncs Dromos on an out-of-date vault and Obsidian Sync then merges both versions; they never counted twice.
+`<folder>/Ledger/YYYY-MM.<device>.md`, one note a month for each device, for example `2026-12.phone-k3x9.md`. Dromos adds rows, and every level comes from them.
+
+- **Each device writes only its own notes.** Its name is made once, the first time it writes the ledger: `desktop`, `phone` or `tablet`, a dash and four characters (`0-9`, `a-z`). It is kept on that device only, never in `data.json` or a note, because Obsidian Sync shares those and every device would take the same name. Before this, every device appended to one note a month, and Sync merged their simultaneous edits as text: dates grew a digit (`2026-12-099`) and rows fused on one line.
+- **Dromos reads all of them as one table.** Every note of the folder named `YYYY-MM.md` or `YYYY-MM.<device>.md` is read: by month, then the old shared `YYYY-MM.md`, then the devices by name. The same order on every device keeps repeats and levels the same everywhere.
+- **The old `YYYY-MM.md` notes** are still read and never written again.
+- **Repeats.** When it writes to its note, Dromos also removes any row of that table that repeats an earlier row cell for cell, keeping the first copy. A row repeated across notes counts once.
 
 | Column | Meaning |
 |---|---|
@@ -197,7 +202,11 @@ The book card shows what you wrote in each section, read-only and rendered as th
 | `source` | `complete`, `revert` or `streak` |
 | `n` | Which completion of that task this is |
 
-Do not edit rows by hand: a damaged row is listed as unreadable, and Dromos may add that change again. A row repeated exactly counts once. So do two rows of a to-do with the same task, source, `n` and skill but different dates, which a device that was out of date can write; only the first counts.
+Do not edit rows by hand: a damaged row is listed as unreadable, and Dromos may add that change again. A row repeated exactly counts once, in the same note or in two. So do two rows of a to-do with the same task, source, `n` and skill but different dates, which a device that was out of date can write; only the first counts.
+
+### Repair the ledger
+
+The command **Repair the ledger** cleans the damage of the old shared notes. It looks at every unreadable line of every ledger note and lists the ones that only hold copies of rows the ledger already reads. For each Habitica id in the line, the cells from that id up to the next id (or the end of the line) must have a readable twin in any note: a row with the same id, dated on the first `YYYY-MM-DD` the line holds, whose `kind`, `skill` (an empty cell when it has none) and `xp` appear in those cells, and whose `source` appears followed by its `n`. That covers a date with an extra digit and two complete rows fused on one line. A window shows how many lines would go from each note and how many unreadable lines stay; only **Remove** changes anything, and it removes exactly those lines, after checking them again as it writes: a line whose twin has gone by then stays. It never touches a readable row, the frontmatter or the text around the table. A line with no id, a fragment with no source cell, or a row with no readable twin (a streak bonus, an uncheck, or another skill's row) stays for you to fix.
 
 ## Briefing
 

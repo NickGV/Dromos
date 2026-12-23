@@ -17,6 +17,7 @@ export * from './VaultRulesRepository';
 export * from './VaultSkillRepository';
 export * from './rulesMapper';
 export * from './skillMapper';
+export * from './ledgerDevice';
 export * from './ledgerNote';
 export * from './purseNote';
 export * from './VaultPurseRepository';

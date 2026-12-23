@@ -10,7 +10,7 @@ export default class DromosPlugin extends Plugin {
 		// Before any await, so a plugin reload is not taken for Obsidian starting.
 		const atStartup = onStartup(this.app.workspace);
 		const started = performance.now();
-		const { home, settingTab, rebuildGame, settings, perfLog, viewLifecycle, showPerformanceReport } = await createDromos(this);
+		const { home, settingTab, rebuildGame, settings, perfLog, viewLifecycle, showPerformanceReport, repairLedger } = await createDromos(this);
 		this.addSettingTab(settingTab);
 		this.registerView(VIEW_TYPE_DROMOS, (leaf) => new DromosView(leaf, home, viewLifecycle));
 
@@ -38,6 +38,14 @@ export default class DromosPlugin extends Plugin {
 			name: 'Rebuild state from ledger',
 			callback: () => {
 				void rebuildGame();
+			},
+		});
+
+		this.addCommand({
+			id: 'repair-ledger',
+			name: 'Repair the ledger',
+			callback: () => {
+				void repairLedger();
 			},
 		});
 

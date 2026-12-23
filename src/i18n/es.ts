@@ -666,4 +666,18 @@ export const es = {
 	'perf.copied': 'Informe copiado',
 	'perf.copyFailed': 'No se pudo copiar el informe',
 	'perf.failed': 'No se pudo medir. Cierra esta ventana e inténtalo de nuevo.',
+
+	'repair.title': 'Reparar el registro',
+	'repair.summary.one': '1 línea ilegible solo contiene copias de filas que el registro ya lee. Quitarla no cambia ningún nivel.',
+	'repair.summary.other': '{count} líneas ilegibles solo contienen copias de filas que el registro ya lee. Quitarlas no cambia ningún nivel.',
+	'repair.note.one': '{note}: 1 línea',
+	'repair.note.other': '{note}: {count} líneas',
+	'repair.kept.one': 'Otra línea ilegible se queda. Corrígela a mano.',
+	'repair.kept.other': '{count} líneas ilegibles más se quedan. Corrígelas a mano.',
+	'repair.confirm': 'Quitar',
+	'repair.cancel': 'Cancelar',
+	'repair.nothing': 'No hay líneas ilegibles que reparar.',
+	'repair.done.one': 'Se quitó 1 línea del registro.',
+	'repair.done.other': 'Se quitaron {count} líneas del registro.',
+	'repair.failed': 'No se pudo reparar el registro. Ejecuta el comando de nuevo para ver lo que queda.',
 } as const;

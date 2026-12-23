@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendLedgerRows, formatLedgerRow, ledgerMonthOf, newLedgerNote, parseLedgerNote, rowsByMonth } from '../../../src/adapters/vault/ledgerNote';
+import { appendLedgerRows, compareLedgerNotes, formatLedgerRow, ledgerMonthOf, ledgerNoteName, newLedgerNote, parseLedgerNote, parseLedgerNoteName, rowsByMonth } from '../../../src/adapters/vault/ledgerNote';
 import { uniqueRows } from '../../../src/domain/ledger/foldLedger';
 import { row } from '../../domain/ledger/ledgerFixtures';
 
@@ -246,5 +246,38 @@ describe('months', () => {
 
 		expect([...groups.keys()]).toEqual(['2026-11', '2026-12']);
 		expect(groups.get('2026-11')?.map((item) => item.habiticaId)).toEqual(['a', 'c']);
+	});
+});
+
+// perf-improvements S1: "YYYY-MM.md" (the old shared note) and "YYYY-MM.<device>.md" are ledger notes.
+describe('ledger note names', () => {
+	it('names the note of a month and a device, and the old shared one', () => {
+		expect(ledgerNoteName('2026-12', 'phone-ab12')).toBe('2026-12.phone-ab12.md');
+		expect(ledgerNoteName('2026-12', null)).toBe('2026-12.md');
+	});
+
+	it('reads the month and the device of a file name', () => {
+		expect(parseLedgerNoteName('2026-12.md')).toEqual({ month: '2026-12', device: null });
+		expect(parseLedgerNoteName('2026-12.phone-ab12.md')).toEqual({ month: '2026-12', device: 'phone-ab12' });
+	});
+
+	it.each(['notes.md', '2026-12.md.bak', '2026-12.txt', '2026-12..md', '2026-12.a.b.md', '2026-1.md', '2026-12 (conflict).md', '2026-12.pho ne.md', '2026-12 (1).md', '2026-12-01.md', 'x2026-12.md', '2026-12.é.md', '2026-12. a.md', '2026-12.md '])('does not take %s for a ledger note', (name) => {
+		expect(parseLedgerNoteName(name)).toBeNull();
+	});
+
+	it('reads a device part of letters, digits, dashes and underscores, whatever its case', () => {
+		expect(parseLedgerNoteName('2026-12.Desktop_X.md')).toEqual({ month: '2026-12', device: 'Desktop_X' });
+	});
+
+	it('orders by code unit: an uppercase device name before a lowercase one', () => {
+		expect(compareLedgerNotes({ month: '2026-12', device: 'B' }, { month: '2026-12', device: 'a' })).toBeLessThan(0);
+	});
+
+	it('orders by month, then the shared note first, then the devices by name', () => {
+		const names = ['2026-12.tablet-zzzz.md', '2027-01.md', '2026-12.phone-bbbb.md', '2026-12.md', '2026-11.md', '2026-12.desktop-aaaa.md'];
+
+		const sorted = names.map((name) => parseLedgerNoteName(name)!).sort(compareLedgerNotes).map((note) => ledgerNoteName(note.month, note.device));
+
+		expect(sorted).toEqual(['2026-11.md', '2026-12.md', '2026-12.desktop-aaaa.md', '2026-12.phone-bbbb.md', '2026-12.tablet-zzzz.md', '2027-01.md']);
 	});
 });
