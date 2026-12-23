@@ -178,7 +178,7 @@ From L21 and L22, within part 1 as accepted in L2 ("mejorar lo mas posible todo 
 | T3 | S1 | Ledger per device and the repair command, in the worktree | delegated, writer C (parallel with T1 and T2) | done on `feat/ledger-per-device`; verifier blocker resolved on recheck | d0a1c00, 8707a9d, 2f6c23f |
 | T4 | S6 | Explore how the paintings are loaded, then the variants script and the picker | delegated, writer D (context backstop: the parent session is long) | done; variants written to the vault | 529ee7a |
 | T5 | S7 | Release `feat/perf` with the user's OK; the user reruns the reports | inline | closed by the user (L27): requests met; memory 3.7x on the phone; sync bound by Habitica; Dromos's own open work 64 ms, the rest is Obsidian's startup | 0d3e7e1, 2cf130c (tag 0.34.0), e7ac5d1 |
-| T6 | S1, S7 | Hand-off to Esdras, then merge and release the ledger | inline, waits on Esdras | merged; 0.37.0 prepared locally, tag not pushed: waits on the user's go-ahead (L31) | a6316ca, 9648d1e (tag 0.37.0, local), a4250ba |
+| T6 | S1, S7 | Hand-off to Esdras, then merge and release the ledger | inline, waits on Esdras | released 0.37.0 (L32); device updates, Repair the ledger and the manual fixes pending | a6316ca, 9648d1e (tag 0.37.0), a4250ba |
 | T7 | S8 | Report: the paintings shown, slow frames attributed, startup flagged | delegated, writer E (context backstop: the parent session is long) | released 0.35.0; to be confirmed on a device | 867e8a2 |
 | T8 | S9 | SyncGame starts the Habitica read while it reads the vault | inline | done; verifier PASS; probes pinned | b06b626, e11cbe9 |
 | T9 | S10 | Letter Markdown at the first unroll or when idle after 3 s | delegated, writer F (context backstop), together with T10 | done | 01f48cf |
@@ -464,3 +464,7 @@ Route evidence: T1, T2 and T3 are independent units with disjoint edit surfaces,
   - Nothing is pushed yet. A pushed tag publishes, so pushing `main` and the tag waits on Nick's go-ahead.
   - The vault ledger is worse than on 2026-12-17. Esdras counts 113 of 209 rows in `2026-12.md` that are not 8 cells with a `YYYY-MM-DD` date, against 78 when Esdras counted with the same rule on 2026-12-17. Repair removes only lines whose every fragment has a readable twin, so manual fixes will remain.
   - **Next:** Nick's go-ahead to push. Then BRAT updates every device, Repair the ledger runs once, and the lines it leaves are fixed by hand.
+- **L32 (2026-12-23)**, Nick: "si dale, súbela".
+  - `main` and the tag `0.37.0` were pushed. The release workflow passed and published 0.37.0, not a draft, with `main.js`, `manifest.json` and `styles.css`.
+  - Esdras noted the release under M13 task 1 in the vault's `02-Phases.md`.
+  - **Next (Nick):** update every device through BRAT the same day, run **Repair the ledger** once, then fix by hand the lines it leaves.
