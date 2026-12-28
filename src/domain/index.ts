@@ -7,6 +7,7 @@ export * from './character/Character';
 export * from './character/Stage';
 export * from './character/stageRules';
 export * from './ledger';
+export * from './letter/WeeklyLetter';
 export * from './library';
 export * from './quest';
 export * from './report';

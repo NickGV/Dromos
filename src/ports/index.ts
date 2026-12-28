@@ -11,6 +11,7 @@ export * from './GameStateRepository';
 export * from './GameTaskSource';
 export * from './GoldAccount';
 export * from './LedgerRepository';
+export * from './LetterRepository';
 export * from './OfferRepository';
 export * from './PaintingReporter';
 export * from './PaintingSource';

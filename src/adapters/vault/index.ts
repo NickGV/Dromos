@@ -30,3 +30,5 @@ export * from './resourceMapper';
 export * from './VaultResourceRepository';
 export * from './appNoteMapper';
 export * from './VaultAppNoteRepository';
+export * from './letterMapper';
+export * from './VaultLetterRepository';

@@ -19,6 +19,7 @@ export * from './LoadLibrary';
 export * from './LoadShop';
 export * from './LoadTitles';
 export * from './LoadWeekReport';
+export * from './LoadWeeklyLetter';
 export * from './MarkResourceFinished';
 export * from './PayLevelBonus';
 export * from './pendingOfferRows';

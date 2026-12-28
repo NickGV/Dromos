@@ -6,7 +6,7 @@ export const KAIROS_DAY_TYPE = 'kairos-day';
 /** The note type Cheshbon writes, one per finished period (Dromos ADR-022). */
 export const CHESHBON_NOTE_TYPE = 'cheshbon-spending-note';
 
-/** A note of either type as the mapper sees it: its path and its cached frontmatter, no `obsidian` types. */
+/** A typed note as the mappers see it: its path and its cached frontmatter, no `obsidian` types. */
 export interface AppNote {
 	readonly path: string;
 	readonly frontmatter: unknown;
@@ -31,7 +31,7 @@ export function buildAppNotes(notes: readonly AppNote[]): AppNotes {
 		if (fields.type === KAIROS_DAY_TYPE) {
 			const day = kairosDayFrom(fields);
 			const kept = day && kairos.get(day.date);
-			if (day && (!kept || prefersKairos(path, kept.path, day.date))) kairos.set(day.date, { path, day });
+			if (day && (!kept || prefersNamedAfter(path, kept.path, day.date))) kairos.set(day.date, { path, day });
 		} else if (fields.type === CHESHBON_NOTE_TYPE) {
 			const note = spendingNoteFrom(fields);
 			const kept = note && cheshbon.get(note.period);
@@ -103,7 +103,7 @@ function names(value: unknown): string[] | null {
 }
 
 /** True when the note at `path` should replace the one kept for `date`: it is named `<date>.md` and the kept one is not, or neither is and it sorts first. */
-function prefersKairos(path: string, kept: string, date: string): boolean {
+export function prefersNamedAfter(path: string, kept: string, date: string): boolean {
 	const exact = fileName(path) === date;
 	const keptExact = fileName(kept) === date;
 	return exact === keptExact ? compare(path, kept) < 0 : exact;
