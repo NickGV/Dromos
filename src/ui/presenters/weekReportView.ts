@@ -111,11 +111,11 @@ const DAYS_PER_WEEK = 7;
 /**
  * The card "Your week" (app-reports S7, weekly-letter S1-S5) from one read of the vault, or `null` when there is
  * nothing to draw: before the first read, or while neither Kairos nor Cheshbon has ever written a
- * note of its type. An app that never wrote gets one quiet line in its half. It shows only what the
+ * note of its type and there is no letter for its foot (`hasLetter`, weekly-letter S7). An app that never wrote gets one quiet line in its half. It shows only what the
  * report holds: never merchants, accounts, `first_app` or written reasons.
  */
-export function weekReportView(report: WeekReport | null, today: string, t: Translator): WeekReportView | null {
-	if (report === null || (report.kairos === null && report.cheshbon === null)) return null;
+export function weekReportView(report: WeekReport | null, today: string, t: Translator, hasLetter = false): WeekReportView | null {
+	if (report === null || (report.kairos === null && report.cheshbon === null && !hasLetter)) return null;
 	const phone = phoneView(report.kairos, t);
 	const money = moneyView(report.cheshbon, t);
 	return {

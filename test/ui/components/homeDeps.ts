@@ -65,6 +65,7 @@ export function homeDeps(
 		loadTitles: { execute: never },
 		chooseTitle: { execute: never },
 		loadWeekReport: { execute: never },
+		loadWeeklyLetter: { execute: never },
 		openCard: () => ({ show: noop, close: noop }),
 		gameSnapshot: () => game,
 		dismissGameEvents: noop,

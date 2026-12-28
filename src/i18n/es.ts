@@ -265,6 +265,18 @@ export const es = {
 	'report.money.categories.none': 'Sin datos de categorías.',
 	'report.money.never': 'Cheshbon todavía no ha dejado notas en Logos.',
 
+	'weekLetter.title': 'Carta de la semana',
+	'weekLetter.from': 'De Esdras',
+	'weekLetter.new': 'Carta nueva',
+	'weekLetter.read': 'Leída',
+	'weekLetter.open.title': 'Carta de Esdras',
+	'weekLetter.fold': 'Doblar la carta',
+	'weekLetter.days': '{startDay}–{end}',
+	'weekLetter.days.months': '{start} – {end}',
+	'weekLetter.longDays': 'Del {startDay} al {endDay} de {month} de {year}',
+	'weekLetter.longDays.months': 'Del {start} al {end} de {year}',
+	'weekLetter.longDays.years': 'Del {start} al {end}',
+
 	'chronicle.title': 'Crónica',
 	'chronicle.day.today': 'Hoy',
 	'chronicle.day.yesterday': 'Ayer',

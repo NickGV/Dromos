@@ -264,6 +264,18 @@ export const en: Readonly<Record<MessageKey, string>> = {
 	'report.money.categories.none': 'No category data.',
 	'report.money.never': 'Cheshbon has not left any notes in Logos yet.',
 
+	'weekLetter.title': 'Letter of the week',
+	'weekLetter.from': 'From Esdras',
+	'weekLetter.new': 'New letter',
+	'weekLetter.read': 'Read',
+	'weekLetter.open.title': 'Letter from Esdras',
+	'weekLetter.fold': 'Fold the letter',
+	'weekLetter.days': '{startDay}–{end}',
+	'weekLetter.days.months': '{start} – {end}',
+	'weekLetter.longDays': '{month} {startDay} to {endDay}, {year}',
+	'weekLetter.longDays.months': '{start} to {end}, {year}',
+	'weekLetter.longDays.years': '{start} to {end}',
+
 	'chronicle.title': 'Chronicle',
 	'chronicle.day.today': 'Today',
 	'chronicle.day.yesterday': 'Yesterday',

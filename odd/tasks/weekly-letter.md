@@ -25,9 +25,9 @@ Acceptance on real data, 2026-12-20 to 2026-12-26: 3 h 43 min in watched apps, 2
 |----|-------|------|-------|--------|--------|
 | T1 | S1-S5 | The week and its data: `domain/report`, `appNoteMapper` | inline | done: 31 tests RED, then GREEN | `da8746f` |
 | T2 | S1-S5 | The card: `weekReportView`, `WeekReportCard`, strings, styles | inline | done: RED, then GREEN; suite 222 files, 3128 tests | `da8746f` |
-| T3 | S6 | Reading the letter: domain, port, adapter, use case | inline | done: RED, then GREEN | this commit |
-| T4 | S7-S9 | The sealed letter and its modal | inline | pending | |
-| T5 | S1-S9 | README, CHANGELOG, renders on desktop and at 360 px, light and dark, for the user | inline | pending | |
+| T3 | S6 | Reading the letter: domain, port, adapter, use case | inline | done: RED, then GREEN | `72f7edf` |
+| T4 | S7-S9 | The sealed letter and its modal, README, CHANGELOG | inline | done: RED, then GREEN; suite 226 files, 3155 tests | this commit |
+| T5 | S1-S9 | Renders on desktop and at 360 px, light and dark, for the user | inline | pending | |
 | U1 | S4 | The user: switch Cheshbon to daily notes on Monday 2027-01-11, after the weekly note `2027-W01` lands, then "write a note now" | the user | pending | phone |
 | R1 | S11 | Merge and release 1.1 after 1.0.0, with the user's go-ahead | inline | pending | |
 

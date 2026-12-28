@@ -62,11 +62,13 @@ Which number goes up (Semantic Versioning, by what changed for the user, not by 
 
 ## Vault contracts (live in the Logos vault, not here)
 
-Planning lives in the vault under `02 - Projects/Dromos/` (Charter, Architecture, Phases, Tech-Decisions ADR-001..013, Game-Design, Open-Questions, Visual-Design). The ones this code depends on:
+Planning lives in the vault under `02 - Projects/Dromos/` (Charter, Architecture, Phases, Tech-Decisions ADR-001..024, Game-Design, Open-Questions, Visual-Design). The ones this code depends on:
 
 - ADR-013: closed dictionary of 17 English `type` values and English tags; `archeion` is the area hub type.
 - Q020: Esdras (the vault agent) is the only writer of `study-session` notes. Dromos only reads them.
 - ADR-007: secrets stay in plugin `data.json`.
+- ADR-022: Kairos (`kairos-day`) and Cheshbon (`cheshbon-spending-note`) write their own notes. Dromos reads their frontmatter by `type`, never by folder, and never writes them.
+- ADR-024: Esdras is the only writer of `dromos-letter` notes, one per Sunday-to-Saturday week. Dromos only reads them; "read" is kept per device, never in the note.
 
 If a change needs a contract that is not written down here, ask the user to point to the vault note instead of guessing.
 

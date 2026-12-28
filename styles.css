@@ -5704,12 +5704,12 @@ body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure imag
    query lays it out on a phone. */
 .dromos-root.dromos-book-modal.dromos-stage-modal { --dialog-width: 640px; }
 
-/* The stage card, the titles card and the Shop's confirmation (below) are an unrolled scroll
+/* The stage card, the titles card, the Shop's confirmation and the weekly letter (below) are an unrolled scroll
    (painted-ui F8, S1); the book card keeps its painted desk. The modal
    loses its box; its ::before and ::after are the rolls, each on its rod with a knob at both ends,
    sticky at the top and the foot while the sheet scrolls between them. The modal's content is the
    sheet, deckled at its sides, and the close button lies on it. */
-.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal) {
+.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal, .dromos-letter-modal) {
 	padding: 0;
 	border: 0;
 	border-radius: 0;
@@ -5717,8 +5717,8 @@ body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure imag
 	box-shadow: none;
 	overflow-y: auto;
 }
-.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal)::before,
-.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal)::after {
+.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal, .dromos-letter-modal)::before,
+.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal, .dromos-letter-modal)::after {
 	content: '';
 	position: sticky;
 	z-index: 2;
@@ -5736,17 +5736,17 @@ body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure imag
 	background-position: left center, right center, center, center;
 	box-shadow: var(--dromos-lift-roll);
 }
-.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal)::before { top: 0; margin-bottom: -8px; }
-.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal)::after { bottom: 0; margin-top: -8px; }
-.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal) .modal-header { display: none; }
-.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal) .modal-content {
+.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal, .dromos-letter-modal)::before { top: 0; margin-bottom: -8px; }
+.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal, .dromos-letter-modal)::after { bottom: 0; margin-top: -8px; }
+.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal, .dromos-letter-modal) .modal-header { display: none; }
+.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal, .dromos-letter-modal) .modal-content {
 	position: relative;
 	isolation: isolate;
 	margin: 0 12px;
 	padding: 20px 28px 22px;
 	box-shadow: 0 0 0 1px var(--dromos-sheet-rim), 0 14px 30px -14px var(--dromos-sheet-drop);
 }
-.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal) .modal-content::before {
+.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal, .dromos-letter-modal) .modal-content::before {
 	content: '';
 	position: absolute;
 	inset: 0;
@@ -5760,7 +5760,7 @@ body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure imag
 		var(--dromos-sheet-fibres);
 	clip-path: polygon(3px 0%, 4px 4%, 1px 9%, 3px 14%, 0px 19%, 4px 24%, 2px 29%, 0px 34%, 3px 39%, 4px 44%, 1px 49%, 3px 54%, 0px 59%, 2px 64%, 4px 69%, 1px 74%, 3px 79%, 0px 84%, 4px 89%, 2px 94%, 3px 100%, calc(100% - 2px) 100%, calc(100% - 4px) 95%, calc(100% - 1px) 90%, calc(100% - 3px) 85%, 100% 80%, calc(100% - 4px) 75%, calc(100% - 2px) 70%, calc(100% - 0px) 65%, calc(100% - 3px) 60%, calc(100% - 1px) 55%, calc(100% - 4px) 50%, calc(100% - 2px) 45%, 100% 40%, calc(100% - 3px) 35%, calc(100% - 1px) 30%, calc(100% - 4px) 25%, calc(100% - 2px) 20%, 100% 15%, calc(100% - 3px) 10%, calc(100% - 1px) 5%, calc(100% - 2px) 0%);
 }
-.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal) :is(.modal-close-button, .modal-header-button) { top: 34px; right: 22px; z-index: 3; }
+.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal, .dromos-letter-modal) :is(.modal-close-button, .modal-header-button) { top: 34px; right: 22px; z-index: 3; }
 
 .dromos-root .dromos-stage-card { display: flex; flex-direction: column; }
 .dromos-root .dromos-stage-sheet {
@@ -5868,7 +5868,7 @@ body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure imag
 
 @container dromos-view (max-width: 472px) {
 	.dromos-root .dromos-stage-sheet { gap: 18px; }
-	.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal) .modal-content { padding: 18px 16px 20px; }
+	.dromos-root.dromos-book-modal:is(.dromos-stage-modal, .dromos-titles-modal, .dromos-confirm-modal, .dromos-letter-modal) .modal-content { padding: 18px 16px 20px; }
 	.dromos-root .dromos-stage-head { gap: 16px; }
 	.dromos-root .dromos-stage-head .dromos-portrait { width: 72px; height: 89px; }
 	.dromos-root .dromos-stage-title { font-size: 30px; }
@@ -6013,6 +6013,83 @@ body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure imag
 
 @media (prefers-reduced-motion: reduce) {
 	.dromos-root button.dromos-title-open { transition: none; }
+}
+
+/* Esdras's letter of the week (weekly-letter S7), sealed at the foot of "Your week": a parchment envelope
+   with the red wax of the seals, whole while the letter is new and broken once this device opened it.
+   It is larger than the daily letter's row and dated by its week, so the two are not confused. */
+.dromos-root .dromos-week-letter-foot { padding: 10px 14px 14px; border-top: 1px dashed var(--dromos-rule-dashed); }
+.dromos-root button.dromos-week-letter {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	width: 100%;
+	height: auto;
+	min-height: 64px;
+	padding: 8px 14px 8px 10px;
+	border: 1px solid var(--dromos-tag-line);
+	border-radius: var(--dromos-radius-sheet);
+	background-color: var(--dromos-sheet);
+	background-image: var(--dromos-sheet-tile);
+	box-shadow: var(--dromos-lift-sheet);
+	color: var(--dromos-ink);
+	text-align: left;
+	white-space: normal;
+	cursor: pointer;
+}
+.dromos-root button.dromos-week-letter:hover { border-color: var(--dromos-umber); }
+.dromos-root button.dromos-week-letter:focus-visible { outline: 2px solid var(--dromos-focus); outline-offset: 2px; }
+.dromos-root .dromos-week-letter-art { flex: none; width: 70px; height: 46px; overflow: visible; }
+.dromos-root .dromos-week-letter-paper { fill: var(--dromos-panel); stroke: var(--dromos-umber); stroke-width: 1.2; }
+.dromos-root .dromos-week-letter-fold,
+.dromos-root .dromos-week-letter-flap { fill: none; stroke: var(--dromos-umber); stroke-width: 1.2; stroke-linejoin: round; }
+.dromos-root .dromos-week-letter-wax { fill: var(--dromos-seal); }
+.dromos-root .dromos-week-letter-wax-ring { fill: none; stroke: var(--dromos-on-seal); stroke-opacity: 0.7; stroke-width: 1.1; }
+.dromos-root .dromos-week-letter-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.dromos-root .dromos-week-letter-name { font-family: var(--dromos-font-display); font-size: 19px; font-weight: 600; line-height: 1.25; }
+.dromos-root .dromos-week-letter-days { white-space: nowrap; }
+.dromos-root .dromos-week-letter-from { color: var(--dromos-ink-muted); font-size: 13px; line-height: 1.4; }
+.dromos-root .dromos-week-letter-state { flex: none; color: var(--dromos-ink-muted); font-family: var(--dromos-font-display); font-size: 15px; font-variant: small-caps; font-weight: 600; letter-spacing: 0.04em; text-transform: lowercase; }
+.dromos-root .dromos-week-letter.is-new .dromos-week-letter-state { padding: 0 5px 1px; border: 1px solid currentColor; border-radius: var(--dromos-radius-sheet); color: var(--dromos-clay-ink); }
+
+/* The letter unfolded: the stage card's scroll at its 640 px. Its scrollbar takes the palette's colours,
+   so it is never a white bar on the dark parchment (S9). */
+.dromos-root.dromos-book-modal.dromos-letter-modal { --dialog-width: 640px; scrollbar-color: var(--dromos-scrollbar) transparent; }
+/* On a phone Obsidian scrolls the modal's content instead of the modal: a long letter would leave its sheet
+   and its button behind. The modal scrolls everywhere; the sheet is as tall as the letter. */
+.dromos-root.dromos-book-modal.dromos-letter-modal .modal-content { flex: none; padding-bottom: 0; overflow: visible; }
+.dromos-root .dromos-week-letter-sheet { display: flex; flex-direction: column; }
+.dromos-root .dromos-week-letter-head { display: flex; flex-direction: column; align-items: center; padding: 10px 40px 14px; border-bottom: 1px solid var(--dromos-ink-rule); text-align: center; }
+.dromos-root .dromos-week-letter-seal { width: 40px; height: 36px; margin-bottom: 8px; }
+.dromos-root .dromos-week-letter-title { margin: 0; color: var(--dromos-ink); font-family: var(--dromos-font-display); font-size: 29px; font-variant: small-caps; font-weight: 600; letter-spacing: 0.05em; line-height: 1.15; }
+.dromos-root .dromos-week-letter-dates { margin: 4px 0 0; color: var(--dromos-ink-muted); font-family: var(--dromos-font-display); font-size: 18px; font-variant-numeric: lining-nums; line-height: 1.3; }
+.dromos-root .dromos-week-letter-body { --list-marker-color: var(--dromos-ink-muted); padding: 16px 0 8px; color: var(--dromos-ink); font-size: 16px; line-height: 1.6; overflow-wrap: anywhere; }
+.dromos-root .dromos-week-letter-body > div > :first-child { margin-top: 0; }
+.dromos-root .dromos-week-letter-body > div > :last-child { margin-bottom: 0; }
+.dromos-root .dromos-week-letter-body :is(h1, h2, h3, h4, h5, h6) { margin: 1.3em 0 0.4em; color: var(--dromos-ink); font-family: var(--dromos-font-display); font-size: 22px; font-variant: small-caps; font-weight: 600; letter-spacing: 0.05em; line-height: 1.25; }
+.dromos-root .dromos-week-letter-body :is(h3, h4, h5, h6) { font-size: 19px; }
+.dromos-root .dromos-week-letter-body strong { color: var(--dromos-ink); font-weight: 600; }
+.dromos-root .dromos-week-letter-body blockquote { margin: 1em 0; padding: 2px 0 2px 16px; border-left: 2px solid var(--dromos-ochre-mark); background: none; color: var(--dromos-ink); font-family: var(--dromos-font-display); font-size: 19px; font-style: italic; line-height: 1.45; }
+.dromos-root .dromos-week-letter-body a { text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+.dromos-root .dromos-week-letter-body ul { list-style-type: disc; }
+.dromos-root .dromos-week-letter-body ol { list-style-type: decimal; }
+/* The button stays in reach over the foot roll while a long letter scrolls under it; the sheet reaches the
+   modal's edge behind the roll, so no text shows below the button. */
+.dromos-root .dromos-week-letter-actions { position: sticky; bottom: 0; z-index: 1; display: flex; justify-content: center; margin-inline: -20px; padding: 36px 0 34px; background: linear-gradient(to top, var(--dromos-sheet) 74%, transparent); }
+
+/* Phones and narrow panes: the days go on their own line and the "·" goes away, so none hangs at the end (S9). */
+@container dromos-view (max-width: 472px) {
+	.dromos-root button.dromos-week-letter { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; }
+	.dromos-root .dromos-week-letter-art { grid-row: 1 / span 2; }
+	.dromos-root .dromos-week-letter-state { justify-self: start; }
+	.dromos-root .dromos-week-letter-art { width: 56px; height: 37px; }
+	.dromos-root .dromos-week-letter-name { font-size: 17px; }
+	.dromos-root .dromos-week-letter-dot { display: none; }
+	.dromos-root .dromos-week-letter-days { display: block; }
+	.dromos-root .dromos-week-letter-head { padding-inline: 30px; }
+	.dromos-root .dromos-week-letter-actions { margin-inline: -8px; }
+	.dromos-root .dromos-week-letter-title { font-size: 25px; }
+	.dromos-root .dromos-week-letter-dates { font-size: 16px; }
 }
 
 /* Performance report modal (perf-diagnostics S1): the report as selectable text, scrolling inside the dialog. */

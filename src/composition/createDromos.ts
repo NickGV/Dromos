@@ -25,6 +25,7 @@ import {
 	shopNotePath,
 	titlesNotePath,
 	VaultAppNoteRepository,
+	VaultLetterRepository,
 	VaultBookRepository,
 	VaultBriefingRepository,
 	VaultCampaignRepository,
@@ -38,7 +39,7 @@ import {
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyOffer, BuyReward, CampaignState, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RepairLedger, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
+import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyOffer, BuyReward, CampaignState, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, LoadWeeklyLetter, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RepairLedger, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
 import type { Settings } from '../ports';
 import { VIEW_TYPE_DROMOS, type ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
@@ -245,6 +246,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			chooseTitle: new ChooseTitle({ titles, characters: repository }),
 			// The card "Your week" (app-reports S1-S3): the notes Kairos and Cheshbon write, read by type, never written; no request.
 			loadWeekReport: timedMethod(new LoadWeekReport({ notes: appNotes, clock }), 'execute', 'loadWeekReport', perfLog, now),
+			loadWeeklyLetter: timedMethod(new LoadWeeklyLetter({ letters: new VaultLetterRepository(plugin.app) }), 'execute', 'loadWeeklyLetter', perfLog, now),
 			dismissGameEvents: () => gameState.dismissEvents(),
 			takeGameAnnouncements: () => gameState.takeAnnouncements(),
 			notify: showNotice,

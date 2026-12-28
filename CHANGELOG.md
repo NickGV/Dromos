@@ -12,6 +12,7 @@ All notable changes to Dromos are documented here. The format follows [Keep a Ch
 ### Added
 
 - **More of your week**: the total screen time, the unlocks, the notifications and the focus minutes of the week, and what each category spent, with its share.
+- **Esdras's letter of the week**: sealed at the foot of **Your week**, it opens in its own scroll and is closed with **Fold the letter**. It says **New letter** until this device opens it and **Read** after that; a letter written again is new again. Dromos reads the newest note with `type: dromos-letter` and never writes one.
 
 ## [0.37.0] - 2026-12-23
 

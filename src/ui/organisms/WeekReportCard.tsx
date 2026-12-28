@@ -1,6 +1,8 @@
 import { Fragment } from 'react';
 import { Icon, type IconRender } from '../atoms/Icon';
+import { SealedLetter } from '../atoms/SealedLetter';
 import { PhoneDayBars } from '../molecules/PhoneDayBars';
+import type { SealedLetterView } from '../presenters/weekLetterView';
 import type { CategoriesView, FigureView, MoneyView, PhoneDayView, PhoneView, WeekReportView } from '../presenters/weekReportView';
 
 export interface WeekReportCardProps {
@@ -13,6 +15,8 @@ export interface WeekReportCardProps {
 	readonly onToggle: () => void;
 	/** Draws the line icons of the two halves. */
 	readonly renderIcon: IconRender;
+	/** Esdras's letter of the week, sealed at the card's foot (weekly-letter S7); `null` or absent, none is drawn. */
+	readonly letter?: { readonly view: SealedLetterView; readonly onOpen: () => void } | null;
 }
 
 /** The design's chevron, pointing right while folded; the stylesheet turns it down once open. */
@@ -25,9 +29,10 @@ const MIN_MINI_HEIGHT = 12;
  * header row is the toggle, with the week in words. Folded, the phone and the spending in one line,
  * seven tiny bars and the late lines follow it; open, the late lines, the phone (Kairos) and the
  * money (Cheshbon). The body stays mounted and hidden while folded, so the toggle always controls
- * an element. It only reads: it has no button but the toggle.
+ * an element. It only reads: its buttons are the toggle and, folded or open, the sealed letter at
+ * its foot, which opens in a modal (weekly-letter S7).
  */
-export function WeekReportCard({ view, open, bodyId, onToggle, renderIcon }: WeekReportCardProps) {
+export function WeekReportCard({ view, open, bodyId, onToggle, renderIcon, letter = null }: WeekReportCardProps) {
 	return (
 		<section className="dromos-section dromos-report" aria-labelledby={`${bodyId}-title`}>
 			<h2 className="dromos-card-title" id={`${bodyId}-title`}>
@@ -66,8 +71,31 @@ export function WeekReportCard({ view, open, bodyId, onToggle, renderIcon }: Wee
 						<MoneyHalf money={view.money} renderIcon={renderIcon} />
 					</div>
 				</div>
+				{letter === null ? null : (
+					<div className="dromos-week-letter-foot">
+						<Letter view={letter.view} onOpen={letter.onOpen} />
+					</div>
+				)}
 			</article>
 		</section>
+	);
+}
+
+/** The sealed letter: whose it is, its days, and whether this device has read it, in words. */
+function Letter({ view, onOpen }: { readonly view: SealedLetterView; readonly onOpen: () => void }) {
+	return (
+		<button type="button" className={view.isNew ? 'dromos-week-letter is-new' : 'dromos-week-letter'} aria-haspopup="dialog" onClick={onOpen}>
+			<SealedLetter broken={!view.isNew} />
+			<span className="dromos-week-letter-text">
+				<span className="dromos-week-letter-name">
+					{view.title}
+					<span className="dromos-week-letter-dot"> · </span>
+					<span className="dromos-week-letter-days">{view.dates}</span>
+				</span>
+				<span className="dromos-week-letter-from">{view.from}</span>
+			</span>
+			<span className="dromos-week-letter-state">{view.state}</span>
+		</button>
 	);
 }
 

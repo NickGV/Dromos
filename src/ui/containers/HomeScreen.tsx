@@ -58,10 +58,11 @@ import { ShopPanel, type ShopDeps } from './ShopPanel';
 import type { OpenCard } from './shopActions';
 import { markTitlesSeen, newTitleNotice } from './titlesNotice';
 import { storedWeekOpen, toggleWeek } from './weekFold';
+import { useWeekLetter, type WeekLetterDeps } from './weekLetter';
 import { useCeremonyPhase } from './useCeremonyPhase';
 
 /** What the home screen needs from the application layer; built in `src/composition`. */
-export interface HomeScreenDeps {
+export interface HomeScreenDeps extends Pick<WeekLetterDeps, 'loadWeeklyLetter'> {
 	readonly loadHome: Pick<LoadHome, 'execute'>;
 	readonly syncQuests: Pick<SyncQuests, 'execute'>;
 	/** The game sync: ledger, unlocks and the derived fields of the notes. Never rejects. */
@@ -195,7 +196,9 @@ let reportCount = 0;
  *
  * The week card (app-reports S7): the notes Kairos and Cheshbon left for the last complete week, read
  * on open and after every sync, as the titles are. It is folded until opened and this device keeps
- * the fold, as the campaign cards (home-fit S1); while neither app has written, it is not drawn.
+ * the fold, as the campaign cards (home-fit S1); while neither app has written and there is no weekly
+ * letter, it is not drawn. Esdras's letter of the week, read with it, lies sealed at its foot and opens
+ * in a modal (weekly-letter S7).
  */
 export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: HomeScreenDeps; readonly initialScreen?: DromosScreen }) {
 	const [character, setCharacter] = useState<CharacterShown>({ kind: 'loading' });
@@ -354,6 +357,11 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 		if (mounted.current) setWeek(report);
 	}, [deps]);
 
+	// Esdras's letter of the week, at the week card's foot: read when the week is, opened in its own modal.
+	const weekLetter = useWeekLetter(deps, t, deps.language(), () => frame.current?.querySelector<HTMLElement>('.dromos-week-letter') ?? null);
+	const { read: readLetter } = weekLetter;
+	const hasLetter = weekLetter.sealed !== null;
+
 	const refresh = useCallback(async (): Promise<void> => {
 		// Counted before anything is read, so a write that lands while the sync runs says what was read is out of date.
 		const writesBefore = writesOf(deps.gameSnapshot());
@@ -367,6 +375,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 		// The figure, the week and the titles are read here and not again: the sync does not change the week or the titles.
 		void readAvatar();
 		void readWeek();
+		void readLetter();
 		const titlesRead = readTitles();
 		// Starting the sync first means this render already shows `syncing` next to the session's last quests.
 		setSyncKey((key) => key + 1);
@@ -401,7 +410,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 			// The sync may have earned a skill or a level: the figure may have grown.
 			readAvatar: () => void readAvatar(),
 		});
-	}, [deps, announce, showLaterRead, seeVisit, readAvatar, readTitles, readWeek]);
+	}, [deps, announce, showLaterRead, seeVisit, readAvatar, readTitles, readWeek, readLetter]);
 
 	// Once the view has been open a while and the window is idle, the letter's text is drawn ahead of the first unroll; leaving cancels what is pending.
 	useEffect(() => {
@@ -443,7 +452,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 		[quests.quests, today, t, game.questPrices, questsExpanded, openMissions, questFilter],
 	);
 	const chronicle = useMemo(() => (home ? chronicleView(game.deeds, today, t, { expanded: chronicleExpanded }) : null), [home, game.deeds, today, t, chronicleExpanded]);
-	const weekCard = useMemo(() => (home ? weekReportView(week, today, t) : null), [home, week, today, t]);
+	const weekCard = useMemo(() => (home ? weekReportView(week, today, t, hasLetter) : null), [home, week, today, t, hasLetter]);
 	// The time of day the scene shows, and with it the landscape's painting (landscape-art S4).
 	const period = dayPeriod(deps.clock.now());
 	// The scene and the portraits are memoized components: the paintings handed to them keep their identity until what they come from changes (perf S5).
@@ -620,7 +629,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 							screen={screen === 'campaigns' ? { selected: place.campaign, onSelect: selectCampaign } : undefined}
 						/>
 						{home ? <ReadingDeskPanel deps={deps.library} language={language} period={period} /> : null}
-						{weekCard ? <WeekReportCard view={weekCard} open={weekOpen} bodyId={weekId} onToggle={toggleWeekCard} renderIcon={deps.renderIcon} /> : null}
+						{weekCard ? <WeekReportCard view={weekCard} open={weekOpen} bodyId={weekId} onToggle={toggleWeekCard} renderIcon={deps.renderIcon} letter={weekLetter.sealed} /> : null}
 						{chronicle ? <Chronicle view={chronicle} listId={chronicleId} onToggleMore={() => setChronicleExpanded((current) => !current)} onOpenHistory={openHistory} /> : null}
 					</div>
 					{screen === 'skills' ? (
