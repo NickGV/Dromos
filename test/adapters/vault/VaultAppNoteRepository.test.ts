@@ -21,6 +21,7 @@ const KAIROS_13 = {
 	gold_spent: 0,
 	gold_earned: 0,
 	focus_minutes: 0,
+	total_screen_minutes: 184,
 	first_app: 'com.sec.android.app.clockpackage',
 	under_limit: ['Instagram', 'RVX', 'YouTube'],
 	exceeded: [],
@@ -34,8 +35,8 @@ describe('VaultAppNoteRepository: the notes Kairos and Cheshbon write, by type (
 		const notes = await read({ 'Kairos/2026-11-13.md': { frontmatter: KAIROS_13 }, 'Cheshbon/2026-W46.md': { frontmatter: CHESHBON_W46 } });
 
 		expect(notes).toEqual({
-			kairos: [{ date: '2026-11-13', screenMinutes: 3, underLimit: ['Instagram', 'RVX', 'YouTube'], exceeded: [] }],
-			cheshbon: [{ period: '2026-W46', start: '2026-11-09', end: '2026-11-15', spent: 412300, income: 0, net: -412300 }],
+			kairos: [{ date: '2026-11-13', screenMinutes: 3, totalScreenMinutes: 184, unlocks: 99, notifications: 106, focusMinutes: 0, underLimit: ['Instagram', 'RVX', 'YouTube'], exceeded: [] }],
+			cheshbon: [{ period: '2026-W46', start: '2026-11-09', end: '2026-11-15', spent: 412300, income: 0, net: -412300, categories: null }],
 		});
 	});
 
@@ -121,20 +122,34 @@ describe('buildAppNotes: one note per Kairos day and per Cheshbon period (S3)', 
 		expect(notes).toEqual({ kairos: [], cheshbon: [] });
 	});
 
-	it('falls back to 0 for a missing or odd number and to an empty list for a value that is not a list, never NaN', () => {
+	// weekly-letter S3: missing is never a zero.
+	it('has no data for a missing, `null`, negative or odd figure, never a zero nor NaN', () => {
 		const notes = buildAppNotes([
-			{ path: 'Kairos/2026-11-13.md', frontmatter: { type: 'kairos-day', date: '2026-11-13', screen_minutes: 'many', under_limit: 'Instagram', exceeded: { app: 'YouTube' } } },
-			{ path: 'Kairos/2026-11-12.md', frontmatter: { type: 'kairos-day', date: '2026-11-12', screen_minutes: -4, exceeded: ['YouTube', 7, '', ' RVX '] } },
-			{ path: 'Kairos/2026-11-11.md', frontmatter: { type: 'kairos-day', date: '2026-11-11', screen_minutes: '42' } },
+			{ path: 'Kairos/2026-11-13.md', frontmatter: { type: 'kairos-day', date: '2026-11-13', screen_minutes: 'many', total_screen_minutes: null, unlocks: -1, under_limit: 'Instagram', exceeded: { app: 'YouTube' } } },
+			{ path: 'Kairos/2026-11-12.md', frontmatter: { type: 'kairos-day', date: '2026-11-12', screen_minutes: -4, notifications: Number.NaN, exceeded: ['YouTube', 7, '', ' RVX '] } },
+			{ path: 'Kairos/2026-11-11.md', frontmatter: { type: 'kairos-day', date: '2026-11-11', screen_minutes: '42', unlocks: 0, focus_minutes: '0' } },
 			{ path: 'Cheshbon/2026-W46.md', frontmatter: { type: 'cheshbon-spending-note', period: '2026-W46', start: 'Monday', spent: null, income: '12.5', net: Number.NaN } },
 		]);
+		const none = { screenMinutes: null, totalScreenMinutes: null, unlocks: null, notifications: null, focusMinutes: null, underLimit: [], exceeded: null };
 
 		expect(notes.kairos).toEqual([
-			{ date: '2026-11-11', screenMinutes: 42, underLimit: [], exceeded: [] },
-			{ date: '2026-11-12', screenMinutes: 0, underLimit: [], exceeded: ['YouTube', 'RVX'] },
-			{ date: '2026-11-13', screenMinutes: 0, underLimit: [], exceeded: [] },
+			{ ...none, date: '2026-11-11', screenMinutes: 42, unlocks: 0, focusMinutes: 0 },
+			{ ...none, date: '2026-11-12', exceeded: ['YouTube', 'RVX'] },
+			{ ...none, date: '2026-11-13' },
 		]);
-		expect(notes.cheshbon).toEqual([{ period: '2026-W46', start: null, end: null, spent: 0, income: 0, net: 0 }]);
+		expect(notes.cheshbon).toEqual([{ period: '2026-W46', start: null, end: null, spent: null, income: null, net: null, categories: null }]);
+	});
+
+	// weekly-letter S2: the categories Cheshbon writes since 1.11.0.
+	it('reads the categories of a note by id, and a list with a row it cannot read as no data', () => {
+		const categoriesOf = (categories: unknown) => buildAppNotes([{ path: 'Cheshbon/2026-11-16.md', frontmatter: { ...CHESHBON_W46, period: '2026-11-16', categories } }]).cheshbon[0]?.categories;
+
+		expect(categoriesOf([{ id: 'cat_other', name: 'Otros', spent: 99648 }, { id: 'cat_food', spent: '17200' }])).toEqual([
+			{ id: 'cat_other', name: 'Otros', spent: 99648 },
+			{ id: 'cat_food', name: 'cat_food', spent: 17200 },
+		]);
+		expect(categoriesOf([])).toEqual([]);
+		for (const broken of [undefined, null, 'Otros', [{ name: 'Otros', spent: 1 }], [{ id: 'cat_other', name: 'Otros' }], ['Otros']]) expect(categoriesOf(broken), JSON.stringify(broken)).toBeNull();
 	});
 
 	it('keeps a negative net and rounds a fractional amount to whole pesos', () => {

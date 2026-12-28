@@ -5,15 +5,13 @@ const DAYS_PER_WEEK = 7;
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const WEEK_LABEL = /^(\d{4})-W(\d{2})$/;
 
-/** A Monday-to-Sunday week, its days inclusive, and its ISO label. */
+/** The week of the card and of Esdras's letter, Sunday to Saturday (Dromos ADR-024), its days inclusive. */
 export interface ReportWeek {
-	/** The Monday, `YYYY-MM-DD`. */
-	readonly start: string;
 	/** The Sunday, `YYYY-MM-DD`. */
+	readonly start: string;
+	/** The Saturday, `YYYY-MM-DD`. */
 	readonly end: string;
-	/** `2026-W46`. */
-	readonly label: string;
-	/** Its seven days, Monday first. */
+	/** Its seven days, Sunday first. */
 	readonly dates: readonly string[];
 }
 
@@ -30,13 +28,14 @@ export function addDays(date: string, days: number): string {
 }
 
 /**
- * The last complete ISO week before `today`, Monday to Sunday (app-reports S1): on Tuesday
- * 2026-11-17 it is 2026-11-09 to 2026-11-15, `2026-W46`; on a Sunday, its own week is not over yet.
+ * The last complete week before `today`, Sunday to Saturday (weekly-letter S1): on Sunday 2026-12-27
+ * it is 2026-12-20 to 2026-12-26; on a Saturday, its own week is not over yet.
  */
 export function lastCompleteWeek(today: string): ReportWeek {
-	const start = addDays(mondayOf(today), -DAYS_PER_WEEK);
+	// The Monday of tomorrow is one day after this week's Sunday, on a Sunday too.
+	const start = addDays(mondayOf(addDays(today, 1)), -1 - DAYS_PER_WEEK);
 	const dates = Array.from({ length: DAYS_PER_WEEK }, (_, index) => addDays(start, index));
-	return { start, end: dates[DAYS_PER_WEEK - 1] ?? start, label: isoWeekLabel(start), dates };
+	return { start, end: dates[DAYS_PER_WEEK - 1] ?? start, dates };
 }
 
 /** The ISO week of a calendar day, `2026-W46`: the year is the year of the week's Thursday. */

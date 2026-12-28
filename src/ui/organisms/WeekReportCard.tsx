@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { Icon, type IconRender } from '../atoms/Icon';
 import { PhoneDayBars } from '../molecules/PhoneDayBars';
-import type { MoneyView, PhoneDayView, PhoneView, WeekReportView } from '../presenters/weekReportView';
+import type { CategoriesView, FigureView, MoneyView, PhoneDayView, PhoneView, WeekReportView } from '../presenters/weekReportView';
 
 export interface WeekReportCardProps {
 	readonly view: WeekReportView;
@@ -120,13 +120,38 @@ function PhoneHalf({ phone, renderIcon }: { readonly phone: PhoneView; readonly 
 					</p>
 					<p className="dromos-report-aside">{phone.average}</p>
 					<PhoneDayBars days={phone.days} />
-					<p className={phone.anyOver ? 'dromos-report-over is-some' : 'dromos-report-over'}>
-						{phone.anyOver ? <span className="dromos-report-over-key" aria-hidden="true" /> : null}
-						{phone.over}
-					</p>
+					{phone.over === null ? null : (
+						<p className={phone.anyOver ? 'dromos-report-over is-some' : 'dromos-report-over'}>
+							{phone.anyOver ? <span className="dromos-report-over-key" aria-hidden="true" /> : null}
+							{phone.over}
+						</p>
+					)}
+					<Figures figures={phone.figures} />
 				</>
 			)}
 		</section>
+	);
+}
+
+/** The four figures under the strip (weekly-letter S2); one that lacks days says over how many it is. */
+function Figures({ figures }: { readonly figures: readonly FigureView[] }) {
+	return (
+		<dl className="dromos-report-figures">
+			{figures.map((figure) => (
+				<div key={figure.key} className="dromos-report-figures-row">
+					<dt>{figure.label}</dt>
+					<dd className={figure.missing ? 'is-missing' : undefined}>
+						{figure.value}
+						{figure.days === null ? null : (
+							<>
+								{' '}
+								<span className="dromos-report-days-note">({figure.days})</span>
+							</>
+						)}
+					</dd>
+				</div>
+			))}
+		</dl>
 	);
 }
 
@@ -137,19 +162,49 @@ function MoneyHalf({ money, renderIcon }: { readonly money: MoneyView; readonly 
 			{money.kind === 'none' ? (
 				<p className="dromos-report-none">{money.text}</p>
 			) : (
-				<dl className="dromos-report-ledger">
-					{money.rows.map((row) => (
-						<div key={row.label} className="dromos-report-ledger-row">
-							<dt>{row.label}</dt>
-							<dd>{row.value}</dd>
+				<>
+					<p className="dromos-report-aside">{money.days}</p>
+					<dl className="dromos-report-ledger">
+						{money.rows.map((row) => (
+							<div key={row.label} className="dromos-report-ledger-row">
+								<dt>{row.label}</dt>
+								<dd>{row.value}</dd>
+							</div>
+						))}
+						<div className="dromos-report-ledger-row is-net">
+							<dt>{money.net.label}</dt>
+							<dd>{money.net.value}</dd>
 						</div>
-					))}
-					<div className="dromos-report-ledger-row is-net">
-						<dt>{money.net.label}</dt>
-						<dd>{money.net.value}</dd>
-					</div>
-				</dl>
+					</dl>
+					{money.categories === null ? null : <Categories categories={money.categories} />}
+				</>
 			)}
 		</section>
+	);
+}
+
+/** What the week spent by category (weekly-letter S2): name, amount and share in words, the bar beside them only drawn. */
+function Categories({ categories }: { readonly categories: CategoriesView }) {
+	return (
+		<div className="dromos-report-categories">
+			<h5 className="dromos-report-categories-title">{categories.title}</h5>
+			{categories.none === null ? (
+				<ul className="dromos-report-categories-list">
+					{categories.items.map((category) => (
+						<li key={category.key} className="dromos-report-category">
+							<span className="dromos-report-category-name">{category.name}</span>
+							<span className="dromos-report-category-amount">
+								{category.amount} · {category.share}
+							</span>
+							<span className="dromos-report-category-track" aria-hidden="true">
+								<span className="dromos-report-category-bar" style={{ width: `${category.width}%` }} />
+							</span>
+						</li>
+					))}
+				</ul>
+			) : (
+				<p className="dromos-report-aside">{categories.none}</p>
+			)}
+		</div>
 	);
 }

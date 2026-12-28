@@ -1,5 +1,5 @@
-import { isCalendarDate, isoWeekStart, isWeekPeriod, type AppNotes, type KairosDay, type SpendingNote } from '../../domain';
-import { asRecord, fileName } from './frontmatterFields';
+import { isCalendarDate, isoWeekStart, isWeekPeriod, type AppNotes, type CategorySpend, type KairosDay, type SpendingNote } from '../../domain';
+import { asRecord, fileName, nonEmpty } from './frontmatterFields';
 
 /** The note type Kairos writes, one per local day (Dromos ADR-022). */
 export const KAIROS_DAY_TYPE = 'kairos-day';
@@ -19,8 +19,8 @@ const WHOLE_NUMBER = /^\s*-?\d+\s*$/;
 /**
  * The pure core of the repository (app-reports S3): the Kairos days and the Cheshbon periods of
  * `notes`, by `type` alone. Only the keys the week card needs are read; a note that cannot be placed
- * (no valid `date`, no valid `period`) is skipped, and any other bad value falls back to 0 or to an
- * empty list, never `NaN`. A copy counts once: one Kairos day per `date`, the note named exactly
+ * (no valid `date`, no valid `period`) is skipped, and a figure that is missing or cannot be read is
+ * `null`, no data, never a zero nor `NaN` (weekly-letter S3). A copy counts once: one Kairos day per `date`, the note named exactly
  * `<date>.md` first, and one Cheshbon note per `period`, a note that is not a numbered copy first.
  */
 export function buildAppNotes(notes: readonly AppNote[]): AppNotes {
@@ -46,7 +46,16 @@ export function buildAppNotes(notes: readonly AppNote[]): AppNotes {
 
 function kairosDayFrom(fields: Record<string, unknown>): KairosDay | null {
 	if (!isCalendarDate(fields.date)) return null;
-	return { date: fields.date, screenMinutes: Math.max(0, wholeNumber(fields.screen_minutes)), underLimit: names(fields.under_limit), exceeded: names(fields.exceeded) };
+	return {
+		date: fields.date,
+		screenMinutes: count(fields.screen_minutes),
+		totalScreenMinutes: count(fields.total_screen_minutes),
+		unlocks: count(fields.unlocks),
+		notifications: count(fields.notifications),
+		focusMinutes: count(fields.focus_minutes),
+		underLimit: names(fields.under_limit) ?? [],
+		exceeded: names(fields.exceeded),
+	};
 }
 
 function spendingNoteFrom(fields: Record<string, unknown>): SpendingNote | null {
@@ -59,18 +68,37 @@ function spendingNoteFrom(fields: Record<string, unknown>): SpendingNote | null 
 		spent: wholeNumber(fields.spent),
 		income: wholeNumber(fields.income),
 		net: wholeNumber(fields.net),
+		categories: categories(fields.categories),
 	};
 }
 
-/** A whole number, written as a number or as digits in a text; a fraction is rounded; anything else is 0. */
-function wholeNumber(value: unknown): number {
-	const number = typeof value === 'string' && WHOLE_NUMBER.test(value) ? Number(value) : value;
-	return typeof number === 'number' && Number.isFinite(number) ? Math.round(number) : 0;
+/** The categories of a note. A row without `id` or amount would leave the sum short, so it makes the whole list no data. */
+function categories(value: unknown): CategorySpend[] | null {
+	if (!Array.isArray(value)) return null;
+	const rows = value.flatMap((entry: unknown): CategorySpend[] => {
+		const fields = asRecord(entry);
+		const id = nonEmpty(fields.id);
+		const spent = wholeNumber(fields.spent);
+		return id === null || spent === null ? [] : [{ id, name: nonEmpty(fields.name) ?? id, spent }];
+	});
+	return rows.length === value.length ? rows : null;
 }
 
-/** The app names of a list, trimmed; a value that is not a list is none, and an entry that is not a name is skipped. */
-function names(value: unknown): string[] {
-	if (!Array.isArray(value)) return [];
+/** A whole number, written as a number or as digits in a text; a fraction is rounded; anything else is `null`. */
+function wholeNumber(value: unknown): number | null {
+	const number = typeof value === 'string' && WHOLE_NUMBER.test(value) ? Number(value) : value;
+	return typeof number === 'number' && Number.isFinite(number) ? Math.round(number) : null;
+}
+
+/** A whole number that counts something: a negative one is `null` too. */
+function count(value: unknown): number | null {
+	const number = wholeNumber(value);
+	return number === null || number < 0 ? null : number;
+}
+
+/** The app names of a list, trimmed, without the entries that are not a name; `null` when the value is not a list. */
+function names(value: unknown): string[] | null {
+	if (!Array.isArray(value)) return null;
 	return value.flatMap((entry) => (typeof entry === 'string' && entry.trim() !== '' ? [entry.trim()] : []));
 }
 

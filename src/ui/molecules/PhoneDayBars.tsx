@@ -1,7 +1,7 @@
 import type { PhoneDayView } from '../presenters/weekReportView';
 
 /**
- * The seven days of the week's phone (app-reports S7) as small columns, Monday first, drawn as the
+ * The seven days of the week's phone (app-reports S7) as small columns, Sunday first, drawn as the
  * Chronicle's days are: the minutes above each, the day's short name and number under it. The bars
  * are umber, a day over a free limit clay, and a day without a note hatched with no bar, never a
  * zero. The drawing is hidden from screen readers; each day says itself in words.

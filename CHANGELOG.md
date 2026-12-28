@@ -2,6 +2,17 @@
 
 All notable changes to Dromos are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Your week runs Sunday to Saturday**, the same week as Esdras's weekly letter; it was Monday to Sunday. Its money is now added from Cheshbon's daily notes, so Cheshbon has to be set to write one note per day. A week that has only a weekly note, which runs Monday to Sunday, shows no figures and says so.
+- **What is missing says so**: each half of the card says over how many of the seven days it is, and a number that is absent or cannot be read is shown as no data instead of 0. Cheshbon is also late when its newest daily note is older than the day before yesterday.
+
+### Added
+
+- **More of your week**: the total screen time, the unlocks, the notifications and the focus minutes of the week, and what each category spent, with its share.
+
 ## [0.37.0] - 2026-12-23
 
 ### Changed
