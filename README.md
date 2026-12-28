@@ -136,7 +136,7 @@ Run **Show performance report** from the command palette to see how Dromos behav
 - The grant day of the newest title each device has shown is kept the same way, under `dromos:titles-seen`, so the line of a new title shows once on each device.
 - Whether **Your week** was left open on each device is kept the same way, under `dromos:home-week-open`.
 - The notes of a to-do created by **Send to Habitica** hold the campaign's title and a link, **Open in Obsidian** (in the language of the settings), to an `obsidian://` address made of your vault's name and the note's path. It is a Markdown link because Habitica makes only web and mail addresses clickable on their own; tasks sent before 0.12.1 hold the bare address, which Habitica shows as plain text. They go to your own Habitica account, so anyone who can read that account can read them.
-- Quests and campaign progress are kept in memory for the session only. Dromos writes into your notes in these places: the `habitica_id` of a project task or habit when you select **Send to Habitica** or pick a to-do with **Link existing**, or **Send again**, which replaces it only while it is still the id Habitica no longer has; the derived fields of `Character.md` (`level`, `total_xp`, `xp_to_next`, `stats`, `game_start`, `last_sync`, `updated_by`), and its `title` when you choose one of the titles of `Titles.md`; the derived fields of each skill note (`unlocked`, `unlocked_on`, `level`, `xp`, `xp_to_next`); new rows at the end of the monthly ledger note; and new rows of `Purse.md`, one for each purchase and each level bonus. The rebuild command can also create `Character.md` when it is missing. It never writes in `Briefing.md`, `Rules.md`, `Shop.md`, `Titles.md`, `research` or `study-session` notes, nor in the `kairos-day` and `cheshbon-spending-note` notes of **Your week**, which it only reads. Obsidian rewrites the frontmatter of a note when Dromos saves it, so comments inside the YAML may be lost.
+- Quests and campaign progress are kept in memory for the session only. Dromos writes into your notes in these places: the `habitica_id` of a project task, or of a habit of a project or an area, when you select **Send to Habitica** or pick a to-do with **Link existing**, or **Send again**, which replaces it only while it is still the id Habitica no longer has; the derived fields of `Character.md` (`level`, `total_xp`, `xp_to_next`, `stats`, `game_start`, `last_sync`, `updated_by`), and its `title` when you choose one of the titles of `Titles.md`; the derived fields of each skill note (`unlocked`, `unlocked_on`, `level`, `xp`, `xp_to_next`); new rows at the end of this device's ledger note of the month; new rows of `Purse.md`, one for each purchase and each level bonus; `status`, `started`, `finished` and `habitica_id` of a `book` note when you start and finish reading it; and `finished` of a `resource` note when you mark it as read, watched or listened to. **Repair the ledger** also removes broken lines from the ledger notes, once you confirm. The rebuild command can also create `Character.md` when it is missing. It never writes in `Briefing.md`, `Rules.md`, `Shop.md`, `Titles.md`, `research` or `study-session` notes, nor in the `kairos-day` and `cheshbon-spending-note` notes of **Your week**, which it only reads. Obsidian rewrites the frontmatter of a note when Dromos saves it, so comments inside the YAML may be lost.
 
 ## Principles
 
@@ -156,6 +156,14 @@ Run **Show performance report** from the command palette to see how Dromos behav
 | M3 Skills and XP | Six stats, ledger, level curves, earned skills with ranks, campaign habits, level-up banner, `Rules.md`, rebuild command |
 | M4 The guide | Daily briefing written by the scribe, shown in the view |
 | M5 Polish | Android pass, BRAT releases, docs |
+| M6 Calm RPG interface | A look of its own, accessible, in the light and dark themes |
+| M7 Library | Papyrus scrolls for the books of the vault, by shelf and state, sealed with their reflection |
+| M8 The archive | Resources saved to read, watch or listen to, sealed with what they left you |
+| M9 Chronicle | XP history: every week, the days of a week and where the XP went |
+| M10 Shop | Habitica rewards and Esdras's offers bought with Habitica gold, and a gold bonus for each level |
+| M11 The stages of life | The character grows by stages, from runner to sage, on the plaque and on the road, with an object for each skill |
+| M13 Version 1 (in progress) | Dromos 1.0.0: a ledger that is safe across devices, two weeks without errors, docs up to date |
+| M12 Your week and the letter (planned for 1.1) | Esdras's weekly letter, and **Your week** with all seven days |
 
 ## Development
 
