@@ -25,18 +25,22 @@ export interface QuestListProps {
 	readonly onPlayYesterday?: (row: QuestPanelRowView) => void;
 	/** Ticks a subtask of the quest with this id, or takes its tick back. */
 	readonly onTick?: (questId: string, item: TickableSubtask) => void;
+	/** Opens the card of the quest with this id. */
+	readonly onOpen?: (questId: string) => void;
+	/** Opens the card of a new quest. */
+	readonly onCreate?: () => void;
 	/** What came of the last one. */
 	readonly outcome?: PlayMessage | null;
 	readonly onUndo?: (play: PlayUndo['play']) => void;
 }
 
-export function QuestList({ view, onToggleMore, onToggleSubtasks, onFilter, onPlay, onPlayYesterday, onTick, outcome = null, onUndo }: QuestListProps) {
+export function QuestList({ view, onToggleMore, onToggleSubtasks, onFilter, onPlay, onPlayYesterday, onTick, onOpen, onCreate, outcome = null, onUndo }: QuestListProps) {
 	const t = useT();
 	const undo = outcome?.undo ?? null;
 	const items = (rows: readonly QuestPanelRowView[], play?: (row: QuestPanelRowView) => void) => (
 		<ul className="dromos-quest-items">
 			{rows.map((row) => (
-				<QuestItem key={row.id} row={row} onToggleSubtasks={() => onToggleSubtasks?.(row.id)} onPlay={play && (() => play(row))} onTick={onTick && ((item) => onTick(row.id, item))} />
+				<QuestItem key={row.id} row={row} onToggleSubtasks={() => onToggleSubtasks?.(row.id)} onPlay={play && (() => play(row))} onOpen={onOpen && (() => onOpen(row.id))} onTick={onTick && ((item) => onTick(row.id, item))} />
 			))}
 		</ul>
 	);
@@ -80,6 +84,11 @@ export function QuestList({ view, onToggleMore, onToggleSubtasks, onFilter, onPl
 						{view.more ? <ListToggle view={view.more} onToggle={onToggleMore} /> : null}
 					</>
 				)}
+				{onCreate ? (
+					<button type="button" className="dromos-quest-new" aria-haspopup="dialog" onClick={onCreate}>
+						{t('quests.open.new')}
+					</button>
+				) : null}
 			</div>
 			<div className="dromos-quest-note">
 				<span role="status">{outcome?.text}</span>

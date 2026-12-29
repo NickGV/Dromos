@@ -156,3 +156,17 @@ describe('QuestList: complete, tick and take back (H3 S12)', () => {
 		expect(html).toContain('<div class="dromos-quest-note"><span role="status"></span></div>');
 	});
 });
+
+describe('QuestList: open and create (H3 S12)', () => {
+	const view = questPanelView(questListView([aQuest('d1', { title: 'Read' })], TODAY, en), en);
+
+	it('opens a quest from its title and makes a new one from the foot of the panel, also with no quests', () => {
+		const markup = renderToStaticMarkup(<QuestList view={view} onOpen={() => undefined} onCreate={() => undefined} />);
+		expect(markup).toContain('<button type="button" class="dromos-quest-open" aria-haspopup="dialog">Read</button>');
+		expect(markup).toContain('<button type="button" class="dromos-quest-new" aria-haspopup="dialog">New quest</button></div>');
+
+		const empty = renderToStaticMarkup(<QuestList view={questPanelView(questListView([], TODAY, en), en)} onCreate={() => undefined} />);
+		expect(empty).toContain('dromos-quest-new');
+		expect(renderToStaticMarkup(<QuestList view={view} />)).not.toContain('dromos-quest-new');
+	});
+});

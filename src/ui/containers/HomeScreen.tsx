@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import type { BriefingState, CharacterState, ChooseTitle, GameEvent, GameSnapshot, HomeSnapshot, LoadAvatar, LoadHome, LoadSceneArt, LoadTitles, LoadWeekReport, PlayOutcome, PlayTask, QuestSnapshot, RequestBriefing, StageStanding, SyncGame, SyncQuests, TitlesReading } from '../../application';
+import type { BriefingState, CharacterState, ChooseTitle, EditTask, GameEvent, GameSnapshot, HomeSnapshot, LoadAvatar, LoadHome, LoadSceneArt, LoadTitles, LoadWeekReport, PlayTask, QuestSnapshot, RequestBriefing, StageStanding, SyncGame, SyncQuests, TitlesReading } from '../../application';
 import { addDays, type WeekReport } from '../../domain';
 import type { Language, Translator } from '../../i18n';
 import type { Clock, DeviceStore, PaintingReporter, TaskPlay, WorkReporter } from '../../ports';
@@ -36,7 +36,7 @@ import { ceremonyView, gameNotices } from '../presenters/levelUpView';
 import { FIRST_AVATAR, type AvatarView } from '../presenters/avatar';
 import { avatarView } from '../presenters/avatarView';
 import { plaqueSkillsView } from '../presenters/plaqueSkillsView';
-import { playMessage } from '../presenters/playMessage';
+import { playMessage, type PlayMessage } from '../presenters/playMessage';
 import { questListView, questPanelView, type QuestFilter } from '../presenters/questListView';
 import { toggled } from '../presenters/toggled';
 import { heldProgress, visitCardView, type VisitDelta } from '../presenters/sinceVisitView';
@@ -56,7 +56,8 @@ import { noteSeen, settleVisit, storedLastSeen } from './lastVisit';
 import { LibraryPanel, type CardModal, type LibraryDeps } from './LibraryPanel';
 import { ReadingDeskPanel } from './ReadingDeskPanel';
 import { ShopPanel, type ShopDeps } from './ShopPanel';
-import { playOf, tickOf } from './questActions';
+import { playOf, skillChoices, tickOf } from './questActions';
+import { QuestCardForm } from './QuestCardForm';
 import type { OpenCard } from './shopActions';
 import { markTitlesSeen, newTitleNotice } from './titlesNotice';
 import { storedWeekOpen, toggleWeek } from './weekFold';
@@ -68,6 +69,10 @@ export interface HomeScreenDeps {
 	readonly syncQuests: Pick<SyncQuests, 'execute'>;
 	/** Completes, ticks and takes back from the quest list (H3 S12). Never rejects. */
 	readonly playTask: Pick<PlayTask, 'execute' | 'isBusy' | 'isAhead'>;
+	/** What the card of a quest reads and writes (H3 S12). Never rejects. */
+	readonly editTask: Pick<EditTask, 'find' | 'create' | 'save' | 'remove'>;
+	/** A new random id, for a quest that is about to be written. */
+	readonly newId: () => string;
 	/** The game sync: the progress, the unlocks and what is new. Never rejects. */
 	readonly syncGame: Pick<SyncGame, 'execute'>;
 	/** The session's game state right now; reads `syncing` as soon as `syncGame.execute()` returns. */
@@ -226,7 +231,9 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 	const [openMissions, setOpenMissions] = useState<ReadonlySet<string>>(() => new Set());
 	const [questFilter, setQuestFilter] = useState<QuestFilter>('all');
 	// What came of the last quest touched (H3 S12).
-	const [lastPlay, setLastPlay] = useState<PlayOutcome | null>(null);
+	const [questLine, setQuestLine] = useState<PlayMessage | null>(null);
+	// The card of a quest while it is open.
+	const questCard = useRef<CardModal | null>(null);
 	const [touchedQuest, setTouchedQuest] = useState<string>();
 	const [readMark, setReadMark] = useState<unknown>(() => storedLetterMark(deps.deviceStore));
 	// The campaign cards of home fold to one row; the ones left open are remembered on this device (home-fit S1).
@@ -418,7 +425,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 			const outcome = await pending;
 			if (!mounted.current) return;
 			setQuests(deps.questSnapshot());
-			setLastPlay(outcome);
+			setQuestLine(playMessage(outcome, deps.translator()));
 			if (deps.playTask.isBusy()) return;
 			await refresh();
 			// A sync that was already on its way may have brought the game of before.
@@ -441,6 +448,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 			// Closing the view closes the stage card and the titles card left open over the workspace.
 			stagesCard.current?.close();
 			titlesCard.current?.close();
+			questCard.current?.close();
 		};
 	}, [refresh]);
 
@@ -459,6 +467,40 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 			}),
 		[quests.quests, quests.yesterday, today, t, game.questPrices, questsExpanded, openMissions, questFilter, touchedQuest],
 	);
+	// `null` opens the card of a new quest. The focus goes back to what opened it, which a quest just deleted takes with it.
+	const openQuest = (questId: string | null): void => {
+		const task = questId === null ? null : deps.editTask.find(questId);
+		if (questCard.current || (questId !== null && task === null)) return;
+		const opener = frame.current?.ownerDocument.activeElement;
+		const say = (text: string): void => {
+			if (mounted.current) setQuestLine({ text, undo: null });
+		};
+		questCard.current = deps.openCard({
+			label: t(task ? 'questCard.edit' : 'questCard.new'),
+			lang: language,
+			className: 'dromos-confirm-modal',
+			content: (
+				<I18nProvider t={t}>
+					<QuestCardForm
+						editTask={deps.editTask}
+						quest={task ? { task } : { newId: deps.newId() }}
+						skills={skillChoices(game.skills, task?.skills ?? [])}
+						today={today}
+						onDone={(text) => {
+							say(text);
+							questCard.current?.close();
+							if (mounted.current) void refresh();
+						}}
+						onUnsaved={say}
+					/>
+				</I18nProvider>
+			),
+			onClose: () => {
+				questCard.current = null;
+				if (opener?.instanceOf(HTMLElement) && opener.isConnected) opener.focus({ preventScroll: true });
+			},
+		});
+	};
 	const chronicle = useMemo(() => (home ? chronicleView(game.deeds, today, t, { expanded: chronicleExpanded }) : null), [home, game.deeds, today, t, chronicleExpanded]);
 	const weekCard = useMemo(() => (home ? weekReportView(week, today, t) : null), [home, week, today, t]);
 	// The time of day the scene shows, and with it the landscape's painting (landscape-art S4).
@@ -633,7 +675,9 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 								onPlay={(row) => void play(playOf(row, today))}
 								onPlayYesterday={(row) => void play(playOf(row, addDays(today, -1)))}
 								onTick={(questId, item) => void play(tickOf(questId, item))}
-								outcome={lastPlay && playMessage(lastPlay, t)}
+								outcome={questLine}
+								onOpen={(questId) => openQuest(questId)}
+								onCreate={() => openQuest(null)}
 								onUndo={(undo) => void play(undo)}
 							/>
 						) : null}

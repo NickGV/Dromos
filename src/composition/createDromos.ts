@@ -23,7 +23,7 @@ import {
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyWare, CampaignState, CheckServer, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PendingPlays, PlayTask, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, SendTask, ServedGame, StartReading, SyncCampaigns, SyncGame, SyncQuests, ToldLevels } from '../application';
+import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyWare, CampaignState, CheckServer, ChooseTitle, EditTask, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PendingPlays, PlayTask, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, SendTask, ServedGame, StartReading, SyncCampaigns, SyncGame, SyncQuests, ToldLevels } from '../application';
 import type { Settings } from '../ports';
 import { VIEW_TYPE_DROMOS, type ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
@@ -192,6 +192,8 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			loadHome: timedMethod(new LoadHome({ characters, briefings: new VaultBriefingRepository(plugin.app, vaultFolder), game, state }), 'execute', 'loadHome', perfLog, now),
 			syncQuests: timedMethod(syncQuests, 'execute', 'syncQuests', perfLog, now),
 			playTask: new PlayTask({ server, game, plays, quests: syncQuests, newKey: newId }),
+			editTask: new EditTask({ server, game }),
+			newId,
 			syncGame: timedMethod(syncGame, 'execute', 'syncGame', perfLog, now),
 			gameSnapshot: () => gameState.snapshot(),
 			// The figure on the plaque and the road (M11 S1) and the stage card it opens (stage-card S1): the last game known and the notes, no request.

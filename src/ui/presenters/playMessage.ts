@@ -1,4 +1,4 @@
-import type { PlayOutcome } from '../../application';
+import type { FailedStatus, PlayOutcome } from '../../application';
 import { plural, type Translator } from '../../i18n';
 import { waitText } from './syncBanner';
 
@@ -33,13 +33,18 @@ export function playMessage(outcome: PlayOutcome, t: Translator): PlayMessage | 
 
 function reasonText(outcome: Exclude<PlayOutcome, { readonly kind: 'played' }>, t: Translator): string {
 	if (outcome.kind === 'refused') return t(outcome.reason === 'gone' ? 'quests.play.gone' : 'quests.play.dayClosed');
-	switch (outcome.status.kind) {
+	return failureText(outcome.status, t);
+}
+
+/** Why the server did not do something, to go after a colon. */
+export function failureText(status: FailedStatus, t: Translator): string {
+	switch (status.kind) {
 		case 'offline':
 			return t('quests.play.offline');
 		case 'unauthorized':
 			return t('quests.play.unauthorized');
 		case 'rate-limited':
-			return t('quests.play.rateLimited', { wait: waitText(outcome.status.retryAfterSeconds, t) });
+			return t('quests.play.rateLimited', { wait: waitText(status.retryAfterSeconds, t) });
 		case 'error':
 			return t('quests.play.error');
 	}

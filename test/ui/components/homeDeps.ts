@@ -60,6 +60,8 @@ export function homeDeps(
 		loadHome: { execute: never },
 		syncQuests: { execute: never },
 		playTask: { execute: never, isBusy: () => false, isAhead: () => false },
+		editTask: { find: () => null, create: never, save: never, remove: never },
+		newId: () => 'new-id',
 		syncGame: { execute: never },
 		loadAvatar: { read: never },
 		loadTitles: { execute: never },
