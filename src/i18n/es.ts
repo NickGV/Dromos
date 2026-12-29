@@ -578,6 +578,13 @@ export const es = {
 	'settings.serverCheck.checking': 'Comprobando…',
 	'settings.folder.name': 'Carpeta de Dromos',
 	'settings.folder.desc': 'Carpeta de la bóveda que contiene Character.md.',
+	'settings.copy.name': 'Copia en la bóveda',
+	'settings.copy.desc': 'Escribe tu progreso en las notas de la bóveda: el registro, la bolsa, Character.md y las habilidades. Actívala en un solo dispositivo.',
+	'settings.copy.last': 'Última copia: {ago}.',
+	'settings.copy.failed': 'El último intento no pudo escribir todo; la próxima sincronización lo intenta de nuevo.',
+	'settings.copy.copying': 'Copiando…',
+	'settings.copy.noHistory': 'No se activó: la partida de tu servidor no llega tan atrás como el registro de tu bóveda, y la copia escribiría encima de tu progreso. Importa primero tu historial.',
+	'settings.copy.noAnswer': 'No se activó: tu servidor no respondió. Inténtalo de nuevo cuando la conexión funcione.',
 	'settings.stale.name': 'Días para marcar una campaña como detenida',
 	'settings.stale.desc':
 		'Días sin completar ninguna tarea antes de marcar una campaña activa como detenida. Cada campaña puede fijar el suyo con stale_after_days.',

@@ -119,11 +119,14 @@ describe('characterProjectionChanged', () => {
 		expect(characterProjectionChanged(frontmatter, { ...CHARACTER, stats: { ...CHARACTER.stats, sabiduria: 1 } })).toBe(true);
 	});
 
-	it('is true when game_start differs or is missing', () => {
+	it('keeps the day the game began that the note has, and is true when it has none', () => {
 		const frontmatter: Record<string, unknown> = NOTE();
 		applyCharacterProjection(frontmatter, CHARACTER);
+		const later = { ...CHARACTER, gameStart: '2026-11-02' };
 
-		expect(characterProjectionChanged(frontmatter, { ...CHARACTER, gameStart: '2026-11-02' })).toBe(true);
+		expect(characterProjectionChanged(frontmatter, later)).toBe(false);
+		applyCharacterProjection(frontmatter, later);
+		expect(frontmatter.game_start).toBe('2026-11-01');
 		expect(characterProjectionChanged({ ...frontmatter, game_start: undefined }, CHARACTER)).toBe(true);
 	});
 

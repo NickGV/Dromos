@@ -10,6 +10,7 @@ export * from './VaultBookRepository';
 export * from './VaultBriefingRepository';
 export * from './VaultCharacterRepository';
 export * from './VaultCampaignRepository';
+export * from './VaultGameCopy';
 export * from './VaultLedgerRepository';
 export * from './VaultPaintingSource';
 export * from './VaultRulesRepository';

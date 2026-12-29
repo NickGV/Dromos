@@ -31,6 +31,7 @@ function setup(options: Options = {}) {
 	const skills = new InMemorySkillRepository(options.skills ?? [lector()]);
 	const rules = new InMemoryRulesRepository(options.rules);
 	const settings = Object.assign(served.settings, { configured: true });
+	const copy = { execute: vi.fn(() => Promise.resolve()) };
 	/** Obsidian opened again on this device. */
 	const reopen = () => {
 		const state = new GameState();
@@ -42,12 +43,13 @@ function setup(options: Options = {}) {
 			rules,
 			told: new ToldLevels(store, () => settings.account),
 			clock: served.clock,
+			copy,
 			state,
 			isConfigured: () => settings.configured,
 		});
 		return { state, sync };
 	};
-	return { ...served, store, skills, rules, settings, ...reopen(), reopen };
+	return { ...served, store, skills, rules, settings, copy, ...reopen(), reopen };
 }
 
 /** What the game becomes when somebody plays elsewhere. */
@@ -60,6 +62,21 @@ const kinds = (events: readonly { readonly kind: string }[]) => events.map(({ ki
 describe('SyncGame: the game of the server (H3 S6)', () => {
 	it('starts idle with nothing', () => {
 		expect(setup().state.snapshot()).toEqual({ status: { kind: 'idle' }, lastSyncedAt: null, version: null, character: null, skills: null, events: [], invalidSkills: [], invalidRules: null });
+	});
+
+	it('starts the copy in the notes once the game is known, without waiting for it, and not when there is no game', async () => {
+		const { sync, copy, state, server } = setup();
+		const seen: unknown[] = [];
+		copy.execute.mockImplementation(() => {
+			seen.push(state.snapshot().version);
+			return new Promise(() => undefined);
+		});
+
+		await sync.execute();
+		server.failure = new GameServerError('offline');
+		await sync.execute();
+
+		expect(seen).toEqual([1]);
 	});
 
 	it('reads the state and the last year of the ledger once, and tells nothing when nothing differs', async () => {

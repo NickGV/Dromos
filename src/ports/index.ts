@@ -11,6 +11,7 @@ export * from './CharacterRepository';
 export * from './GameMemory';
 export * from './GameServer';
 export * from './GameServerError';
+export * from './GameCopy';
 export * from './LedgerRepository';
 export * from './OfferRepository';
 export * from './PaintingReporter';

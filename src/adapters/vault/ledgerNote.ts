@@ -1,4 +1,4 @@
-import type { LedgerRow, LedgerSource, XpKind } from '../../domain';
+import { uniqueRows, type LedgerRow, type LedgerSource, type XpKind } from '../../domain';
 import { oneOf } from './frontmatterFields';
 import { frontmatterEnd, splitCells, tableCell } from './markdownTable';
 
@@ -28,6 +28,9 @@ export interface LedgerNoteName {
 	readonly month: string;
 	readonly device: string | null;
 }
+
+/** What the name of the server's notes says in the place of the device: `YYYY-MM.server.md` (H3 S14). */
+export const SERVER_LEDGER = 'server';
 
 const NOTE_NAME = /^(\d{4}-\d{2})(?:\.([A-Za-z0-9_-]+))?\.md$/;
 
@@ -98,9 +101,20 @@ export function formatLedgerRow(row: LedgerRow): string {
 	return `| ${row.date} | ${tableCell(row.habiticaId)} | ${task} | ${row.kind} | ${tableCell(row.skill ?? '')} | ${row.xp} | ${row.source} | ${row.n} |`;
 }
 
-/** The note of one month: frontmatter and an empty table. */
-export function newLedgerNote(month: string, created: string): string {
-	return `---\ntype: dromos-ledger\ncreated: ${created}\nmonth: ${month}\n---\n\n# Ledger ${month}\n\n${HEADER}\n${SEPARATOR}\n`;
+/** The note of one month: frontmatter, what `about` says under the title, and an empty table. */
+export function newLedgerNote(month: string, created: string, about = ''): string {
+	return `---\ntype: dromos-ledger\ncreated: ${created}\nmonth: ${month}\n---\n\n# Ledger ${month}\n\n${about === '' ? '' : `${about}\n\n`}${HEADER}\n${SEPARATOR}\n`;
+}
+
+/** The server's note of one month. */
+export function newServerLedgerNote(month: string, created: string): string {
+	return newLedgerNote(month, created, 'A copy of the game on your server. Dromos adds rows to it and reads none back.');
+}
+
+/** The note with the `rows` its table lacks, by what tells a row from another (`uniqueRows`) and not by its text: a renamed task is not a new row. */
+export function withMissingRows(text: string, rows: readonly LedgerRow[]): string {
+	const written = parseLedgerNote(text).rows;
+	return appendLedgerRows(text, uniqueRows([...written, ...rows]).filter((row) => !written.includes(row)));
 }
 
 /**

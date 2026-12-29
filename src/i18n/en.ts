@@ -577,6 +577,13 @@ export const en: Readonly<Record<MessageKey, string>> = {
 	'settings.serverCheck.checking': 'Checking…',
 	'settings.folder.name': 'Dromos folder',
 	'settings.folder.desc': 'Vault folder that holds Character.md.',
+	'settings.copy.name': 'Copy in the vault',
+	'settings.copy.desc': 'Writes your progress into the notes of the vault: the ledger, the purse, Character.md and the skills. Turn it on in one device only.',
+	'settings.copy.last': 'Last copy: {ago}.',
+	'settings.copy.failed': 'The last try could not write everything; the next sync tries again.',
+	'settings.copy.copying': 'Copying…',
+	'settings.copy.noHistory': 'Not turned on: the game on your server does not go back as far as the ledger of your vault, and the copy would write over your progress. Import your history first.',
+	'settings.copy.noAnswer': 'Not turned on: your server did not answer. Try again when the connection works.',
 	'settings.stale.name': 'Days before a campaign counts as stalled',
 	'settings.stale.desc':
 		'Days without a completed task before an active campaign is marked as stalled. Each campaign can set its own with stale_after_days.',

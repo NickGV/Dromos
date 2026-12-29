@@ -83,6 +83,6 @@ function questPrices({ tasks, rules }: ServerState, names: ReadonlyMap<string, s
 	);
 }
 
-function ledgerRow({ day, taskId, title, kind, skill, xp, source, n }: ServerLedgerRow): LedgerRow {
+export function ledgerRow({ day, taskId, title, kind, skill, xp, source, n }: ServerLedgerRow): LedgerRow {
 	return { date: day, habiticaId: taskId, task: title, kind, skill, xp, source, n };
 }

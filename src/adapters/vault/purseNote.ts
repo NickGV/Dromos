@@ -46,6 +46,17 @@ export function appendPurseEntries(text: string, entries: readonly PurseEntry[])
 	return appendTableRows(text, findTable(text, COLUMNS), COLUMNS, entries.map(formatPurseEntry));
 }
 
+/** The note with the `entries` its table lacks. Two that are equal are two: the same thing can be bought twice in a day. */
+export function withMissingEntries(text: string, entries: readonly PurseEntry[]): string {
+	const written = parsePurseNote(text).entries.map(formatPurseEntry);
+	const missing = entries.filter((entry) => {
+		const at = written.indexOf(formatPurseEntry(entry));
+		if (at !== -1) written.splice(at, 1);
+		return at === -1;
+	});
+	return appendPurseEntries(text, missing);
+}
+
 function formatPurseEntry({ date, kind, what, gold, level, offer }: PurseEntry): string {
 	return tableLine([date, kind, what, String(gold), level === null ? '' : String(level), offer ?? '']);
 }

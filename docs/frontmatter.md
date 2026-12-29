@@ -13,7 +13,7 @@ Every note Dromos uses is plain Markdown with YAML frontmatter. A missing or wro
 | `README.md` of a project | [Project](#project) |
 | A research and its sessions | [Research](#research) |
 | A book, `type: book` | [Book](#book) |
-| `Ledger/YYYY-MM.<device>.md` | [Ledger](#ledger) |
+| `Ledger/YYYY-MM.server.md` | [Ledger](#ledger) |
 | `Briefing.md` | [Briefing](#briefing) |
 | `Rules.md` | [Changing the rules](../README.md#changing-the-rules) |
 
@@ -35,7 +35,7 @@ title: Corredor
 | `name`, `title` | You | Shown on the card |
 | `level`, `total_xp`, `xp_to_next` | Dromos | Derived from the ledger |
 | `stats` | Dromos | `fuerza`, `vitalidad`, `inteligencia`, `sabiduria`, `espiritu`, `disciplina` |
-| `game_start` | Dromos | The day of the first sync; nothing before it counts |
+| `game_start` | Dromos | The day the game began. Written once, when the note has none |
 | `last_sync` | Dromos | The last sync that changed something, not the last sync that ran |
 | `updated_by` | Dromos | `dromos` |
 
@@ -184,12 +184,20 @@ The book card shows what you wrote in each section, read-only and rendered as th
 
 ## Ledger
 
-`<folder>/Ledger/YYYY-MM.<device>.md`, one note a month for each device, for example `2026-12.phone-k3x9.md`. Dromos adds rows, and every level comes from them.
+The ledger lives on your server. The notes in `<folder>/Ledger/` are for reading it in the vault, and for the agents that read the vault: Dromos takes nothing from them.
 
-- **Each device writes only its own notes.** Its name is made once, the first time it writes the ledger: `desktop`, `phone` or `tablet`, a dash and four characters (`0-9`, `a-z`). It is kept on that device only, never in `data.json` or a note, because Obsidian Sync shares those and every device would take the same name. Before this, every device appended to one note a month, and Sync merged their simultaneous edits as text: dates grew a digit (`2026-12-099`) and rows fused on one line.
-- **Dromos reads all of them as one table.** Every note of the folder named `YYYY-MM.md` or `YYYY-MM.<device>.md` is read: by month, then the old shared `YYYY-MM.md`, then the devices by name. The same order on every device keeps repeats and levels the same everywhere.
-- **The old `YYYY-MM.md` notes** are still read and never written again.
-- **Repeats.** When it writes to its note, Dromos also removes any row of that table that repeats an earlier row cell for cell, keeping the first copy. A row repeated across notes counts once.
+- **`YYYY-MM.server.md`**, one note a month, is the copy of the game of your server. Dromos writes it only on the device where **Settings → Dromos → Copy in the vault** is on.
+- **`YYYY-MM.md` and `YYYY-MM.<device>.md`** are the notes of before the server. Dromos never touches them. Their rows came to the server with the import and are not repeated in the copy, so every note of the folder read together is the whole ledger.
+
+### Copy in the vault
+
+It is off until you turn it on, and it is of one device: turn it on in one only, or two would write the same notes at once. After each sync it adds what the notes lack, and never edits nor removes what somebody wrote:
+
+- the rows of the last year that are not in `YYYY-MM.server.md`;
+- the purchases and the level bonuses that are not in `Purse.md`. The gold of tasks, streaks and habits stays on the server, so the rows of the note do not add up to your gold;
+- the derived fields of `Character.md` and of the notes in `Skills/`.
+
+It is not turned on when the game of your server does not go back as far as the ledger in the vault: that server did not import your history, and the copy would write its progress over yours. Without a `Character.md` in the folder of the settings it writes nothing.
 
 | Column | Meaning |
 |---|---|
@@ -202,11 +210,7 @@ The book card shows what you wrote in each section, read-only and rendered as th
 | `source` | `complete`, `revert` or `streak` |
 | `n` | Which completion of that task this is |
 
-Do not edit rows by hand: a damaged row is listed as unreadable, and Dromos may add that change again. A row repeated exactly counts once, in the same note or in two. So do two rows of a to-do with the same task, source, `n` and skill but different dates, which a device that was out of date can write; only the first counts.
-
-### Repair the ledger
-
-The command **Repair the ledger** cleans the damage of the old shared notes. It looks at every unreadable line of every ledger note and lists the ones that only hold copies of rows the ledger already reads. For each Habitica id in the line, the cells from that id up to the next id (or the end of the line) must have a readable twin in any note: a row with the same id, dated on the first `YYYY-MM-DD` the line holds, whose `kind`, `skill` (an empty cell when it has none) and `xp` appear in those cells, and whose `source` appears followed by its `n`. That covers a date with an extra digit and two complete rows fused on one line. A window shows how many lines would go from each note and how many unreadable lines stay; only **Remove** changes anything, and it removes exactly those lines, after checking them again as it writes: a line whose twin has gone by then stays. It never touches a readable row, the frontmatter or the text around the table. A line with no id, a fragment with no source cell, or a row with no readable twin (a streak bonus, an uncheck, or another skill's row) stays for you to fix.
+A row of the copy that is damaged is written again under the table, and the damaged one stays. In the notes of before the server a change can be written twice: rows with the same task, source, `n` and skill (and date, for a daily) are one, and only the first counts.
 
 ## Briefing
 
