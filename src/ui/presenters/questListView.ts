@@ -1,6 +1,6 @@
 import type { HabitToScore, QuestPrice, SkillRef } from '../../application';
 import { isMission, type Checklist, type Quest } from '../../domain';
-import type { Translator } from '../../i18n';
+import { plural, type Translator } from '../../i18n';
 import { limitRows, type ListToggleView } from './listLimit';
 import { subtasksView, type SubtasksView } from './missionView';
 import { signed } from './playMessage';
@@ -106,6 +106,8 @@ export interface QuestPanelView {
 	readonly filters?: QuestFiltersView;
 	/** What was left from yesterday and can still be marked (H3 S12); absent when there is nothing. */
 	readonly yesterday?: { readonly title: string; readonly note: string; readonly rows: readonly QuestPanelRowView[] };
+	/** "2 changes wait for your server" (H3 S13); absent when none does. */
+	readonly waiting?: string;
 	/** The habits, in the place of the rows, while their filter is chosen (H3 S12). */
 	readonly habits?: readonly HabitRowView[];
 	/** "No quests of this kind today", only when the chosen filter leaves no row. */
@@ -147,12 +149,14 @@ export interface QuestPanelOptions {
 	readonly yesterday?: QuestListView;
 	/** The habits, which are of no day: they show only under their own filter (H3 S12). */
 	readonly habits?: readonly HabitToScore[];
+	/** How many changes made here the server does not know yet (H3 S13). */
+	readonly waiting?: number;
 	/** The id of the habit whose score is on its way. */
 	readonly scoring?: string | null;
 }
 
 export function questPanelView(list: QuestListView, t: Translator, options: QuestPanelOptions = {}): QuestPanelView {
-	const { expanded = false, openMissions = new Set<string>(), touched, yesterday, habits = [], scoring = null } = options;
+	const { expanded = false, openMissions = new Set<string>(), touched, yesterday, habits = [], scoring = null, waiting = 0 } = options;
 	const filter = options.filter === 'habits' && habits.length === 0 ? 'all' : (options.filter ?? 'all');
 	const entries: QuestEntry[] = [...list.dailies.map((quest) => ({ quest, kind: 'quests.kind.daily' as const })), ...list.todos.map((quest) => ({ quest, kind: 'quests.kind.todo' as const }))];
 	const filtered = entries.filter((entry) => kept(entry, filter)).map((entry) => panelRow(entry.quest, entry.kind, t, openMissions.has(entry.quest.id)));
@@ -164,6 +168,7 @@ export function questPanelView(list: QuestListView, t: Translator, options: Ques
 		rows,
 		...(more ? { more } : {}),
 		...(hasQuests || habits.length > 0 ? { filters: filtersView(entries, habits.length, filter, t) } : {}),
+		...(waiting > 0 ? { waiting: plural(t, 'quests.waiting', waiting) } : {}),
 		...(showsHabits ? { habits: habits.map((habit) => habitRow(habit, habit.id === scoring, t)) } : {}),
 		...(hasQuests && !showsHabits && filtered.length === 0 ? { filteredEmptyText: t('quests.filter.empty') } : {}),
 		...(yesterday && yesterday.dailies.length > 0 ? { yesterday: { title: t('quests.yesterday.title'), note: t('quests.yesterday.note'), rows: yesterday.dailies.map((row) => panelRow(row, 'quests.kind.daily', t, openMissions.has(row.id))) } } : {}),

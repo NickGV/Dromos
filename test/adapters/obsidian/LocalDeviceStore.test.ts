@@ -57,6 +57,25 @@ describe('LocalDeviceStore', () => {
 		}
 	});
 
+	it('gives the last value, not the one the storage still has, when it refused the last one', () => {
+		const app = new FakeApp();
+		const store = new LocalDeviceStore(app);
+		store.write('queue', ['a']);
+		const save = app.saveLocalStorage.bind(app);
+		app.saveLocalStorage = () => {
+			throw new Error('QuotaExceededError');
+		};
+
+		store.write('queue', ['a', 'b']);
+		expect(store.read('queue')).toEqual(['a', 'b']);
+		store.write('queue', null);
+		expect(store.read('queue')).toBeNull();
+
+		app.saveLocalStorage = save;
+		store.write('queue', ['c']);
+		expect(new LocalDeviceStore(app).read('queue')).toEqual(['c']);
+	});
+
 	it('keeps working from memory when the storage throws', () => {
 		const app = {
 			loadLocalStorage: (): unknown => {

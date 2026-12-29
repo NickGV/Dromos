@@ -47,7 +47,7 @@ describe('HomeScreen puts the character on the plaque right after the scene (S2)
 
 	// While offline the band above the scene says it (game-ui S10), so that case lives in screens.test.tsx.
 	it('keeps a quiet sync line after a sync, and a prominent one when the sync fails', () => {
-		const synced = renderToStaticMarkup(<HomeScreen deps={homeDeps({ quests: { quests: [], yesterday: [], habits: [], lastSyncedAt: new Date('2026-11-03T13:57:00Z'), status: { kind: 'synced' } } })} />);
+		const synced = renderToStaticMarkup(<HomeScreen deps={homeDeps({ quests: { quests: [], yesterday: [], habits: [], waiting: 0, lastSyncedAt: new Date('2026-11-03T13:57:00Z'), status: { kind: 'synced' } } })} />);
 		const failed = renderToStaticMarkup(<HomeScreen deps={homeDeps({ quests: { ...IDLE_QUESTS, status: { kind: 'error' } } })} />);
 		expect(firstSection(synced)).toMatch(/class="dromos-banner is-success"/);
 		expect(firstSection(failed)).toMatch(/class="dromos-banner is-error is-prominent"/);

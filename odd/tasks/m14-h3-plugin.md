@@ -35,7 +35,7 @@ Branch `feat/h3-plugin` from `develop`, in the worktree `../dromos-worktrees/m14
 | T3.3 | S1, S6-S9, S11 | The screens read the server; unlocks, rules and title go to it; the Shop reads and buys; Habitica out of the reads | inline, in slices on one branch; then an independent verifier (Risk item 3), together with T3.4 | written: `cbf7dbf`, `31783f5`, `4ea97e9`, `f165a57`, `ea1552b`, `fbd1eb7`; verified with T3.4 (L9) |
 | T3.4 | S1, S10 | Creating and linking on the server; the code of Habitica is deleted | inline | written: `d9b5ee0`, `cc7e5ab`; verified (L9) |
 | T3.5 | S12 | Actions on tasks: design on the phone, then the list | inline, in slices on `feat/h3-actions` | done: `3f396f0`, `43755c7`, `4c47205`, `167bbdc`, `095e9b2` (L10, L11) |
-| T3.6 | S13 | The queue without a connection | inline; then an independent verifier (Risk item 4) | pending |
+| T3.6 | S13 | The queue without a connection | inline, on `feat/h3-offline`; then an independent verifier (Risk item 4) | done: `2930aba`, `76162a8`, `eae6435` and the commit of L15; verified (L14, L15) |
 | T3.7 | S14 | The copy in the vault | to decide; Risk item 1 | pending |
 | T3.8 | S15, S16 | Texts, documents, fixtures and version 2.0.0 | inline | pending |
 
@@ -96,3 +96,30 @@ T3.3 and T3.4 leave `develop` without a working game between them only on the br
   - A new level is told by the ceremony that was already there: the game is read again when the last play has its answer.
   - Rewards are not here. Whether they are made and deleted in the Shop was asked to the user and is still open.
   - Checks: 2850 tests, types clean, lint with its 4 known warnings, build. In Chrome at 390px over the server in memory: write, change, reschedule, delete, score, a double tap, light and dark; nothing under 42px to touch and no page errors. Not tried in Obsidian itself yet.
+- **L12 (2026-12-29), T3.6 begun: how the queue works.** S13 says "actions on tasks", so everything of S12 waits: completing, undoing, ticking, scoring, and also writing, changing and deleting. Decided here, not said by the user:
+  - A write is kept on the device before it is sent and leaves it only when the server has answered. The device's store is the only copy: every step reads it again, so a plugin that was reloaded in the middle neither loses a write nor writes over the ones of the new one. Sent twice, the same key makes it one.
+  - One goes at a time, in order. A failure that says nothing of the write (no connection, a wrong key, too many requests, a server that cannot answer) stops the queue there and the rest wait. A refusal (gone, day closed, not allowed, not valid) drops that one, is told, and the next goes on. What was refused with nobody looking is kept until the home screen tells it.
+  - They go out before every question for the state, whichever screen asks it, and when the device is back online with the home screen open.
+  - Each belongs to its account: with another one in the settings it is neither shown nor sent, and waits for its own.
+  - The server takes a to-do only as of today. One done before midnight and sent after it would be refused and the work lost, so it goes again as done the day it arrives. A daily keeps its day: that is what "the day is closed" is for.
+  - A new subtask has its id from the device, so it can be ticked before the server knows it.
+  - Known and accepted: a write that makes the server fail every time (a fault of the server, not a refusal) would hold the ones behind it until the server is mended.
+- **L13 (2026-12-29), T3.6 written.** Risk: item 4 (what is sent, kept and shown at the same time). The tests of the queue were written before it and could only fail for its absence; the cases found later were seen to fail first.
+  - `TaskOutbox` sends, `DeviceWriteQueue` keeps, and `withWrites` lays what waits over the state. `PendingPlays` is gone: what was done and the state does not hold yet is laid over it in the same place. The server port has one door for all of it, `send`, in the place of three.
+  - The line under the list says "not sent yet", still with "Undo", and another says how many changes wait. Once they are out the first one goes away. A change that is refused with the home screen closed is told by a notice, or when the screen opens again.
+  - Found while writing it. A device whose storage is full went on reading the old value it still held: what was removed from the queue would have come back. It gives the last value for as long as Obsidian is open. And when the queue went out but the game could not be read after it, the list went on showing the old one: it is drawn again.
+  - Not in the queue: what is sent from a note (S10), which asks for a connection as before because the note needs the answer, and buying.
+  - In Chrome at 390px, with the real queue over the storage of the page: done and written without a connection, closed, opened again without one, back online, and refused later. No page errors.
+- **L14 (2026-12-29), T3.6 verified and corrected.** An independent verifier played the real queue, use cases and client against the code of `dromos-api` in memory, with its clock moved. S12 held, and S13 but for one case. Corrected in one batch, each after a failing test, and its probes were played again:
+  - A habit made and scored without a connection, sent the day after, lost its score: for the server it was made the day it arrived. The score counts as of the day it arrives, since a habit is of no day. A daily does not move to another day, so its completion is still dropped, and now it says why ("it counts from the day your server got it") and not that the day is closed.
+  - What the server had done but the game this device remembers did not hold yet lived only in memory: opened again before the game could be read, a quest that was done came back undone and a new one was missing, and could have been written twice. The queue keeps it on the device until the remembered game holds it.
+  - The same was let go by an answer that the device then did not keep, so the next failed sync took a completion back on the screen. It was already so in T3.5.
+  - A key that may only read dropped everything that waited. It says nothing of the writes, so they wait for the key to be mended. One made with such a key is refused at once, as before.
+  - A completion of a daily that is deleted after it could be moved to today. Never now.
+  - A subtask that is not there any more is told as such, and not as its task.
+  - Known and accepted: with the storage of the device full the queue lasts only while Obsidian is open; two copies of the plugin alive at once can tell the same refusal twice; a refusal told takes the place of the line that offered "Undo".
+- **L15 (2026-12-29), T3.6 checked again.** The same verifier played the corrections: L14 held, with one new blocker that the correction itself had brought. The answer to an old question could come after the answer to a later one, and then showed as undone a to-do that was done. An answer that is not of the latest question now gives way to the remembered game when that one is later (a test seen failing first); checked again, it holds. Known and accepted, besides L14:
+  - With a key that may play but not edit, an edit that waits holds what is behind it, and the screen does not say that it is the key. Only the check in the settings does.
+  - After the server is restored from a copy, its version goes back: something done just before can go on showing as done until the versions catch up or something else is written.
+  - A late answer of the account that was in the settings before can show its quests until the next sync. It was already so.
+

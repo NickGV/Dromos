@@ -37,7 +37,7 @@ function setup({ campaigns = [kairos()], areas: areaList = [], tasks = [OPEN], o
 	/** Obsidian opened again on this device. */
 	const reopen = () => {
 		const state = new CampaignState();
-		return { state, sync: new SyncCampaigns({ repository, areas, game: served.reopen(), clock: served.clock, state, isConfigured: () => settings.configured }) };
+		return { state, sync: new SyncCampaigns({ repository, areas, game: served.reopen().game, clock: served.clock, state, isConfigured: () => settings.configured }) };
 	};
 	return { ...served, settings, repository, areas, ...reopen(), reopen };
 }

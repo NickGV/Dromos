@@ -101,7 +101,7 @@ describe('LinkHabitToCampaign', () => {
 		await link.execute(PATH, 'Fuerza para la espalda');
 
 		expect(server.created).toEqual([
-			{ kind: 'daily', id: DAILY_ID, title: 'Fuerza para la espalda', notes: `Dromos · Salto\nlink:${PATH}`, tags: [], checklist: ['Plancha', 'Puente'], weekdays: [1, 3, 5] },
+			{ kind: 'daily', id: DAILY_ID, title: 'Fuerza para la espalda', notes: `Dromos · Salto\nlink:${PATH}`, tags: [], checklist: [{ title: 'Plancha' }, { title: 'Puente' }], weekdays: [1, 3, 5] },
 		]);
 	});
 
@@ -122,7 +122,7 @@ describe('LinkHabitToCampaign.resend: "Enviar de nuevo" (ADR-021)', () => {
 
 		expect(await link.resend(PATH, 'Caminar')).toEqual({ kind: 'linked', habiticaId: DAILY_ID });
 		expect(server.created).toEqual([
-			{ kind: 'daily', id: DAILY_ID, title: 'Caminar', notes: `Dromos · Salto\nlink:${PATH}`, tags: ['skill/atleta'], checklist: ['Zapatillas'], weekdays: [1, 2, 3, 4, 5] },
+			{ kind: 'daily', id: DAILY_ID, title: 'Caminar', notes: `Dromos · Salto\nlink:${PATH}`, tags: ['skill/atleta'], checklist: [{ title: 'Zapatillas' }], weekdays: [1, 2, 3, 4, 5] },
 		]);
 		expect(await habiticaIds(repository)).toEqual([DAILY_ID, null]);
 	});

@@ -10,8 +10,8 @@ const STALE_NOTE = 'Se muestra el último estado recibido';
 
 /** A snapshot with the given status; `syncedMinutesAgo` adds a list synced that long ago. */
 function snapshot(status: SyncStatus, syncedMinutesAgo: number | null = null): QuestSnapshot {
-	if (syncedMinutesAgo === null) return { quests: null, yesterday: [], habits: [], lastSyncedAt: null, status };
-	return { quests: [aQuest('d1')], yesterday: [], habits: [], lastSyncedAt: minutesAgo(syncedMinutesAgo), status };
+	if (syncedMinutesAgo === null) return { quests: null, yesterday: [], habits: [], waiting: 0, lastSyncedAt: null, status };
+	return { quests: [aQuest('d1')], yesterday: [], habits: [], waiting: 0, lastSyncedAt: minutesAgo(syncedMinutesAgo), status };
 }
 
 const t = createTranslator('es');

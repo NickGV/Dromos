@@ -1,7 +1,7 @@
 import type { Plugin } from 'obsidian';
 import { createTranslator } from '../i18n';
 import { createObsidianHttp, timedHttp } from '../adapters/http';
-import { DeviceGameMemory, DromosServer, gameAccount, ServerClient, type ServerConnection } from '../adapters/server';
+import { DeviceGameMemory, DeviceWriteQueue, DromosServer, gameAccount, ServerClient, type ServerConnection } from '../adapters/server';
 import { newId } from '../adapters/newId';
 import type { ViewVisibility } from '../application/diagnostics/probeResults';
 import type { VaultReadProbe } from '../adapters/obsidian/performanceProbe';
@@ -23,7 +23,7 @@ import {
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyWare, CampaignState, CheckServer, ChooseTitle, EditTask, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PendingPlays, PlayTask, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, SendTask, ServedGame, StartReading, SyncCampaigns, SyncGame, SyncQuests, ToldLevels } from '../application';
+import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyWare, CampaignState, CheckServer, ChooseTitle, EditTask, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PlayTask, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, SendTask, ServedGame, StartReading, SyncCampaigns, SyncGame, SyncQuests, TaskOutbox, ToldLevels } from '../application';
 import type { Settings } from '../ports';
 import { VIEW_TYPE_DROMOS, type ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
@@ -76,7 +76,9 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const server = new DromosServer(new ServerClient(http, connection), newId);
 	const checkServer = new CheckServer({ server, isConfigured: isServerConfigured });
 	const account = (): string => gameAccount(connection());
-	const game = new ServedGame({ server, memory: new DeviceGameMemory(deviceStore), clock, account, now });
+	// What is done with the tasks waits on this device until the server answers, and goes out before the game is asked (H3 S13).
+	const outbox: TaskOutbox = new TaskOutbox({ server, queue: new DeviceWriteQueue(deviceStore), game: { last: () => game.last(), changed: () => game.changed() }, clock, account, newKey: newId });
+	const game = new ServedGame({ server, memory: new DeviceGameMemory(deviceStore), clock, account, now, flush: () => outbox.flush() });
 	const campaignState = new CampaignState();
 	const campaignRepository = new VaultCampaignRepository(plugin.app);
 	const vaultFolder = (): string => settings.vaultFolder;
@@ -89,8 +91,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 		state: campaignState,
 		isConfigured: isServerConfigured,
 	});
-	const plays = new PendingPlays();
-	const syncQuests = new SyncQuests({ game, clock, state, plays, isConfigured: isServerConfigured });
+	const syncQuests = new SyncQuests({ game, clock, state, outbox, isConfigured: isServerConfigured });
 	const sendDeps = {
 		repository: campaignRepository,
 		send: new SendTask({ server, game, newId }),
@@ -191,8 +192,13 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			walkerArt: sceneArt,
 			loadHome: timedMethod(new LoadHome({ characters, briefings: new VaultBriefingRepository(plugin.app, vaultFolder), game, state }), 'execute', 'loadHome', perfLog, now),
 			syncQuests: timedMethod(syncQuests, 'execute', 'syncQuests', perfLog, now),
-			playTask: new PlayTask({ server, game, plays, quests: syncQuests, newKey: newId }),
-			editTask: new EditTask({ server, game }),
+			playTask: new PlayTask({ outbox, quests: syncQuests }),
+			editTask: new EditTask({ outbox, quests: syncQuests, newId }),
+			takeRefused: () => outbox.takeRefused(),
+			whenOnline: (then) => {
+				window.addEventListener('online', then);
+				return () => window.removeEventListener('online', then);
+			},
 			newId,
 			syncGame: timedMethod(syncGame, 'execute', 'syncGame', perfLog, now),
 			gameSnapshot: () => gameState.snapshot(),

@@ -24,3 +24,4 @@ export * from './SettingsStore';
 export * from './SkillRepository';
 export * from './TitleRepository';
 export * from './WorkReporter';
+export * from './WriteQueue';

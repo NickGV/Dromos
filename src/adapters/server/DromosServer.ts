@@ -1,4 +1,4 @@
-import { GameServerError, SERVER_PERMISSIONS, type GameServer, type GameServerFailure, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPlayed, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask, type TaskChanges, type TaskPlay } from '../../ports';
+import { GameServerError, SERVER_PERMISSIONS, type GameServer, type GameServerFailure, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPlayed, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask, type TaskWrite } from '../../ports';
 import { listFrom, recordFrom, textFrom } from './answers';
 import { goldMovedFrom, ledgerFrom, playedFrom, purseFrom, stateFrom, tasksFrom } from './gameAnswers';
 import type { ReadAnswer, ServerClient } from './ServerClient';
@@ -48,31 +48,39 @@ export class DromosServer implements GameServer {
 	}
 
 	createTask(task: NewServerTask): Promise<void> {
-		return this.write('POST', '/tasks', task.kind === 'habit' ? task : { ...task, checklist: task.checklist.map((title) => ({ title })) }, itsId);
+		return this.write('POST', '/tasks', task, itsId);
 	}
 
-	editTask(id: string, changes: TaskChanges): Promise<void> {
-		return this.write('PATCH', `/tasks/${id}`, changes, itsId);
-	}
-
-	deleteTask(id: string): Promise<void> {
-		return this.write('DELETE', `/tasks/${id}`, undefined, itsId);
-	}
-
-	play(play: TaskPlay, key: string): Promise<ServerPlayed> {
-		const task = `/tasks/${play.taskId}`;
-		if (play.kind === 'up' || play.kind === 'down') return this.write('POST', `${task}/score`, { direction: play.kind, day: play.day }, (json, version) => ({ version: version(), xp: 0, gold: goldMovedFrom(json).gold, streak: 0 }), key);
-		if ('day' in play) return this.write('POST', `${task}/${play.kind}`, { day: play.day }, (json, version) => ({ version: version(), ...playedFrom(json) }), key);
-		return this.write(
-			'POST',
-			`${task}/checklist/${play.itemId}/${play.kind}`,
-			undefined,
-			(json, version) => {
-				itsId(json);
-				return { version: version(), xp: 0, gold: 0, streak: 0 };
-			},
-			key,
-		);
+	send(write: TaskWrite, key: string): Promise<ServerPlayed> {
+		/** One that earns nothing answers with the id of the task. */
+		const edit = (method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<ServerPlayed> =>
+			this.write(
+				method,
+				path,
+				body,
+				(json, version) => {
+					itsId(json);
+					return { version: version(), xp: 0, gold: 0, streak: 0 };
+				},
+				key,
+			);
+		if (write.kind === 'create') return edit('POST', '/tasks', write.task);
+		const task = `/tasks/${write.taskId}`;
+		switch (write.kind) {
+			case 'edit':
+				return edit('PATCH', task, write.changes);
+			case 'delete':
+				return edit('DELETE', task);
+			case 'tick':
+			case 'untick':
+				return edit('POST', `${task}/checklist/${write.itemId}/${write.kind}`);
+			case 'up':
+			case 'down':
+				return this.write('POST', `${task}/score`, { direction: write.kind, day: write.day }, (json, version) => ({ version: version(), xp: 0, gold: goldMovedFrom(json).gold, streak: 0 }), key);
+			case 'complete':
+			case 'undo':
+				return this.write('POST', `${task}/${write.kind}`, { day: write.day }, (json, version) => ({ version: version(), ...playedFrom(json) }), key);
+		}
 	}
 
 	buy(purchase: ServerPurchase): Promise<ServerGoldMoved> {

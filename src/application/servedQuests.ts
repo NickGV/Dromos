@@ -19,8 +19,10 @@ export function stateOn(state: ServerState, today: string): ServerState {
 
 /** The quests of the day of a state. */
 export function questsOn(state: ServerState): Quest[] {
+	// One done on an earlier day is here only while the server has not heard of it (S13).
+	const tasks = state.tasks.filter((task) => task.kind === 'daily' || task.doneOn === null || task.doneOn >= state.today);
 	return selectTodaysQuests(
-		state.tasks.map((task) => (task.kind === 'daily' ? questOfDaily(task, task.today) : questOfTodo(task))),
+		tasks.map((task) => (task.kind === 'daily' ? questOfDaily(task, task.today) : questOfTodo(task))),
 		state.today,
 	);
 }
@@ -39,7 +41,7 @@ export function habitsOf({ habits, rules }: ServerState): HabitToScore[] {
 /** The subtasks of a task, counted; nothing when it has none. */
 export function checklistOf(items: readonly ServerChecklistItem[]): { readonly checklist?: Checklist } {
 	if (items.length === 0) return {};
-	return { checklist: { done: items.filter((item) => item.done).length, total: items.length, items: items.map(({ id, title, done }) => ({ id, title, completed: done })) } };
+	return { checklist: { done: items.filter((item) => item.done).length, total: items.length, items: items.map(({ id, title, done }) => ({ ...(id === '' ? {} : { id }), title, completed: done })) } };
 }
 
 function questOfDaily(daily: ServerDaily, { due, done }: { readonly due: boolean; readonly done: boolean }): Quest {

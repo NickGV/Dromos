@@ -16,7 +16,7 @@ const NOW = new Date('2026-10-31T15:00:00.000Z');
 describe('English: sync banner', () => {
 	const quests = (status: SyncStatus, minutes: number | null = null): QuestSnapshot => ({
 		quests: minutes === null ? null : [],
-		yesterday: [], habits: [],
+		yesterday: [], habits: [], waiting: 0,
 		lastSyncedAt: minutes === null ? null : new Date(NOW.getTime() - minutes * 60_000),
 		status,
 	});

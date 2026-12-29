@@ -4,6 +4,7 @@ import { ServedGame } from '../../src/application/ServedGame';
 import { GameServerError, type ServerLedgerRow, type ServerState, type ServerTask } from '../../src/ports';
 import { FakeGameServer } from '../fakes/FakeGameServer';
 import { FixedClock } from '../fakes/FixedClock';
+import { aServedGame } from '../fakes/serverGame';
 import { InMemoryGameMemory } from '../fakes/InMemoryGameMemory';
 import { serverFixture } from '../fixtures/server';
 
@@ -17,7 +18,7 @@ let memory: InMemoryGameMemory;
 let account: string;
 let elapsed: number;
 
-const open = () => new ServedGame({ server, memory, clock: new FixedClock(NOW, '2026-12-02'), account: () => account, now: () => elapsed });
+const open = () => new ServedGame({ server, memory, clock: new FixedClock(NOW, '2026-12-02'), account: () => account, now: () => elapsed, flush: () => null });
 
 beforeEach(async () => {
 	state = stateFrom(await serverFixture('state'));
@@ -240,5 +241,21 @@ describe('ServedGame.tasks (H3 S9)', () => {
 		await game.state();
 
 		expect(game.lastTasks().get(DELETED)).toBe(back);
+	});
+});
+
+describe('ServedGame: what waits on the device goes first (H3 S13)', () => {
+	it('asks once it is out, and once for everybody', async () => {
+		const { server, game, outbox } = aServedGame();
+		server.failure = new GameServerError('offline');
+		await outbox.send({ kind: 'delete', taskId: 't1' }, 'Call');
+		server.failure = null;
+		server.asked.length = 0;
+
+		const [one, other] = await Promise.all([game.state(), game.state()]);
+
+		expect(server.asked).toEqual(['delete t1', 'state']);
+		expect(one).toBe(other);
+		expect(game.last()?.state).toBe(one);
 	});
 });

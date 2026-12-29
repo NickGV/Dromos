@@ -42,3 +42,8 @@ const TAG_PREFIX = 'skill/';
 export function skillTag(id: string): string {
 	return `${TAG_PREFIX}${id}`;
 }
+
+/** The ids of the skills some tags feed. */
+export function skillIdsOf(tags: readonly string[]): string[] {
+	return tags.filter((tag) => tag.startsWith(TAG_PREFIX) && tag !== TAG_PREFIX).map((tag) => tag.slice(TAG_PREFIX.length));
+}

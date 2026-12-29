@@ -15,7 +15,7 @@ describe('SendTask: an id chosen here (H3 S10)', () => {
 		expect(await send.link('Kairos', TODO, linked)).toEqual({ kind: 'linked', habiticaId: taskId(1) });
 		expect(await send.link('Salto', DAILY, linked)).toEqual({ kind: 'linked', habiticaId: taskId(2) });
 
-		const sent = { title: 'Write tests', notes: 'link', tags: ['skill/dev'], checklist: ['One', 'Two'] };
+		const sent = { title: 'Write tests', notes: 'link', tags: ['skill/dev'], checklist: [{ title: 'One' }, { title: 'Two' }] };
 		expect(server.created).toEqual([
 			{ ...sent, kind: 'todo', id: taskId(1) },
 			{ ...sent, kind: 'daily', id: taskId(2), weekdays: [1, 0] },

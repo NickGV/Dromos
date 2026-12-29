@@ -367,3 +367,13 @@ describe('questPanelView: habits (H3 S12)', () => {
 		expect(questPanelView(none, english, { habits, filter: 'habits' }).emptyText).toBeNull();
 	});
 });
+
+describe('questPanelView: what waits for the server (H3 S13)', () => {
+	it('says how many, and nothing when none does', () => {
+		const list = questListView([aQuest('d1', {})], TODAY, t);
+
+		expect(questPanelView(list, t, { waiting: 1 }).waiting).toBe('1 cambio espera a tu servidor');
+		expect(questPanelView(list, t, { waiting: 3 }).waiting).toBe('3 cambios esperan a tu servidor');
+		expect(questPanelView(list, t, { waiting: 0 })).not.toHaveProperty('waiting');
+	});
+});

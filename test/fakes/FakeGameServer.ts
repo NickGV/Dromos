@@ -1,21 +1,21 @@
-import { withPlays } from '../../src/application/PendingPlays';
-import { GameServerError, type GameServer, type ServerPlayed, type TaskChanges, type TaskPlay, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../src/ports';
+import { withWrites } from '../../src/application/taskWrites';
+import { GameServerError, type GameServer, type ServerPlayed, type NewServerTask, type TaskWrite, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../src/ports';
 
 /** A game server that answers what the test says, and records what it was asked and told. */
 export class FakeGameServer implements GameServer {
 	readonly asked: string[] = [];
 	/** The writes, in order. */
 	readonly told: { readonly what: 'skill' | 'rules' | 'title' | 'purchase'; readonly value: unknown }[] = [];
-	/** The tasks created, in order. */
+	/** The tasks created from a note, in order. */
 	readonly created: NewServerTask[] = [];
-	/** What was done with the tasks, in order, and the key of each. */
-	readonly plays: { readonly play: TaskPlay; readonly key: string }[] = [];
-	/** The changes of the tasks, in order. */
-	readonly edits: { readonly id: string; readonly changes: TaskChanges }[] = [];
-	readonly deleted: string[] = [];
-	/** What the next plays move. */
+	/** What was done with the tasks, in order and once each, with its key. */
+	readonly sent: { readonly write: TaskWrite; readonly key: string }[] = [];
+	/** What it says no to, whatever comes; `null` for the rest. */
+	refuses: (write: TaskWrite) => Error | null = () => null;
+	private readonly answered = new Map<string, ServerPlayed>();
+	/** What the next writes move. */
 	moves: Omit<ServerPlayed, 'version'> = { xp: 0, gold: 0, streak: 0 };
-	/** Creates the tasks and says nothing: the answer is lost on its way. */
+	/** Does what it is told and says nothing: the answer is lost on its way. */
 	losesAnswers = false;
 	/** Rejects the next questions while it is set. */
 	failure: Error | null = null;
@@ -79,23 +79,21 @@ export class FakeGameServer implements GameServer {
 		if (this.losesAnswers) throw new GameServerError('offline');
 	}
 
-	async editTask(id: string, changes: TaskChanges): Promise<void> {
-		await this.answer(`edit ${id}`, null);
-		this.edits.push({ id, changes });
-	}
-
-	async deleteTask(id: string): Promise<void> {
-		await this.answer(`delete ${id}`, null);
-		this.deleted.push(id);
-		this.game = { ...this.game, tasks: this.game.tasks.filter((task) => task.id !== id), version: this.game.version + 1 };
-	}
-
-	async play(play: TaskPlay, key: string): Promise<ServerPlayed> {
-		await this.answer(`${play.kind} ${play.taskId}`, null);
-		this.plays.push({ play, key });
-		const version = this.game.version + 1;
-		this.game = { ...withPlays(this.game, [play]), version };
-		return { version, ...this.moves };
+	/** Does each key once, as the server does, and answers the same when it comes again. */
+	async send(write: TaskWrite, key: string): Promise<ServerPlayed> {
+		await this.answer(`${write.kind} ${write.kind === 'create' ? write.task.id : write.taskId}`, null);
+		// The server takes the score of a habit about a date, never about `today`.
+		const refusal = 'day' in write && write.day === 'today' && (write.kind === 'up' || write.kind === 'down') ? new GameServerError('not-valid') : this.refuses(write);
+		if (refusal) throw refusal;
+		let answer = this.answered.get(key);
+		if (!answer) {
+			this.sent.push({ write, key });
+			this.game = { ...withWrites(this.game, [write]), version: this.game.version + 1 };
+			answer = { version: this.game.version, ...this.moves };
+			this.answered.set(key, answer);
+		}
+		if (this.losesAnswers) throw new GameServerError('offline');
+		return answer;
 	}
 
 	/** Sells as the server does: an offer once, and nothing the gold does not pay. */

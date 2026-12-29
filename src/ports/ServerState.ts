@@ -61,8 +61,8 @@ interface NewServerRecord {
 }
 
 interface NewServerTaskBase extends NewServerRecord {
-	/** The texts of its items, in order. */
-	readonly checklist: readonly string[];
+	/** Its items, in order. The server chooses the id of one that brings none. */
+	readonly checklist: readonly { readonly id?: string; readonly title: string }[];
 	/** Easy when it is not said. */
 	readonly difficulty?: Difficulty;
 }
@@ -89,18 +89,25 @@ export interface TaskChanges {
 	readonly checklist?: readonly { readonly id?: string; readonly title: string }[];
 }
 
-/** Something done with a task of the list. `day` is the local day a completion is for: today or, for a daily, yesterday. */
+/** Something done with a task of the list. `day` is the local day it is for, or `today` for the day it is when it arrives. */
 export type TaskPlay =
 	| { readonly kind: 'complete' | 'undo'; readonly taskId: string; readonly day: string }
 	| { readonly kind: 'tick' | 'untick'; readonly taskId: string; readonly itemId: string }
 	/** A habit scored for or against, which cannot be taken back. */
 	| { readonly kind: 'up' | 'down'; readonly taskId: string; readonly day: string };
 
-/** What a play moved. */
+/** What can be done with a task and wait on the device until the server answers (H3 S13). */
+export type TaskWrite =
+	| TaskPlay
+	| { readonly kind: 'create'; readonly task: NewServerTask }
+	| { readonly kind: 'edit'; readonly taskId: string; readonly changes: TaskChanges }
+	| { readonly kind: 'delete'; readonly taskId: string };
+
+/** What a write moved. */
 export interface ServerPlayed {
 	/** The version of the game it left. */
 	readonly version: number;
-	/** Negative when a completion is taken back; 0 when the task was already so, and for a subtask. */
+	/** Negative when a completion is taken back; 0 when the task was already so, and for a write that earns nothing. */
 	readonly xp: number;
 	readonly gold: number;
 	/** The streak it leaves in a daily; 0 otherwise. */

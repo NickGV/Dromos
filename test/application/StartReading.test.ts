@@ -29,7 +29,7 @@ describe('StartReading: "Empezar a leer" (S3, S4)', () => {
 		const outcome = await start.execute(PATH);
 
 		expect(outcome).toEqual({ kind: 'started', habiticaId: ID });
-		expect(server.created).toEqual([{ kind: 'todo', id: ID, title: 'Leer: Klara y el Sol', notes: `Dromos · Biblioteca\nlink:${PATH}`, tags: ['skill/lector'], checklist: CHECKLIST }]);
+		expect(server.created).toEqual([{ kind: 'todo', id: ID, title: 'Leer: Klara y el Sol', notes: `Dromos · Biblioteca\nlink:${PATH}`, tags: ['skill/lector'], checklist: CHECKLIST.map((title) => ({ title })) }]);
 		expect(repository.writes).toEqual([{ method: 'startReading', path: PATH, fields: { started: TODAY, habiticaId: ID } }]);
 		expect((await repository.list())[0]).toMatchObject({ status: 'active', started: TODAY, habiticaId: ID });
 	});
