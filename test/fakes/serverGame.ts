@@ -82,7 +82,7 @@ export function aServedGame(state: ServerState = aServerState()) {
 	/** The plugin opened again on the same device. */
 	const reopen = () => {
 		const account = () => settings.account;
-		const outbox: TaskOutbox = new TaskOutbox({ server, queue, game: { last: () => game.last(), changed: () => game.changed() }, account, newKey: () => `key-${(keys += 1)}` });
+		const outbox: TaskOutbox = new TaskOutbox({ server, queue, game: { last: () => game.last(), changed: () => game.changed() }, clock, account, newKey: () => `key-${(keys += 1)}` });
 		const game = new ServedGame({ server, memory, clock, account, now: () => (elapsed += 10_000), flush: () => outbox.flush() });
 		return { game, outbox };
 	};

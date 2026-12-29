@@ -91,7 +91,7 @@ describe('PlayTask (H3 S12)', () => {
 	it.each([
 		[new GameServerError('conflict', { reason: 'day_closed' }), { kind: 'refused', reason: 'day-closed' }],
 		[new GameServerError('conflict', { reason: 'day_not_allowed' }), { kind: 'refused', reason: 'day-closed' }],
-		[new GameServerError('conflict', { reason: 'before_created' }), { kind: 'refused', reason: 'day-closed' }],
+		[new GameServerError('conflict', { reason: 'before_created' }), { kind: 'refused', reason: 'before-created' }],
 		[new GameServerError('not-found'), { kind: 'refused', reason: 'gone' }],
 		[new GameServerError('forbidden'), { kind: 'refused', reason: 'forbidden' }],
 		[new Error('boom'), { kind: 'refused', reason: 'not-valid' }],

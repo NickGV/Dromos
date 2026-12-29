@@ -1,11 +1,12 @@
-import { WRITE_REFUSALS, type DeviceStore, type NewServerTask, type RefusedWrite, type TaskChanges, type TaskWrite, type WaitingWrite, type WriteQueue } from '../../ports';
-import { dayFrom, flagFrom, listFrom, nullable, oneOf, recordFrom, textFrom } from './answers';
+import { WRITE_REFUSALS, type DeviceStore, type DoneWrite, type NewServerTask, type RefusedWrite, type TaskChanges, type TaskWrite, type WaitingWrite, type WriteQueue } from '../../ports';
+import { dayFrom, flagFrom, listFrom, nullable, oneOf, recordFrom, textFrom, wholeFrom } from './answers';
 import { difficultyFrom, weekdayFrom } from './gameAnswers';
 
 const KEY = 'server-writes';
 
 interface Kept {
 	readonly waiting: readonly WaitingWrite[];
+	readonly done: readonly DoneWrite[];
 	readonly refused: readonly RefusedWrite[];
 }
 
@@ -32,6 +33,26 @@ export class DeviceWriteQueue implements WriteQueue {
 		this.change(({ waiting }) => ({ waiting: waiting.filter((entry) => entry.key !== key) }));
 	}
 
+	settle(key: string, version: number): void {
+		this.change(({ waiting, done }) => {
+			const entry = waiting.find((each) => each.key === key);
+			if (!entry) return {};
+			const { account, write } = entry;
+			// Versions only go up: a higher one is of a game that is not there any more, as after a backup is restored.
+			const before = done.filter((each) => each.account !== account || each.version <= version);
+			return { waiting: waiting.filter((each) => each !== entry), done: [...before, { account, write, version }] };
+		});
+	}
+
+	done(account: string): readonly DoneWrite[] {
+		return this.kept().done.filter((each) => each.account === account);
+	}
+
+	forget(account: string, version: number): void {
+		const isHeld = (each: DoneWrite): boolean => each.account === account && each.version <= version;
+		if (this.kept().done.some(isHeld)) this.change(({ done }) => ({ done: done.filter((each) => !isHeld(each)) }));
+	}
+
 	refuse(refused: RefusedWrite): void {
 		this.change((kept) => ({ refused: [...kept.refused, refused] }));
 	}
@@ -45,14 +66,14 @@ export class DeviceWriteQueue implements WriteQueue {
 	private change(step: (kept: Kept) => Partial<Kept>): void {
 		const before = this.kept();
 		const after = { ...before, ...step(before) };
-		this.store.write(KEY, after.waiting.length + after.refused.length === 0 ? null : after);
+		this.store.write(KEY, after.waiting.length + after.done.length + after.refused.length === 0 ? null : after);
 	}
 
 	/** What the store holds. What cannot be read, which an older version may have kept, is left out. */
 	private kept(): Kept {
 		const kept = this.store.read(KEY);
-		const [waiting, refused] = typeof kept === 'object' && kept !== null ? [(kept as Partial<Kept>).waiting, (kept as Partial<Kept>).refused] : [];
-		return { waiting: readable(waiting, waitingFrom), refused: readable(refused, refusedFrom) };
+		const { waiting, done, refused }: { readonly [K in keyof Kept]?: unknown } = typeof kept === 'object' && kept !== null ? kept : {};
+		return { waiting: readable(waiting, waitingFrom), done: readable(done, doneFrom), refused: readable(refused, refusedFrom) };
 	}
 }
 
@@ -70,6 +91,11 @@ function readable<T>(list: unknown, read: (value: unknown) => T): T[] {
 function waitingFrom(json: unknown): WaitingWrite {
 	const entry = recordFrom(json);
 	return { account: textFrom(entry.account), key: textFrom(entry.key), title: textFrom(entry.title), write: writeFrom(entry.write) };
+}
+
+function doneFrom(json: unknown): DoneWrite {
+	const done = recordFrom(json);
+	return { account: textFrom(done.account), write: writeFrom(done.write), version: wholeFrom(done.version) };
 }
 
 function refusedFrom(json: unknown): RefusedWrite {

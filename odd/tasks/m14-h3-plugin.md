@@ -35,7 +35,7 @@ Branch `feat/h3-plugin` from `develop`, in the worktree `../dromos-worktrees/m14
 | T3.3 | S1, S6-S9, S11 | The screens read the server; unlocks, rules and title go to it; the Shop reads and buys; Habitica out of the reads | inline, in slices on one branch; then an independent verifier (Risk item 3), together with T3.4 | written: `cbf7dbf`, `31783f5`, `4ea97e9`, `f165a57`, `ea1552b`, `fbd1eb7`; verified with T3.4 (L9) |
 | T3.4 | S1, S10 | Creating and linking on the server; the code of Habitica is deleted | inline | written: `d9b5ee0`, `cc7e5ab`; verified (L9) |
 | T3.5 | S12 | Actions on tasks: design on the phone, then the list | inline, in slices on `feat/h3-actions` | done: `3f396f0`, `43755c7`, `4c47205`, `167bbdc`, `095e9b2` (L10, L11) |
-| T3.6 | S13 | The queue without a connection | inline, on `feat/h3-offline`; then an independent verifier (Risk item 4) | written (L13), to be verified |
+| T3.6 | S13 | The queue without a connection | inline, on `feat/h3-offline`; then an independent verifier (Risk item 4) | written (L13), corrected (L14); recheck pending |
 | T3.7 | S14 | The copy in the vault | to decide; Risk item 1 | pending |
 | T3.8 | S15, S16 | Texts, documents, fixtures and version 2.0.0 | inline | pending |
 
@@ -110,3 +110,11 @@ T3.3 and T3.4 leave `develop` without a working game between them only on the br
   - Found while writing it. A device whose storage is full went on reading the old value it still held: what was removed from the queue would have come back. It gives the last value for as long as Obsidian is open. And when the queue went out but the game could not be read after it, the list went on showing the old one: it is drawn again.
   - Not in the queue: what is sent from a note (S10), which asks for a connection as before because the note needs the answer, and buying.
   - In Chrome at 390px, with the real queue over the storage of the page: done and written without a connection, closed, opened again without one, back online, and refused later. No page errors.
+- **L14 (2026-12-29), T3.6 verified and corrected.** An independent verifier played the real queue, use cases and client against the code of `dromos-api` in memory, with its clock moved. S12 held, and S13 but for one case. Corrected in one batch, each after a failing test, and its probes were played again:
+  - A habit made and scored without a connection, sent the day after, lost its score: for the server it was made the day it arrived. The score counts as of the day it arrives, since a habit is of no day. A daily does not move to another day, so its completion is still dropped, and now it says why ("it counts from the day your server got it") and not that the day is closed.
+  - What the server had done but the game this device remembers did not hold yet lived only in memory: opened again before the game could be read, a quest that was done came back undone and a new one was missing, and could have been written twice. The queue keeps it on the device until the remembered game holds it.
+  - The same was let go by an answer that the device then did not keep, so the next failed sync took a completion back on the screen. It was already so in T3.5.
+  - A key that may only read dropped everything that waited. It says nothing of the writes, so they wait for the key to be mended. One made with such a key is refused at once, as before.
+  - A completion of a daily that is deleted after it could be moved to today. Never now.
+  - A subtask that is not there any more is told as such, and not as its task.
+  - Known and accepted: with the storage of the device full the queue lasts only while Obsidian is open; two copies of the plugin alive at once can tell the same refusal twice; a refusal told takes the place of the line that offered "Undo".

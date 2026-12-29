@@ -1,4 +1,4 @@
-import { GameServerError, type GameServer, type RefusedWrite, type ServerPlayed, type ServerState, type ServerTask, type TaskWrite, type WaitingWrite, type WriteQueue, type WriteRefusal } from '../ports';
+import { GameServerError, type Clock, type GameServer, type RefusedWrite, type ServerPlayed, type ServerState, type ServerTask, type TaskWrite, type WaitingWrite, type WriteQueue, type WriteRefusal } from '../ports';
 import type { ServedGame } from './ServedGame';
 import { statusForFailure, type FailedStatus } from './statusForFailure';
 import { withWrites } from './taskWrites';
@@ -15,6 +15,7 @@ export interface TaskOutboxDeps {
 	readonly server: Pick<GameServer, 'send'>;
 	readonly queue: WriteQueue;
 	readonly game: Pick<ServedGame, 'last' | 'changed'>;
+	readonly clock: Pick<Clock, 'today'>;
 	/** Who the settings say is asking, and where. */
 	readonly account: () => string;
 	/** A new idempotency key. */
@@ -33,8 +34,6 @@ export class TaskOutbox {
 	private run: Promise<void> = Promise.resolve();
 	/** Those who made a write and wait for its first answer, by its key. */
 	private readonly asking = new Map<string, (outcome: WriteOutcome) => void>();
-	/** Done, each with the version of the game it left: the state this device knows may be older. */
-	private done: readonly { readonly account: string; readonly write: TaskWrite; readonly version: number }[] = [];
 
 	constructor(private readonly deps: TaskOutboxDeps) {}
 
@@ -71,16 +70,19 @@ export class TaskOutbox {
 
 	/** Whether the server has done something that the game this device knows does not hold: what it moved is still to be read. */
 	isAhead(): boolean {
-		const account = this.deps.account();
-		const last = this.deps.game.last();
-		return last !== null && this.done.some((each) => each.account === account && each.version > last.state.version);
+		const { queue, game, account } = this.deps;
+		const last = game.last();
+		return last !== null && queue.done(account()).some(({ version }) => version > last.state.version);
 	}
 
 	/** The state with everything it does not hold yet. An answer may be older than a write that was done before it came. */
 	over(state: ServerState): ServerState {
-		const account = this.deps.account();
-		this.done = this.done.filter((each) => each.account !== account || each.version > state.version);
-		return withWrites(state, [...this.done.filter((each) => each.account === account), ...this.entries()].map(({ write }) => write));
+		const { queue, game, account } = this.deps;
+		const last = game.last();
+		// Only what this device remembers lets go of them: the state asked about may not be kept.
+		if (last) queue.forget(account(), last.state.version);
+		const done = queue.done(account()).filter(({ version }) => version > state.version);
+		return withWrites(state, [...done, ...this.entries()].map(({ write }) => write));
 	}
 
 	/** The task or the habit with that id as this device shows it; `null` when there is none. */
@@ -130,15 +132,17 @@ export class TaskOutbox {
 			// The settings changed while it was on its way: who answered may not be who it was for.
 			if (account() !== entry.account) return statusForFailure(error);
 			const verdict = this.verdictOn(error, entry.write);
-			if (verdict === 'wait') return statusForFailure(error);
+			// With a key that may only read, nobody is asking for this one now: it waits for the key to be mended.
+			if (verdict === 'wait' || (verdict === 'forbidden' && !this.asking.has(entry.key))) return statusForFailure(error);
 			if (verdict === 'done') {
-				this.settle(entry, (game.last()?.state.version ?? 0) + 1, NOTHING_MOVED);
+				// Without a version of its own: after everything this device has heard of.
+				this.settle(entry, Math.max((game.last()?.state.version ?? 0) + 1, ...queue.done(entry.account).map(({ version }) => version)), NOTHING_MOVED);
 			} else if (verdict === 'as-of-today') {
 				const key = newKey();
 				const tell = this.asking.get(entry.key);
 				if (tell) this.asking.set(key, tell);
 				this.asking.delete(entry.key);
-				queue.replace(entry.key, { ...entry, key, write: { ...entry.write, day: 'today' } as TaskWrite });
+				queue.replace(entry.key, { ...entry, key, write: { ...entry.write, day: this.todayFor(entry.write) } as TaskWrite });
 			} else {
 				queue.remove(entry.key);
 				if (!this.tell(entry.key, { kind: 'refused', reason: verdict })) queue.refuse({ account: entry.account, title: entry.title, reason: verdict });
@@ -150,9 +154,8 @@ export class TaskOutbox {
 		}
 	}
 
-	private settle({ account, key, write }: WaitingWrite, version: number, moved: Omit<ServerPlayed, 'version'>): void {
-		this.done = [...this.done, { account, write, version }];
-		this.deps.queue.remove(key);
+	private settle({ key }: WaitingWrite, version: number, moved: Omit<ServerPlayed, 'version'>): void {
+		this.deps.queue.settle(key, version);
 		this.tell(key, { kind: 'done', ...moved });
 	}
 
@@ -169,6 +172,7 @@ export class TaskOutbox {
 		if (!(error instanceof GameServerError)) return 'not-valid';
 		switch (error.kind) {
 			case 'not-found':
+				if (write.kind === 'tick' || write.kind === 'untick') return 'subtask-gone';
 				return write.kind === 'delete' ? 'done' : 'gone';
 			case 'conflict':
 				return this.verdictOnConflict(error.reason, write);
@@ -191,14 +195,35 @@ export class TaskOutbox {
 			case 'direction_not_allowed':
 				return 'direction';
 			case 'day_not_allowed':
-				// The server takes a to-do only as of the day it is. One that waited past midnight is done all the same.
-				return (write.kind === 'complete' || write.kind === 'undo') && write.day !== 'today' && this.task(write.taskId)?.kind !== 'daily' ? 'as-of-today' : 'day-closed';
-			case 'day_closed':
+				return this.isMovable(write) ? 'as-of-today' : 'day-closed';
+			// It was made here, and the server has it only since the day it arrived.
 			case 'before_created':
+				return this.isMovable(write) ? 'as-of-today' : 'before-created';
+			case 'day_closed':
 			case 'day_in_future':
 				return 'day-closed';
 			default:
 				return 'not-valid';
 		}
+	}
+
+	/**
+	 * Whether it counts the same on the day it arrives, when the server does not take it on its own: a to-do, which is
+	 * done once, and the score of a habit, which is of no day. A daily is of its day and no other.
+	 */
+	private isMovable(write: TaskWrite): boolean {
+		return 'day' in write && write.day !== this.todayFor(write) && !this.isDaily(write.taskId);
+	}
+
+	/** The day it is for the server, which takes a score only with its date. */
+	private todayFor({ kind }: TaskWrite): string {
+		return kind === 'up' || kind === 'down' ? this.deps.clock.today() : 'today';
+	}
+
+	/** Every daily is in the state or was made here, also one that is about to be deleted. A to-do done before today is in neither. */
+	private isDaily(id: string): boolean {
+		const { queue, account, game } = this.deps;
+		const made = [...queue.done(account()), ...this.entries()].flatMap(({ write }) => (write.kind === 'create' ? [write.task] : []));
+		return [...(game.last()?.state.tasks ?? []), ...made].some((task) => task.id === id && task.kind === 'daily');
 	}
 }

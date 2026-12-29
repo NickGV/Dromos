@@ -50,6 +50,35 @@ describe('DeviceWriteQueue (H3 S13)', () => {
 		expect(keys(fresh)).toEqual(['b']);
 	});
 
+	it('keeps what the server did until the game that holds it is remembered', () => {
+		const store = new InMemoryDeviceStore();
+		const queue = new DeviceWriteQueue(store);
+		for (const key of ['a', 'b', 'c']) queue.add(entry(key));
+		queue.add(entry('x', 'someone'));
+
+		queue.settle('a', 7);
+		queue.settle('b', 9);
+		queue.settle('x', 3);
+		queue.settle('gone', 12);
+
+		const fresh = new DeviceWriteQueue(store);
+		expect([keys(fresh), fresh.done('me').map(({ version }) => version)]).toEqual([['c'], [7, 9]]);
+		expect(fresh.done('me')[0]).toEqual({ account: 'me', write: { kind: 'delete', taskId: 't1' }, version: 7 });
+		fresh.forget('me', 7);
+		expect([fresh.done('me').map(({ version }) => version), fresh.done('someone').map(({ version }) => version)]).toEqual([[9], [3]]);
+	});
+
+	it('forgets what was done in a game that is not there any more: its versions only go up', () => {
+		const queue = new DeviceWriteQueue(new InMemoryDeviceStore());
+		queue.add(entry('a'));
+		queue.add(entry('b'));
+		queue.settle('a', 900);
+
+		queue.settle('b', 12);
+
+		expect(queue.done('me').map(({ version }) => version)).toEqual([12]);
+	});
+
 	it('keeps each account its own', () => {
 		const queue = new DeviceWriteQueue(new InMemoryDeviceStore());
 		queue.add(entry('a'));
@@ -63,10 +92,10 @@ describe('DeviceWriteQueue (H3 S13)', () => {
 		expect(keys(queue)).toEqual(['a']);
 	});
 
-	it.each([null, 'text', {}, { waiting: 'gone', refused: 7 }])('has nothing when the device kept %j', (kept) => {
+	it.each([null, 'text', {}, { waiting: 'gone', refused: 7, done: {} }])('has nothing when the device kept %j', (kept) => {
 		const queue = new DeviceWriteQueue(new InMemoryDeviceStore({ 'server-writes': kept }));
 
-		expect([queue.waiting('me'), queue.takeRefused('me')]).toEqual([[], []]);
+		expect([queue.waiting('me'), queue.done('me'), queue.takeRefused('me')]).toEqual([[], [], []]);
 	});
 
 	it('leaves out only the ones it cannot read', () => {

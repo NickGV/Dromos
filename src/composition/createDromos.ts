@@ -77,7 +77,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const checkServer = new CheckServer({ server, isConfigured: isServerConfigured });
 	const account = (): string => gameAccount(connection());
 	// What is done with the tasks waits on this device until the server answers, and goes out before the game is asked (H3 S13).
-	const outbox: TaskOutbox = new TaskOutbox({ server, queue: new DeviceWriteQueue(deviceStore), game: { last: () => game.last(), changed: () => game.changed() }, account, newKey: newId });
+	const outbox: TaskOutbox = new TaskOutbox({ server, queue: new DeviceWriteQueue(deviceStore), game: { last: () => game.last(), changed: () => game.changed() }, clock, account, newKey: newId });
 	const game = new ServedGame({ server, memory: new DeviceGameMemory(deviceStore), clock, account, now, flush: () => outbox.flush() });
 	const campaignState = new CampaignState();
 	const campaignRepository = new VaultCampaignRepository(plugin.app);

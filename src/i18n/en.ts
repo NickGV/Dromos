@@ -273,6 +273,8 @@ export const en: Readonly<Record<MessageKey, string>> = {
 	'quests.play.undo': 'Undo',
 	'quests.play.undo.aria': 'Undo: {title}',
 	'quests.play.gone': 'it is not on your server any more',
+	'quests.play.subtaskGone': 'that subtask is not on your server any more',
+	'quests.play.beforeCreated': 'it counts from the day your server got it',
 	'quests.play.dayClosed': 'that day cannot be changed any more',
 	'quests.play.direction': 'it is not scored that way any more',
 	'quests.play.unsent': 'not sent yet',

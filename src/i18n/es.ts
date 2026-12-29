@@ -274,6 +274,8 @@ export const es = {
 	'quests.play.undo': 'Deshacer',
 	'quests.play.undo.aria': 'Deshacer: {title}',
 	'quests.play.gone': 'ya no está en tu servidor',
+	'quests.play.subtaskGone': 'esa subtarea ya no está en tu servidor',
+	'quests.play.beforeCreated': 'cuenta desde el día en que llegó a tu servidor',
 	'quests.play.dayClosed': 'ese día ya no se puede cambiar',
 	'quests.play.direction': 'ya no se puntúa en ese sentido',
 	'quests.play.unsent': 'sin enviar todavía',

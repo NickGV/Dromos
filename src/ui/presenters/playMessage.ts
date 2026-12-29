@@ -17,7 +17,9 @@ export interface PlayUndo {
 const DONE = { complete: 'quests.play.done', undo: 'quests.play.undone', up: 'quests.play.scored', down: 'quests.play.scored' } as const;
 const REFUSED = {
 	gone: 'quests.play.gone',
+	'subtask-gone': 'quests.play.subtaskGone',
 	'day-closed': 'quests.play.dayClosed',
+	'before-created': 'quests.play.beforeCreated',
 	direction: 'quests.play.direction',
 	forbidden: 'quests.play.forbidden',
 	'no-server': 'quests.play.noServer',

@@ -15,8 +15,12 @@ export interface WaitingWrite {
 export const WRITE_REFUSALS = [
 	/** The task is not there any more. */
 	'gone',
+	/** The subtask is not there any more, alone or with its task. */
+	'subtask-gone',
 	/** Its day cannot be changed any more. */
 	'day-closed',
+	/** The daily was made on this device and got to the server after that day. */
+	'before-created',
 	/** The habit is not scored that way. */
 	'direction',
 	/** The key in the settings does not have the permission. */
@@ -27,6 +31,13 @@ export const WRITE_REFUSALS = [
 ] as const;
 export type WriteRefusal = (typeof WRITE_REFUSALS)[number];
 
+/** A write the server has done, with the version of the game it left. */
+export interface DoneWrite {
+	readonly account: string;
+	readonly write: TaskWrite;
+	readonly version: number;
+}
+
 /** A write that was refused when nobody was waiting for it: it is still to be told. */
 export interface RefusedWrite {
 	readonly account: string;
@@ -35,8 +46,8 @@ export interface RefusedWrite {
 }
 
 /**
- * The writes this device keeps until the server answers (H3 S13), in the order they were made, also after the
- * application is closed. Each method leaves the entries it does not name as they are. None throws.
+ * The writes this device keeps until the server answers and the game it remembers holds them (H3 S13), in the order
+ * they were made, also after the application is closed. Each method leaves the entries it does not name as they are. None throws.
  */
 export interface WriteQueue {
 	waiting(account: string): readonly WaitingWrite[];
@@ -44,6 +55,12 @@ export interface WriteQueue {
 	/** Puts another one in the place of the one with this key. */
 	replace(key: string, entry: WaitingWrite): void;
 	remove(key: string): void;
+	/** The server did the one with this key and left the game at `version`. */
+	settle(key: string, version: number): void;
+	/** Those the server did and that were not forgotten. */
+	done(account: string): readonly DoneWrite[];
+	/** This device remembers the game at `version`, which holds what was done up to it. */
+	forget(account: string, version: number): void;
 	refuse(refused: RefusedWrite): void;
 	/** Gives those of the account, once. */
 	takeRefused(account: string): readonly RefusedWrite[];

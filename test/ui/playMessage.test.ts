@@ -49,6 +49,8 @@ describe('playMessage: what came of a play (H3 S12)', () => {
 		[{ kind: 'refused', reason: 'day-closed' } as const, 'Read: that day cannot be changed any more', 'Read: ese día ya no se puede cambiar'],
 		[{ kind: 'refused', reason: 'direction' } as const, 'Read: it is not scored that way any more', 'Read: ya no se puntúa en ese sentido'],
 		[{ kind: 'refused', reason: 'forbidden' } as const, 'Read: the server refused it, check the key in the Dromos settings', 'Read: el servidor lo rechazó, revisa la clave en los ajustes de Dromos'],
+		[{ kind: 'refused', reason: 'before-created' } as const, 'Read: it counts from the day your server got it', 'Read: cuenta desde el día en que llegó a tu servidor'],
+		[{ kind: 'refused', reason: 'subtask-gone' } as const, 'Read: that subtask is not on your server any more', 'Read: esa subtarea ya no está en tu servidor'],
 		[{ kind: 'refused', reason: 'no-server' } as const, 'Read: set your server in the Dromos settings', 'Read: configura tu servidor en los ajustes de Dromos'],
 		[{ kind: 'refused', reason: 'not-valid' } as const, 'Read: your server does not accept it', 'Read: tu servidor no lo acepta'],
 	])('says why it was not done: %o', (outcome, english, spanish) => {

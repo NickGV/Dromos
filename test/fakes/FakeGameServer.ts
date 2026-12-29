@@ -82,7 +82,8 @@ export class FakeGameServer implements GameServer {
 	/** Does each key once, as the server does, and answers the same when it comes again. */
 	async send(write: TaskWrite, key: string): Promise<ServerPlayed> {
 		await this.answer(`${write.kind} ${write.kind === 'create' ? write.task.id : write.taskId}`, null);
-		const refusal = this.refuses(write);
+		// The server takes the score of a habit about a date, never about `today`.
+		const refusal = 'day' in write && write.day === 'today' && (write.kind === 'up' || write.kind === 'down') ? new GameServerError('not-valid') : this.refuses(write);
 		if (refusal) throw refusal;
 		let answer = this.answered.get(key);
 		if (!answer) {
