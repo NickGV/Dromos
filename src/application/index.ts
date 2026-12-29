@@ -22,6 +22,8 @@ export * from './LoadTitles';
 export * from './LoadWeekReport';
 export * from './MarkResourceFinished';
 export * from './RequestBriefing';
+export * from './EditTask';
+export * from './taskDraft';
 export * from './PendingPlays';
 export * from './PlayTask';
 export * from './QuestState';

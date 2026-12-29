@@ -219,9 +219,32 @@ describe('DromosServer.play (H3 S12)', () => {
 	});
 });
 
+describe('DromosServer: change and delete a task (H3 S12)', () => {
+	const ID = '00000000-0000-4000-8000-000000000001';
+
+	it('sends only the fields to change, and once more with the same key when the answer is lost', async () => {
+		const { server, sent } = serverTaking(new Error('net::ERR_CONNECTION_RESET'), respond(200, { id: ID }));
+
+		await server.editTask(ID, { dueOn: null, checklist: [{ id: 'a', title: 'One' }, { title: 'New' }] });
+
+		const request = { url: `https://game.example.org/v1/tasks/${ID}`, key: 'key-1', body: { dueOn: null, checklist: [{ id: 'a', title: 'One' }, { title: 'New' }] } };
+		expect(sent).toEqual([request, request]);
+	});
+
+	it('deletes it', async () => {
+		const { server, sent } = serverTaking(respond(200, { id: ID }));
+
+		await server.deleteTask(ID);
+
+		expect(sent).toEqual([{ url: `https://game.example.org/v1/tasks/${ID}`, key: 'key-1', body: undefined }]);
+	});
+});
+
 describe('DromosServer: a 200 that is not an answer of the server (H3 S3)', () => {
 	it.each([
 		['a task', (server: DromosServer) => server.createTask({ id: '00000000-0000-4000-8000-000000000001', kind: 'todo', title: 'Stretch', notes: '', tags: [], checklist: [] })],
+		['a change', (server: DromosServer) => server.editTask('00000000-0000-4000-8000-000000000001', { title: 'Run' })],
+		['a deletion', (server: DromosServer) => server.deleteTask('00000000-0000-4000-8000-000000000001')],
 		['a skill', (server: DromosServer) => server.putSkill({ id: 'escriba', stat: 'sabiduria', unlockedOn: null })],
 		['a title', (server: DromosServer) => server.putTitle('The Patient')],
 	])('is not taken for %s that was written', async (_what, write) => {

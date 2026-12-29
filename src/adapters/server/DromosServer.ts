@@ -1,4 +1,4 @@
-import { GameServerError, SERVER_PERMISSIONS, type GameServer, type GameServerFailure, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPlayed, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask, type TaskPlay } from '../../ports';
+import { GameServerError, SERVER_PERMISSIONS, type GameServer, type GameServerFailure, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPlayed, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask, type TaskChanges, type TaskPlay } from '../../ports';
 import { listFrom, recordFrom, textFrom } from './answers';
 import { goldMovedFrom, ledgerFrom, playedFrom, purseFrom, stateFrom, tasksFrom } from './gameAnswers';
 import type { ReadAnswer, ServerClient } from './ServerClient';
@@ -48,17 +48,26 @@ export class DromosServer implements GameServer {
 	}
 
 	createTask({ checklist, ...task }: NewServerTask): Promise<void> {
-		return this.post('/tasks', { ...task, checklist: checklist.map((title) => ({ title })) }, (json) => void textFrom(recordFrom(json).id));
+		return this.write('POST', '/tasks', { ...task, checklist: checklist.map((title) => ({ title })) }, itsId);
+	}
+
+	editTask(id: string, changes: TaskChanges): Promise<void> {
+		return this.write('PATCH', `/tasks/${id}`, changes, itsId);
+	}
+
+	deleteTask(id: string): Promise<void> {
+		return this.write('DELETE', `/tasks/${id}`, undefined, itsId);
 	}
 
 	play(play: TaskPlay, key: string): Promise<ServerPlayed> {
 		const task = `/tasks/${play.taskId}`;
-		if ('day' in play) return this.post(`${task}/${play.kind}`, { day: play.day }, (json, version) => ({ version: version(), ...playedFrom(json) }), key);
-		return this.post(
+		if ('day' in play) return this.write('POST', `${task}/${play.kind}`, { day: play.day }, (json, version) => ({ version: version(), ...playedFrom(json) }), key);
+		return this.write(
+			'POST',
 			`${task}/checklist/${play.itemId}/${play.kind}`,
 			undefined,
 			(json, version) => {
-				textFrom(recordFrom(json).id);
+				itsId(json);
 				return { version: version(), xp: 0, gold: 0, streak: 0 };
 			},
 			key,
@@ -66,12 +75,12 @@ export class DromosServer implements GameServer {
 	}
 
 	buy(purchase: ServerPurchase): Promise<ServerGoldMoved> {
-		return this.post('/purchases', purchase, goldMovedFrom);
+		return this.write('POST', '/purchases', purchase, goldMovedFrom);
 	}
 
 	/** It may arrive and its answer be lost: sent again with the same key, the server does it once and answers the same. */
-	private async post<T>(path: string, body: unknown, read: ReadAnswer<T>, key = this.newKey()): Promise<T> {
-		const send = (): Promise<T> => this.client.write('POST', path, read, { key, body });
+	private async write<T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body: unknown, read: ReadAnswer<T>, key = this.newKey()): Promise<T> {
+		const send = (): Promise<T> => this.client.write(method, path, read, { key, body });
 		try {
 			return await send();
 		} catch (error) {
@@ -87,6 +96,11 @@ export class DromosServer implements GameServer {
 	private put(path: string, body: unknown): Promise<void> {
 		return this.client.write('PUT', path, (json) => void recordFrom(json), { key: this.newKey(), body });
 	}
+}
+
+/** The answer of a change of a task: its id. */
+function itsId(json: unknown): void {
+	textFrom(recordFrom(json).id);
 }
 
 function isOneOf(error: unknown, ...kinds: readonly GameServerFailure[]): boolean {

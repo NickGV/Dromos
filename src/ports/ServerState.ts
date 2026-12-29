@@ -60,10 +60,25 @@ interface NewServerTaskBase {
 	readonly tags: readonly string[];
 	/** The texts of its items, in order. */
 	readonly checklist: readonly string[];
+	/** Easy when it is not said. */
+	readonly difficulty?: Difficulty;
 }
 
 /** A task to create. */
-export type NewServerTask = (NewServerTaskBase & { readonly kind: 'todo' }) | (NewServerTaskBase & { readonly kind: 'daily'; readonly weekdays: ServerDaily['weekdays'] });
+export type NewServerTask = (NewServerTaskBase & { readonly kind: 'todo'; readonly dueOn?: string }) | (NewServerTaskBase & { readonly kind: 'daily'; readonly weekdays: ServerDaily['weekdays'] });
+
+/** The fields of a task to change. */
+export interface TaskChanges {
+	readonly title?: string;
+	readonly notes?: string;
+	readonly tags?: readonly string[];
+	readonly difficulty?: Difficulty;
+	/** `null` takes the day away. */
+	readonly dueOn?: string | null;
+	readonly weekdays?: ServerDaily['weekdays'];
+	/** The whole list, in order. An item with the id it had keeps its tick. */
+	readonly checklist?: readonly { readonly id?: string; readonly title: string }[];
+}
 
 /** Something done with a task of the list. `day` is the local day a completion is for: today or, for a daily, yesterday. */
 export type TaskPlay =
