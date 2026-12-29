@@ -30,7 +30,7 @@ Branch `feat/h3-plugin` from `develop`, in the worktree `../dromos-worktrees/m14
 
 | Task | Specs | What | Route | Status |
 |---|---|---|---|---|
-| T3.1 | S2, S3 | Settings, connection check, client and typed failures | inline; then an independent verifier (Risk item 2: a secret) | pending |
+| T3.1 | S2, S3 | Settings, connection check, client and typed failures | inline; then an independent verifier (Risk item 2: a secret) | written (L4), verification pending |
 | T3.2 | S4, S5 | The state of the server, asked once and kept on the device | inline | pending |
 | T3.3 | S1, S6-S9 | The screens read the server; unlocks, rules and title go to it; Habitica out of the reads | inline, in slices on one branch; then an independent verifier (Risk item 3) | pending |
 | T3.4 | S1, S10, S11 | Creating, linking and buying on the server; the code of Habitica is deleted | inline | pending |
@@ -53,3 +53,7 @@ T3.3 and T3.4 leave `develop` without a working game between them only on the br
   - 222 test files; by name, 51 touch links, 41 the sync, 34 the shop and the purse, 30 the seven ports.
   - What it showed that the server lacked was added before its contract froze: a date in complete and undo, the first day and the counts of all time, the rows that came with the import, and the to-dos Habitica has forgotten (`h2-engine.md` L18 in `dromos-api`).
 - **L3 (2026-12-29), decided here, not said by the user.** Buying waits for a connection (S13). The credentials of Habitica stay unread until H7 (S2). An id the server does not know counts as deleted (S9).
+- **L4 (2026-12-29), T3.1 written.** The HTTP function moved out of the adapter of Habitica to `adapters/http`, because that folder goes away in T3.4. `adapters/server` holds the client, the reading of the address and `DromosServer`; `ports/GameServer.ts` and `ports/GameServerError.ts` are what the rest of the plugin sees.
+  - A 404 or a 403 without the error of the contract is `unexpected`, not `not-found`: another site at that address must never read as a deleted task (S9). A 500 is `unavailable`: the same request can be sent again.
+  - The performance report shows neither the host of the server nor the names of skills, rewards and keys in a path.
+  - Existing behavior touched: the timed HTTP function and the settings store, both with their tests of before unchanged except for the new fields.
