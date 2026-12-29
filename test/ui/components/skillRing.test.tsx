@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { GameSnapshot } from '../../../src/application';
-import { skillStanding } from '../../../src/domain';
+import { LOCKED, standingAt } from '../../domain/skill/standingAt';
 import { createTranslator } from '../../../src/i18n';
 import { RingMedallion } from '../../../src/ui/atoms/RingMedallion';
 import { SkillIcon } from '../../../src/ui/atoms/SkillIcon';
@@ -120,8 +120,8 @@ describe('HomeScreen shows the skills nearest to unlocking on the plaque (S3)', 
 		...IDLE_GAME,
 		status: { kind: 'synced' },
 		skills: [
-			{ skill: skill({ id: 'lector', name: 'Reader', icon: 'book-open', unlocked: true, unlockedOn: '2026-10-01' }), xp: 40, standing: skillStanding(true, 40), rank: null, requirements: [], recent: [] },
-			{ skill: skill({ id: 'atleta', name: 'Athlete', icon: '🏃' }), xp: 0, standing: skillStanding(false, 0), rank: null, requirements: [{ requirement: { kind: 'quests', count: 4 }, done: 1, total: 4, met: false }], recent: [] },
+			{ skill: skill({ id: 'lector', name: 'Reader', icon: 'book-open', unlocked: true, unlockedOn: '2026-10-01' }), xp: 40, standing: standingAt(40), rank: null, requirements: [], recent: [] },
+			{ skill: skill({ id: 'atleta', name: 'Athlete', icon: '🏃' }), xp: 0, standing: LOCKED, rank: null, requirements: [{ requirement: { kind: 'quests', count: 4 }, done: 1, total: 4, met: false }], recent: [] },
 		],
 	};
 

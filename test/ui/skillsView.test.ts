@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameSnapshot, SkillEntry } from '../../src/application';
-import { skillStanding, type Skill } from '../../src/domain';
+import type { Skill } from '../../src/domain';
+import { LOCKED, standingAt } from '../domain/skill/standingAt';
 import { createTranslator, type Translator } from '../../src/i18n';
 import { isIconName, skillRingView, skillsPageView } from '../../src/ui/presenters/skillsView';
 import { skill } from '../domain/skill/skillFixtures';
@@ -12,7 +13,7 @@ const RANKS = [0, 1, 2, 3, 4].map((index) => ({ name: `Rango ${index}`, descript
 
 function earned(overrides: Partial<Skill> = {}, xp = 0): SkillEntry {
 	const unlocked = skill({ id: 'lector', name: 'Lector', icon: '📖', stat: 'inteligencia', description: 'Leer libros.', ranks: RANKS, unlocked: true, unlockedOn: '2026-11-03', requirements: [], ...overrides });
-	const standing = skillStanding(true, xp);
+	const standing = standingAt(xp);
 	return { skill: unlocked, xp, standing, rank: RANKS[standing.rankIndex ?? 0] ?? null, requirements: [], recent: [] };
 }
 
@@ -20,7 +21,7 @@ function locked(overrides: Partial<Skill> = {}, progress: SkillEntry['requiremen
 	return {
 		skill: skill({ id: 'cuidador', name: 'Cuidador', icon: '🩺', stat: 'vitalidad', description: 'Cuidar el cuerpo.', ...overrides }),
 		xp: 0,
-		standing: skillStanding(false, 0),
+		standing: LOCKED,
 		rank: null,
 		requirements: progress,
 		recent: [],

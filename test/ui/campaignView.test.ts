@@ -6,7 +6,7 @@ import { campaign, habit, phase, task } from '../domain/campaign/campaignFixture
 
 const t = createTranslator('es');
 const TODAY = '2026-10-31';
-const ctx = { today: TODAY, defaultStaleAfterDays: 14, issues: [], canSend: true, habiticaKnown: true, t };
+const ctx = { today: TODAY, defaultStaleAfterDays: 14, issues: [], canSend: true, serverKnown: true, t };
 
 const kairos = campaign({
 	path: 'P/Kairos/README.md',
@@ -74,7 +74,7 @@ describe('campaignCardView: projects', () => {
 	});
 
 	it('marks a task whose Habitica task is gone, and warns about it', () => {
-		const issues = [{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Time screen', kind: 'habitica-task-missing' as const }];
+		const issues = [{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Time screen', kind: 'task-missing' as const }];
 
 		const withIssue = campaignCardView(kairos, { ...ctx, issues });
 
@@ -83,7 +83,7 @@ describe('campaignCardView: projects', () => {
 	});
 
 	it('ignores issues of other campaigns', () => {
-		const issues = [{ campaignPath: 'P/Other/README.md', taskTitle: 'Time screen', kind: 'habitica-task-missing' as const }];
+		const issues = [{ campaignPath: 'P/Other/README.md', taskTitle: 'Time screen', kind: 'task-missing' as const }];
 
 		expect(campaignCardView(kairos, { ...ctx, issues }).warnings).toEqual([]);
 	});
@@ -101,7 +101,7 @@ describe('campaignCardView: before Habitica has answered', () => {
 	const old = campaign({ created: '2026-08-01', tasks: [task('Linked', null, { habiticaId: 'h1' })] });
 
 	it('does not stamp a project whose progress lives in Habitica as stale', () => {
-		expect(campaignCardView(old, { ...ctx, habiticaKnown: false }).stale).toBeNull();
+		expect(campaignCardView(old, { ...ctx, serverKnown: false }).stale).toBeNull();
 		expect(campaignCardView(old, ctx).stale).toEqual({ days: 91 });
 	});
 
@@ -109,8 +109,8 @@ describe('campaignCardView: before Habitica has answered', () => {
 		const unsent = campaign({ created: '2026-08-01', tasks: [task('Idle', null)] });
 		const research = campaign({ kind: 'research', created: '2026-08-01', tasks: [task('Session', 's1', { habiticaId: 'h1' })] });
 
-		expect(campaignCardView(unsent, { ...ctx, habiticaKnown: false }).stale).toEqual({ days: 91 });
-		expect(campaignCardView(research, { ...ctx, habiticaKnown: false }).stale).toEqual({ days: 91 });
+		expect(campaignCardView(unsent, { ...ctx, serverKnown: false }).stale).toEqual({ days: 91 });
+		expect(campaignCardView(research, { ...ctx, serverKnown: false }).stale).toEqual({ days: 91 });
 	});
 });
 
@@ -135,7 +135,7 @@ describe('campaignCardView: habits (S8)', () => {
 			habit('Empezando', { habiticaId: 'd5', streak: 0 }),
 		],
 	});
-	const issues = [{ campaignPath: 'P/Salto/README.md', taskTitle: 'Perdido', kind: 'habitica-task-missing' as const }];
+	const issues = [{ campaignPath: 'P/Salto/README.md', taskTitle: 'Perdido', kind: 'task-missing' as const }];
 
 	it('rows each habit with its streak over its target days', () => {
 		const rows = campaignCardView(salto, { ...ctx, issues }).habits;
@@ -401,10 +401,10 @@ describe('campaignCardView: what Habitica confirmed deleted (ADR-021, S3)', () =
 		habits: [habit('Caminar', { habiticaId: 'd1', streak: 3 }), habit('Mal id', { habiticaId: 'x' })],
 	});
 	const issues = [
-		{ campaignPath: 'P/Salto/README.md', taskTitle: 'Informe', kind: 'habitica-task-deleted' as const },
-		{ campaignPath: 'P/Salto/README.md', taskTitle: 'Caminar', kind: 'habitica-task-deleted' as const },
-		{ campaignPath: 'P/Salto/README.md', taskTitle: 'Perdida', kind: 'habitica-task-missing' as const },
-		{ campaignPath: 'P/Salto/README.md', taskTitle: 'Mal id', kind: 'habitica-task-missing' as const },
+		{ campaignPath: 'P/Salto/README.md', taskTitle: 'Informe', kind: 'task-deleted' as const },
+		{ campaignPath: 'P/Salto/README.md', taskTitle: 'Caminar', kind: 'task-deleted' as const },
+		{ campaignPath: 'P/Salto/README.md', taskTitle: 'Perdida', kind: 'task-missing' as const },
+		{ campaignPath: 'P/Salto/README.md', taskTitle: 'Mal id', kind: 'task-missing' as const },
 	];
 
 	it('marks a deleted task as deleted and offers to send it again', () => {

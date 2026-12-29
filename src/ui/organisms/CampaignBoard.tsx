@@ -18,7 +18,7 @@ export interface CampaignBoardProps {
 }
 
 /**
- * The campaigns on the home screen (game-ui S7): the section title, a notice when Habitica's
+ * The campaigns on the home screen (game-ui S7): the section title, a notice when the server's
  * progress is not fresh, and one card per campaign, folded to one row until opened (home-fit S1).
  * Their tasks, habits and send buttons live on the campaigns screen.
  */

@@ -3,7 +3,7 @@ import type { FrameStats } from './frameStats';
 
 /**
  * What the on-demand probes measured (perf-diagnostics S3). The types hold numbers, flags and the names of
- * art files only: no field can carry the Habitica token or user id, a note title or a note path (S5).
+ * art files only: no field can carry a key or a user id, a note title or a note path (S5).
  */
 
 /** A value measured, or the reason it was not: "not supported", "failed", "view not open". */

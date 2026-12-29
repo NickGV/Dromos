@@ -104,7 +104,7 @@ describe('English: character card', () => {
 });
 
 describe('English: campaigns', () => {
-	const ctx = { today: '2026-10-31', defaultStaleAfterDays: 14, issues: [], canSend: true, habiticaKnown: true, t };
+	const ctx = { today: '2026-10-31', defaultStaleAfterDays: 14, issues: [], canSend: true, serverKnown: true, t };
 	const open = campaign({
 		title: 'Kairos',
 		created: '2026-08-01',
@@ -121,7 +121,7 @@ describe('English: campaigns', () => {
 	});
 
 	it('words the stalled stamp data and the warning for a missing task', () => {
-		const issues = [{ campaignPath: open.path, taskTitle: 'Screen', kind: 'habitica-task-missing' as const }];
+		const issues = [{ campaignPath: open.path, taskTitle: 'Screen', kind: 'task-missing' as const }];
 
 		expect(campaignCardView(open, { ...ctx, issues }).warnings).toEqual(['"Screen" was not found on your server.']);
 	});

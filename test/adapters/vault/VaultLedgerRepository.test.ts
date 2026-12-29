@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { appendLedgerRows, formatLedgerRow, newLedgerNote } from '../../../src/adapters/vault/ledgerNote';
 import { VaultLedgerRepository } from '../../../src/adapters/vault/VaultLedgerRepository';
-import { foldLedger, nextRows, recentDeeds, rowsToAppend, standingCompletionDate, weeklyHistory, type LedgerRow } from '../../../src/domain';
+import { recentDeeds, weeklyHistory, type LedgerRow } from '../../../src/domain';
 import { row } from '../../domain/ledger/ledgerFixtures';
 import { fakeLedgerVault } from '../../fakes/fakeLedgerVault';
 
@@ -74,20 +74,14 @@ describe('VaultLedgerRepository, the merged order keeps what one note would give
 		});
 	const oneNote = () => fakeLedgerVault({ [`${LEDGER}/2026-12.md`]: noteWith('2026-12', [complete1, revert1, daily, lateComplete1, complete2]) });
 
-	const skills = [{ id: 'lector', stat: 'inteligencia' as const, unlockedOn: '2026-11-01' }];
-	const observation = (completed: boolean) => ({ habiticaId: T, title: 'Read', kind: 'todo' as const, priority: 1, skills: ['lector'], completed, date: '2026-12-05' });
+	const skills = [{ id: 'lector', stat: 'inteligencia' as const }];
 
 	async function results(vault: ReturnType<typeof fakeLedgerVault>) {
 		const { rows } = await repository(vault).readAll();
 		return {
 			rows,
-			fold: foldLedger(rows, skills),
 			deeds: recentDeeds(rows, 50),
 			weeks: weeklyHistory(rows, skills, '2026-12-05'),
-			standing: standingCompletionDate(rows, T),
-			uncheck: nextRows(rows, observation(false)),
-			check: nextRows(rows, observation(true)),
-			sync: rowsToAppend(rows, [observation(true)], '2026-11-01'),
 		};
 	}
 
@@ -95,24 +89,14 @@ describe('VaultLedgerRepository, the merged order keeps what one note would give
 		expect((await results(split())).rows).toEqual([complete1, revert1, daily, lateComplete1, complete2]);
 	});
 
-	it('gives the same totals, deeds, weeks, standing day and rows to append as one note holding those rows', async () => {
+	it('gives the same deeds and weeks as one note holding those rows', async () => {
 		expect(await results(split())).toEqual(await results(oneNote()));
 	});
 
-	it('sees a completion on one device and its revert on another: the to-do stands only through its second completion', async () => {
-		const merged = await results(split());
-
-		expect(merged.standing).toBe('2026-12-04');
-		expect(merged.uncheck.map((each) => each.source)).toEqual(['revert']);
-		expect(merged.uncheck[0]).toMatchObject({ n: 2, date: '2026-12-05', xp: -10 });
-		expect(merged.check).toEqual([]);
-		expect(merged.sync).toEqual([]);
-	});
-
 	it('counts the late copy of a completion once, and keeps the copy of the note read first (the date of the shared note)', async () => {
-		const { fold, deeds } = await results(split());
+		const { deeds } = await results(split());
 
-		expect(fold.characterXp).toBe(10 - 10 + 5 + 10);
+		expect(deeds.reduce((sum, { xp }) => sum + xp, 0)).toBe(10 - 10 + 5 + 10);
 		expect(deeds.find((deed) => deed.source === 'complete' && deed.habiticaId === T && deed.xp === 10 && deed.date !== '2026-12-04')?.date).toBe('2026-12-01');
 	});
 });

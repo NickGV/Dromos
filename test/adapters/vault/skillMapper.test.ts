@@ -159,8 +159,8 @@ describe('skillFromNote: invalid notes are reported, never half-read', () => {
 		expect(invalid({ ...LECTOR, stat: undefined })).toBe('Unknown stat "undefined".');
 	});
 
-	it('a Habitica tag that is not skill/<id>', () => {
-		expect(invalid({ ...LECTOR, habitica_tag: 'skills/lector' })).toBe('The Habitica tag must be "skill/lector".');
+	it('a habitica_tag that is not skill/<id>', () => {
+		expect(invalid({ ...LECTOR, habitica_tag: 'skills/lector' })).toBe('habitica_tag must be "skill/lector".');
 	});
 
 	it.each([

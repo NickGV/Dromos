@@ -60,7 +60,7 @@ export interface LibraryHabitsView {
 }
 
 export interface LibraryHabitRowView {
-	/** The `archeion` note the habit is declared in, which "Enviar a Habitica" writes. */
+	/** The `archeion` note the habit is declared in, which "Enviar a tus quests" writes. */
 	readonly areaPath: string;
 	readonly row: HabitRowView;
 }
@@ -191,9 +191,9 @@ function deskScrolls(shown: readonly ShownBook[], today: string, t: Translator):
 /**
  * The habits beside the desk (ADR-017): every habit of an area whose skills, its own or else its
  * area's, include `lector`, in the order of the areas (by title) and of their notes, with its
- * streak as the campaigns' sync left it, its days and its checklist count (ADR-021). A daily Habitica
- * confirmed deleted can be sent again; one whose id is no Habitica id reads as missing; none can be
- * sent while Habitica is not configured. `null` when there is none, so the room draws no block.
+ * streak as the campaigns' sync left it, its days and its checklist count (ADR-021). A daily the server
+ * confirmed deleted can be sent again; one whose id is no id of a task reads as missing; none can be
+ * sent while the server is not configured. `null` when there is none, so the room draws no block.
  */
 export function libraryHabitsView(snapshot: CampaignSnapshot, t: Translator): LibraryHabitsView | null {
 	const canSend = snapshot.status.kind !== 'not-configured';

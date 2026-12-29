@@ -2,8 +2,8 @@
 export type PurseKind = 'purchase' | 'bonus';
 
 /**
- * One row of the purse, `<Dromos folder>/Purse.md`, which only Dromos writes and only once Habitica
- * confirmed: a purchase (its price as negative gold, with the offer's `id` when it was one of
+ * One row of the purse, `<Dromos folder>/Purse.md`, or of the
+ * purse of the server: a purchase (its price as negative gold, with the offer's `id` when it was one of
  * Esdras's offers) or a level's bonus (with its level).
  */
 export interface PurseEntry {

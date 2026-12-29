@@ -366,7 +366,7 @@ describe('LibraryRoom: a reading daily deleted in Habitica (ADR-021)', () => {
 	const deleted: CampaignSnapshot = {
 		campaigns: [],
 		areas: [area({ path: BIBLIOTHEKE, habits: [habit('Leer 10 minutos', { habiticaId: 'd1', repeat: ['mon', 'wed', 'fri'], checklist: ['Elegir libro'] }), habit('Releer notas')] })],
-		issues: [{ campaignPath: BIBLIOTHEKE, taskTitle: 'Leer 10 minutos', kind: 'habitica-task-deleted' }],
+		issues: [{ campaignPath: BIBLIOTHEKE, taskTitle: 'Leer 10 minutos', kind: 'task-deleted' }],
 		lastSyncedAt: new Date('2026-11-09T12:00:00Z'),
 		status: { kind: 'synced' },
 	};

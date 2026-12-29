@@ -1,4 +1,3 @@
-import { vi } from 'vitest';
 import type { HttpFunction, HttpMethod, HttpRequest, HttpResponse } from '../../../src/adapters/http/http';
 
 /** Scripted outcome for one URL: a response, or an error to reject with (network failure). */
@@ -36,7 +35,7 @@ export class FakeHttp {
 	readonly send: HttpFunction = (request) => {
 		this.requests.push(request);
 		const scripted = this.methodOutcomes.get(`${request.method} ${request.url}`);
-		const outcome = scripted ?? this.outcomes.get(request.url) ?? respond(404, { success: false, error: 'NotFound' });
+		const outcome = scripted ?? this.outcomes.get(request.url) ?? respond(404, {});
 		return outcome instanceof Error ? Promise.reject(outcome) : Promise.resolve(outcome);
 	};
 }
@@ -44,20 +43,4 @@ export class FakeHttp {
 /** A response with the given status, JSON body and headers. */
 export function respond(status: number, json: unknown, headers: Record<string, string> = {}): HttpResponse {
 	return { status, json, headers };
-}
-
-// Literal paths: tsconfig has no resolveJsonModule, so JSON is loaded through Vitest instead of `import`.
-const FIXTURE_PATHS = {
-	dailys: '../../fixtures/habitica/dailys.json',
-	todos: '../../fixtures/habitica/todos.json',
-	// Recorded from a real account by `npm run fixtures:habitica`, every id and text replaced (issue #8).
-	recordedDailys: '../../fixtures/habitica/recorded/dailys.json',
-	recordedTodos: '../../fixtures/habitica/recorded/todos.json',
-	recordedCompletedTodos: '../../fixtures/habitica/recorded/completedTodos.json',
-} as const;
-
-/** Loads an anonymized Habitica API v3 response from `test/fixtures/habitica`. */
-export async function habiticaFixture(name: keyof typeof FIXTURE_PATHS): Promise<unknown> {
-	const module = await vi.importActual<{ default: unknown }>(FIXTURE_PATHS[name]);
-	return module.default;
 }

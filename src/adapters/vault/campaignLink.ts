@@ -17,7 +17,7 @@ export function linkHabitHabiticaIdInFrontmatter(frontmatter: Record<string, unk
 
 /**
  * "Enviar de nuevo" (ADR-021): a compare-and-swap that writes `newId` into the first `tasks[]` entry
- * with `taskTitle` whose `habitica_id` still reads as `oldId`, the id Habitica confirmed deleted.
+ * with `taskTitle` whose `habitica_id` still reads as `oldId`, the id the server confirmed deleted.
  * Anything else there (another id, none, the entry or the list gone) is `changed`, and nothing is
  * written. Mutates only that field, through the same `linkEntry` as a first link.
  */

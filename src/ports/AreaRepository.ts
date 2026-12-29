@@ -3,7 +3,7 @@ import type { LinkResult, RelinkResult } from './CampaignRepository';
 
 /** Area hubs stored in the vault: `archeion` notes that are not archived (ADR-017). */
 export interface AreaRepository {
-	/** The areas, ordered by title. Their habits come back with no streak: Habitica answers that later. */
+	/** The areas, ordered by title. Their habits come back with no streak: the server answers that later. */
 	listAreas(): Promise<readonly Area[]>;
 
 	/**

@@ -22,11 +22,11 @@ export type TodoPicker = (todos: readonly OpenTodo[], labels: { readonly placeho
 export interface CampaignsDeps {
 	/** `openTodos` tells whether the last sync listed the open to-dos a task can be linked to. */
 	readonly syncCampaigns: Pick<SyncCampaigns, 'execute' | 'reload' | 'openTodos'>;
-	/** `execute` sends a task for the first time; `resend` sends again one Habitica confirmed deleted (ADR-021). */
+	/** `execute` sends a task for the first time; `resend` sends again one the server confirmed deleted (ADR-021). */
 	readonly linkTask: Pick<LinkTaskToCampaign, 'execute' | 'resend'>;
 	/** The same for a daily. */
 	readonly linkHabit: Pick<LinkHabitToCampaign, 'execute' | 'resend'>;
-	/** "Vincular existente": the to-dos a task can take, and the link itself, with no Habitica request (issue #11). */
+	/** "Vincular existente": the to-dos a task can take, and the link itself, with no request (issue #11). */
 	readonly linkExisting: Pick<LinkExistingTask, 'choices' | 'execute'>;
 	readonly pickTodo: TodoPicker;
 	/** The session's campaigns right now; reads `syncing` as soon as `syncCampaigns.execute()` returns. */
@@ -43,7 +43,7 @@ export interface CampaignsPanelProps {
 	readonly syncKey: number;
 	/**
 	 * Draws nothing while true, but stays mounted: a screen without campaigns keeps the panel's
-	 * state, and showing it again spends no Habitica request (game-ui S1).
+	 * state, and showing it again spends no request (game-ui S1).
 	 */
 	readonly hidden?: boolean;
 	/**
@@ -79,7 +79,7 @@ let campaignsCount = 0;
 
 /**
  * Container of the campaigns (S5, S6): syncs when it mounts and whenever `syncKey` changes
- * (the home's "Sincronizar"), and sends a task to Habitica on request, or again once Habitica
+ * (the home's "Sincronizar"), and sends a task to the server on request, or again once the server
  * confirmed it deleted (ADR-021), or links it to an open to-do picked from the sync's list
  * (link-existing-todo S3). It never polls (S4).
  */

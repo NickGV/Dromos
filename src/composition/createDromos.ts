@@ -5,11 +5,9 @@ import { DeviceGameMemory, DromosServer, gameAccount, ServerClient, type ServerC
 import { newId } from '../adapters/newId';
 import type { ViewVisibility } from '../application/diagnostics/probeResults';
 import type { VaultReadProbe } from '../adapters/obsidian/performanceProbe';
-import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, currentDeviceKind, DromosSettingTab, renderIcon, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, observeLongAnimationFrames, PerformanceReportModal, PluginSettingsStore, runPerformanceProbes, sampleFrames, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
+import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, DromosSettingTab, renderIcon, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, observeLongAnimationFrames, PerformanceReportModal, PluginSettingsStore, runPerformanceProbes, sampleFrames, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
 import {
 	artFolderPath,
-	LedgerDevice,
-	ledgerFolderPath,
 	notePathIn,
 	shopNotePath,
 	titlesNotePath,
@@ -18,7 +16,6 @@ import {
 	VaultBriefingRepository,
 	VaultCampaignRepository,
 	VaultCharacterRepository,
-	VaultLedgerRepository,
 	VaultOfferRepository,
 	VaultPaintingSource,
 	VaultResourceRepository,
@@ -83,9 +80,6 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const campaignState = new CampaignState();
 	const campaignRepository = new VaultCampaignRepository(plugin.app);
 	const vaultFolder = (): string => settings.vaultFolder;
-	// One note per month and device (perf-improvements S1): this device's name is made on its first write and kept in the device store.
-	const ledgerDevice = new LedgerDevice(deviceStore, currentDeviceKind, Math.random);
-	const ledger = new VaultLedgerRepository(plugin.app, notePathIn(vaultFolder, ledgerFolderPath), () => ledgerDevice.name(), () => clock.today());
 	// One campaigns sync for the session: it also brings the streaks of the areas' reading habits (ADR-017).
 	const syncCampaigns = new SyncCampaigns({
 		repository: campaignRepository,
@@ -154,13 +148,6 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	// The report's vault reads (S3) reuse the repositories above, each once; none of them asks the server.
 	const vaultReads: readonly VaultReadProbe[] = [
 		{ name: 'markdown files', run: () => Promise.resolve({ count: plugin.app.vault.getMarkdownFiles().length }) },
-		{
-			name: 'ledger rows',
-			run: async () => {
-				const { rows, unreadable } = await ledger.readAll();
-				return { count: rows.length, unreadable: unreadable.length };
-			},
-		},
 		{
 			name: 'skills',
 			run: async () => {

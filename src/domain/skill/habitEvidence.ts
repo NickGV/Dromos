@@ -7,7 +7,7 @@ export interface StreakTask {
 
 /**
  * The longest current streak among the dailies tagged with each skill: the evidence of a
- * `habit` requirement (S7). The streak is Habitica's own, so one missed day sends it back to
+ * `habit` requirement (S7). The streak is the server's, so one missed day sends it back to
  * zero and so the evidence (S8). To-dos, dailies without a skill and invalid streaks add nothing.
  */
 export function longestStreakBySkill(tasks: readonly StreakTask[]): Map<string, number> {

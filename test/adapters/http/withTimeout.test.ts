@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HabiticaClient } from '../../../src/adapters/habitica/HabiticaClient';
 import type { HttpFunction, HttpRequest } from '../../../src/adapters/http/http';
 import { withTimeout } from '../../../src/adapters/http/withTimeout';
-import { TaskSourceError } from '../../../src/ports/TaskSourceError';
+import { ServerClient } from '../../../src/adapters/server/ServerClient';
+import { GameServerError } from '../../../src/ports';
 
-const REQUEST: HttpRequest = { url: 'https://habitica.com/api/v3/tasks/user?type=dailys', method: 'GET', headers: {} };
+const REQUEST: HttpRequest = { url: 'https://game.example.org/v1/state', method: 'GET', headers: {} };
 
 describe('withTimeout: a hung request reads as offline', () => {
 	beforeEach(() => {
@@ -14,21 +14,21 @@ describe('withTimeout: a hung request reads as offline', () => {
 		vi.useRealTimers();
 	});
 
-	it('rejects a request that does not settle in time, so the client reports Offline', async () => {
+	it('rejects a request that does not settle in time, so the client says it is offline', async () => {
 		const hanging: HttpFunction = () => new Promise(() => undefined);
-		const client = new HabiticaClient(withTimeout(hanging, 15_000), () => ({ userId: 'u', apiToken: 't' }));
-		const outcome = client.get('/tasks/user?type=dailys').then(
+		const client = new ServerClient(withTimeout(hanging, 15_000), () => ({ address: 'https://game.example.org', userId: 'u', key: 'k' }));
+		const outcome = client.get('/state', (json) => json).then(
 			() => null,
 			(reason: unknown) => reason,
 		);
 		await vi.advanceTimersByTimeAsync(15_000);
 		const error = await outcome;
-		expect(error).toBeInstanceOf(TaskSourceError);
-		expect((error as TaskSourceError).kind).toBe('Offline');
+		expect(error).toBeInstanceOf(GameServerError);
+		expect((error as GameServerError).kind).toBe('offline');
 	});
 
 	it('passes through a response that arrives in time and clears its timer', async () => {
-		const ok: HttpFunction = () => Promise.resolve({ status: 200, headers: {}, json: { success: true, data: [] } });
+		const ok: HttpFunction = () => Promise.resolve({ status: 200, headers: {}, json: {} });
 		const response = await withTimeout(ok, 15_000)(REQUEST);
 		expect(response.status).toBe(200);
 		expect(vi.getTimerCount()).toBe(0);

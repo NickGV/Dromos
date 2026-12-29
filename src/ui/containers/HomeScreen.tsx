@@ -70,18 +70,18 @@ export interface HomeScreenDeps {
 	readonly gameSnapshot: () => GameSnapshot;
 	/**
 	 * The figure's stage and earned skills (M11 S1) and the stage card's road (stage-card S1), from one
-	 * read of the notes and the last game known, never of the server. Never rejects.
+	 * read of the notes and the last game known, never from the server. Never rejects.
 	 */
 	readonly loadAvatar: Pick<LoadAvatar, 'read'>;
 	/** Opens the stage card over the workspace (stage-card S1), in the library book card's modal; the titles card too (titles S5). */
 	readonly openCard: OpenCard;
-	/** The titles Esdras granted (titles S5), read from `Titles.md` on open and after every sync, never of Habitica. Never rejects. */
+	/** The titles Esdras granted (titles S5), read from `Titles.md` on open and after every sync, never from the server. Never rejects. */
 	readonly loadTitles: Pick<LoadTitles, 'execute'>;
 	/** Tells the server a granted title (ADR-020). Never rejects. */
 	readonly chooseTitle: Pick<ChooseTitle, 'execute'>;
 	/**
 	 * The card "Your week" (app-reports S1-S3): the notes Kairos and Cheshbon wrote, read from the vault on open
-	 * and after every sync, as the titles are, never of Habitica and never written. Never rejects.
+	 * and after every sync, as the titles are, never from the server and never written. Never rejects.
 	 */
 	readonly loadWeekReport: Pick<LoadWeekReport, 'execute'>;
 	/** The level-up ceremony was closed. */
@@ -618,7 +618,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 					{screen === 'library' ? (
 						<LibraryPanel deps={deps.library} language={language} period={period} syncKey={syncKey} />
 					) : null}
-					{/* The Shop draws its own header card and its stall, the gold on its plaque (M10 S4, S6); it reads Habitica on open and on Sync. */}
+					{/* The Shop draws its own header card and its stall, the gold on its plaque (M10 S4, S6); it reads the server on open and on Sync. */}
 					{screen === 'shop' ? <ShopPanel deps={deps.shop} language={language} syncKey={syncKey} period={period} /> : null}
 				</main>
 				{/* Outside the screens, so it is never mounted again: it announces the line of the visit once. */}

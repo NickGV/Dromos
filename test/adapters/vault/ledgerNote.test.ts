@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { appendLedgerRows, compareLedgerNotes, formatLedgerRow, ledgerMonthOf, ledgerNoteName, newLedgerNote, parseLedgerNote, parseLedgerNoteName, rowsByMonth } from '../../../src/adapters/vault/ledgerNote';
-import { uniqueRows } from '../../../src/domain/ledger/foldLedger';
+import { uniqueRows } from '../../../src/domain/ledger/uniqueRows';
 import { row } from '../../domain/ledger/ledgerFixtures';
 
 const NOTE = `---

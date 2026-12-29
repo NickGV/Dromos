@@ -44,7 +44,7 @@ export function skillFromNote(note: SkillNote): SkillReadResult {
 	const stat = oneOf<StatId>(STAT_IDS, fields.stat);
 	if (stat === null) return fail(`Unknown stat "${String(fields.stat)}".`);
 	const tag = skillTag(id);
-	if (fields.habitica_tag !== undefined && fields.habitica_tag !== tag) return fail(`The Habitica tag must be "${tag}".`);
+	if (fields.habitica_tag !== undefined && fields.habitica_tag !== tag) return fail(`habitica_tag must be "${tag}".`);
 	const requirements = requirementsFrom(fields.requirements);
 	if (typeof requirements === 'string') return fail(requirements);
 

@@ -16,7 +16,7 @@ export interface PurseLoadResult {
 
 /**
  * The purse, `<Dromos folder>/Purse.md` (M10 S3, ADR-019): the purchases and the level bonuses,
- * written by Dromos alone, each once Habitica confirmed it.
+ * written by Dromos alone, each once the server confirmed it.
  */
 export interface PurseRepository {
 	/** Reads the note as it is on disk now, not as a cache last saw it: a row another device wrote counts. */

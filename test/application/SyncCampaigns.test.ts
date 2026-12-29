@@ -75,8 +75,8 @@ describe('SyncCampaigns: the linked tasks of the campaigns (H3 S9)', () => {
 		const snapshot = await sync.execute();
 
 		expect(snapshot.issues).toEqual([
-			{ campaignPath: PATH, taskTitle: 'b', kind: 'habitica-task-deleted' },
-			{ campaignPath: 'P/Salto/README.md', taskTitle: 'Walk', kind: 'habitica-task-deleted' },
+			{ campaignPath: PATH, taskTitle: 'b', kind: 'task-deleted' },
+			{ campaignPath: 'P/Salto/README.md', taskTitle: 'Walk', kind: 'task-deleted' },
 		]);
 		expect([T1, T2, D1, T3].map((id) => sync.isDeleted(id))).toEqual([false, true, true, false]);
 		expect(sync.isDeleted(T2.toUpperCase())).toBe(true);
@@ -95,7 +95,7 @@ describe('SyncCampaigns: the linked tasks of the campaigns (H3 S9)', () => {
 		const snapshot = await sync.execute();
 
 		expect(tasksAsked(server.asked)).toEqual([`tasks ${T1}`]);
-		expect(snapshot).toMatchObject({ status: { kind: 'synced' }, issues: [{ campaignPath: PATH, taskTitle: 'a', kind: 'habitica-task-missing' }] });
+		expect(snapshot).toMatchObject({ status: { kind: 'synced' }, issues: [{ campaignPath: PATH, taskTitle: 'a', kind: 'task-missing' }] });
 		expect(completed(snapshot.campaigns)).toEqual([false, true]);
 		expect(sync.isDeleted('[invalid]')).toBe(false);
 	});
@@ -253,8 +253,8 @@ describe('SyncCampaigns: the habits of the reading areas (ADR-017, S4)', () => {
 		expect(tasksAsked(server.asked)).toEqual([`tasks ${D3} ${D2}`]);
 		expect(snapshot.areas?.map(({ title }) => title)).toEqual(['Bible', 'Learnings']);
 		expect(snapshot.issues).toEqual([
-			{ campaignPath: 'B', taskTitle: 'Read the Bible', kind: 'habitica-task-deleted' },
-			{ campaignPath: 'L', taskTitle: 'Read an article', kind: 'habitica-task-deleted' },
+			{ campaignPath: 'B', taskTitle: 'Read the Bible', kind: 'task-deleted' },
+			{ campaignPath: 'L', taskTitle: 'Read an article', kind: 'task-deleted' },
 		]);
 	});
 });

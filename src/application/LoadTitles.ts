@@ -15,7 +15,7 @@ export interface LoadTitlesDeps {
 
 /**
  * Reads the titles Esdras granted (titles S3, S5, ADR-020) when the view opens and after each sync,
- * never per render. It reads the vault only, never Habitica. A note that cannot be read holds no
+ * never per render. It reads the vault only, never the server. A note that cannot be read holds no
  * titles; it never rejects.
  */
 export class LoadTitles {

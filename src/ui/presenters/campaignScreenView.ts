@@ -13,11 +13,11 @@ export interface CampaignTaskView {
 	readonly title: string;
 	readonly completed: boolean;
 	readonly chip: { readonly label: string; readonly tone: TaskChipTone };
-	/** Only a project task never sent to Habitica can be sent, and only while Habitica is set up. */
+	/** Only a project task never sent to the server can be sent, and only while the server is set up. */
 	readonly canSend: boolean;
-	/** "Enviar de nuevo": only a task Habitica confirmed deleted, and only while Habitica is set up (ADR-021). */
+	/** "Enviar de nuevo": only a task the server confirmed deleted, and only while the server is set up (ADR-021). */
 	readonly canResend: boolean;
-	/** "Link existing" beside "Send to Habitica" (link-existing-todo S3); absent on rows built by hand. */
+	/** "Link existing" beside "Send to your quests" (link-existing-todo S3); absent on rows built by hand. */
 	readonly canLink?: boolean;
 	/** "Mission · 2/5", present only for a task whose subtasks make it a mission (missions S2). */
 	readonly mission?: string;
@@ -89,7 +89,7 @@ export interface CampaignScreenView {
 	readonly title: string;
 	readonly tabsLabel: string;
 	readonly tabs: readonly CampaignTabView[];
-	/** Why Habitica's progress may be old or missing, else `null`. */
+	/** Why the server's progress may be old or missing, else `null`. */
 	readonly notice: string | null;
 	/** Shown instead of a campaign when there is none, else `null`. */
 	readonly emptyText: string | null;
@@ -171,8 +171,8 @@ function group(key: string, name: string, tasks: CampaignTaskView[]): TaskGroupV
 	return { key, name, countText: `${tasks.filter((row) => row.completed).length}/${tasks.length}`, tasks };
 }
 
-// A problem says more than the order of the road: a task Habitica deleted or lost, or one that cannot be
-// sent while Habitica is not set up, is chipped as such even when it is the next one. A task that
+// A problem says more than the order of the road: a task the server deleted or lost, or one that cannot be
+// sent while the server is not set up, is chipped as such even when it is the next one. A task that
 // can be sent shows the button, never "Not linked" beside it (calm-ui S4).
 function taskView(row: TaskRowView, isNext: boolean, open: boolean, t: Translator): CampaignTaskView {
 	const chip = (label: MessageKey, tone: TaskChipTone) => ({ label: t(label), tone });

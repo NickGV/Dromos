@@ -191,7 +191,7 @@ describe('CampaignScreen (game-ui S8)', () => {
 	});
 
 	it('shows the result of the last send and every problem of the campaign', () => {
-		const withProblem = screenOf({ ...snapshot, issues: [{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Timer', kind: 'habitica-task-missing' }] });
+		const withProblem = screenOf({ ...snapshot, issues: [{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Timer', kind: 'task-missing' }] });
 		const html = renderToStaticMarkup(
 			<CampaignScreen view={withProblem} sending={null} message={{ tone: 'success', message: 'Task sent to your quests.' }} onSelect={noop} onOpenNote={noop} onSend={noop} onSendHabit={noop} />,
 		);
@@ -341,8 +341,8 @@ describe('CampaignScreen: what Habitica confirmed deleted (ADR-021, S3)', () => 
 	const deleted = screenOf({
 		...snapshot,
 		issues: [
-			{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Timer', kind: 'habitica-task-deleted' },
-			{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Walk', kind: 'habitica-task-deleted' },
+			{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Timer', kind: 'task-deleted' },
+			{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Walk', kind: 'task-deleted' },
 		],
 	});
 

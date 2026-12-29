@@ -1,9 +1,9 @@
 import type { LedgerRow, LedgerSource } from './LedgerRow';
-import { uniqueRows } from './foldLedger';
+import { uniqueRows } from './uniqueRows';
 
 /**
  * The rows newest first: by date, and within a day the row written later first. A repeat of the same
- * transition and skill counts once, as in `foldLedger` (`uniqueRows`). Each row keeps its place in the ledger as written.
+ * transition and skill counts once (`uniqueRows`). Each row keeps its place in the ledger as written.
  */
 function newestFirst(rows: readonly LedgerRow[]): { readonly row: LedgerRow; readonly index: number }[] {
 	return uniqueRows(rows)
@@ -13,7 +13,7 @@ function newestFirst(rows: readonly LedgerRow[]): { readonly row: LedgerRow; rea
 
 /**
  * The last `limit` rows of each skill, newest first: by date, and within a day the row written
- * later first. A repeat of the same transition and skill counts once, as in `foldLedger`. Rows
+ * later first. A repeat of the same transition and skill counts once. Rows
  * without a skill are left out.
  */
 export function recentRowsBySkill(rows: readonly LedgerRow[], limit: number): Map<string, LedgerRow[]> {
@@ -28,7 +28,7 @@ export function recentRowsBySkill(rows: readonly LedgerRow[], limit: number): Ma
 }
 
 /**
- * One deed of the chronicle (game-ui S18): one state transition of a Habitica task, which writes
+ * One deed of the chronicle (game-ui S18): one state transition of a task, which writes
  * a row per skill sharing `date`, `habiticaId`, `source` and `n`.
  */
 export interface Deed {

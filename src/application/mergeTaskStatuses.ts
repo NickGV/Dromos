@@ -3,14 +3,14 @@ import type { TaskStatus } from './taskStatuses';
 
 /**
  * A linked task or habit whose task is gone from the game; shown as a warning, never as a failure (S4).
- * `habitica-task-deleted` when the server said it does not have it, so it can be sent again (ADR-021);
- * `habitica-task-missing` when its id is not the id of a task at all.
+ * `task-deleted` when the server said it does not have it, so it can be sent again (ADR-021);
+ * `task-missing` when its id is not the id of a task at all.
  */
 export interface CampaignIssue {
 	/** The note it is declared in: a campaign, or an area for an area habit (ADR-017). */
 	readonly campaignPath: string;
 	readonly taskTitle: string;
-	readonly kind: 'habitica-task-missing' | 'habitica-task-deleted';
+	readonly kind: 'task-missing' | 'task-deleted';
 }
 
 export interface MergedCampaigns {
@@ -71,7 +71,7 @@ function mergeHabits(path: string, habits: readonly CampaignHabit[], statuses: R
 
 /** The issue a status raises: it was deleted, or its id is not the id of a task; `null` for a task there is. */
 function issueKindOf(status: TaskStatus): CampaignIssue['kind'] | null {
-	if (status.kind === 'deleted') return 'habitica-task-deleted';
-	if (status.kind === 'missing') return 'habitica-task-missing';
+	if (status.kind === 'deleted') return 'task-deleted';
+	if (status.kind === 'missing') return 'task-missing';
 	return null;
 }

@@ -7,14 +7,14 @@ export interface SendButtonProps {
 	/** True while something else runs on the row, such as linking it (link-existing-todo S3): no spinner, no clicks. */
 	readonly disabled?: boolean;
 	readonly onSend: () => void;
-	/** "Send to Habitica". */
+	/** "Send to your quests". */
 	readonly label: string;
 	/** "Sending…". */
 	readonly sendingLabel: string;
 }
 
 /**
- * "Send to Habitica" on a campaign task or habit. While it sends it is `aria-disabled`, not
+ * "Send to your quests" on a campaign task or habit. While it sends it is `aria-disabled`, not
  * `disabled`, so the keyboard focus stays on it, and a spinner replaces the icon.
  */
 export function SendButton({ sending, disabled = false, onSend, label, sendingLabel }: SendButtonProps) {

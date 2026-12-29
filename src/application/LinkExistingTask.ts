@@ -2,9 +2,9 @@ import type { CampaignRepository } from '../ports';
 import type { OpenTodo } from './CampaignState';
 
 /**
- * Outcome of linking a campaign task to a to-do that already exists in Habitica (link-existing-todo S2).
+ * Outcome of linking a campaign task to a to-do that already exists on the server (link-existing-todo S2).
  * `taken` when another campaign task holds that to-do since the sync; `write-failed` when the note could
- * not be written. Nothing is ever sent to Habitica, so no outcome carries a Habitica failure.
+ * not be written. Nothing is ever sent to the server, so no outcome carries a failure.
  */
 export type LinkExistingOutcome =
 	| { readonly kind: 'linked'; readonly habiticaId: string }
@@ -21,9 +21,9 @@ export interface LinkExistingTaskDeps {
 }
 
 /**
- * Links a project task with no `habitica_id` to one of the open to-dos already in Habitica, picked from
+ * Links a project task with no `habitica_id` to one of the open to-dos already on the server, picked from
  * the list the campaign sync loaded (issue #11). It writes the id through the same check-and-set as
- * "Enviar a Habitica" and has no way to reach Habitica, so it never creates a to-do. One to-do is
+ * "Enviar a tus quests" and has no way to reach the server, so it never creates a to-do. One to-do is
  * linked to one task only: a to-do already in some campaign's `tasks[]` is neither offered nor written.
  * Never rejects.
  */

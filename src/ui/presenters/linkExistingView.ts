@@ -4,7 +4,7 @@ import type { LinkOutcomeView } from './linkOutcomeView';
 
 /**
  * The message shown after picking a to-do with "Vincular existente" (link-existing-todo S6). Nothing is
- * sent to Habitica, so no message says that anything was sent or created there.
+ * sent to the server, so no message says that anything was sent or created there.
  */
 export function linkExistingOutcomeView(outcome: LinkExistingOutcome, todoTitle: string, t: Translator): LinkOutcomeView {
 	switch (outcome.kind) {

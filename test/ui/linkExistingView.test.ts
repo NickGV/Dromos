@@ -14,7 +14,7 @@ const cheshbon = campaign({ path: P, title: 'Cheshbon', phases: [phase('one', 'a
 const snapshot = (overrides: Partial<CampaignSnapshot> = {}): CampaignSnapshot => ({
 	campaigns: [cheshbon],
 	areas: [],
-	issues: [{ kind: 'habitica-task-deleted', campaignPath: P, taskTitle: 'Borrado' }],
+	issues: [{ kind: 'task-deleted', campaignPath: P, taskTitle: 'Borrado' }],
 	lastSyncedAt: new Date('2026-11-22T12:00:00Z'),
 	status: { kind: 'synced' },
 	...overrides,

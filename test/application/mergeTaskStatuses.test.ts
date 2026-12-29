@@ -27,7 +27,7 @@ describe('mergeTaskStatuses', () => {
 		const merged = mergeTaskStatuses([kairos], statuses({ h1: { kind: 'missing' } }));
 
 		expect(merged.campaigns[0]?.tasks[0]?.completed).toBe(false);
-		expect(merged.issues).toEqual([{ campaignPath: 'P/Kairos/README.md', taskTitle: 'gone', kind: 'habitica-task-missing' }]);
+		expect(merged.issues).toEqual([{ campaignPath: 'P/Kairos/README.md', taskTitle: 'gone', kind: 'task-missing' }]);
 	});
 
 	it('leaves a task as it was when its id has no answer', () => {
@@ -76,7 +76,7 @@ describe('mergeTaskStatuses: habits (S8)', () => {
 		const merged = mergeTaskStatuses([salto], statuses({ d1: { kind: 'missing' } }));
 
 		expect(merged.campaigns[0]?.habits[0]?.streak).toBeNull();
-		expect(merged.issues).toEqual([{ campaignPath: 'P/Salto/README.md', taskTitle: 'Stretch', kind: 'habitica-task-missing' }]);
+		expect(merged.issues).toEqual([{ campaignPath: 'P/Salto/README.md', taskTitle: 'Stretch', kind: 'task-missing' }]);
 	});
 
 	it('leaves a habit as it was when its id has no answer, and an unsent habit untouched', () => {
@@ -131,7 +131,7 @@ describe('mergeAreaStatuses: the habits of an area (ADR-017)', () => {
 		const merged = mergeAreaStatuses([bibliotheke], statuses({ d1: { kind: 'missing' } }));
 
 		expect(merged.areas[0]?.habits[0]?.streak).toBeNull();
-		expect(merged.issues).toEqual([{ campaignPath: PATH, taskTitle: 'Leer', kind: 'habitica-task-missing' }]);
+		expect(merged.issues).toEqual([{ campaignPath: PATH, taskTitle: 'Leer', kind: 'task-missing' }]);
 	});
 });
 
@@ -142,7 +142,7 @@ describe('mergeTaskStatuses: what Habitica deleted (ADR-021)', () => {
 		const merged = mergeTaskStatuses([kairos], statuses({ h1: { kind: 'deleted' } }));
 
 		expect(merged.campaigns[0]?.tasks[0]).toMatchObject({ completed: false, completedOn: null });
-		expect(merged.issues).toEqual([{ campaignPath: 'P/Kairos/README.md', taskTitle: 'gone', kind: 'habitica-task-deleted' }]);
+		expect(merged.issues).toEqual([{ campaignPath: 'P/Kairos/README.md', taskTitle: 'gone', kind: 'task-deleted' }]);
 	});
 
 	it('flags a deleted daily as deleted and clears its streak, in a campaign and in an area', () => {
@@ -153,8 +153,8 @@ describe('mergeTaskStatuses: what Habitica deleted (ADR-021)', () => {
 		const fromAreas = mergeAreaStatuses([bibliotheke], statuses({ d2: { kind: 'deleted' } }));
 
 		expect(fromCampaigns.campaigns[0]?.habits[0]?.streak).toBeNull();
-		expect(fromCampaigns.issues).toEqual([{ campaignPath: 'P/Salto/README.md', taskTitle: 'Caminar', kind: 'habitica-task-deleted' }]);
+		expect(fromCampaigns.issues).toEqual([{ campaignPath: 'P/Salto/README.md', taskTitle: 'Caminar', kind: 'task-deleted' }]);
 		expect(fromAreas.areas[0]?.habits[0]?.streak).toBeNull();
-		expect(fromAreas.issues).toEqual([{ campaignPath: 'A/Bibliotheke.md', taskTitle: 'Leer', kind: 'habitica-task-deleted' }]);
+		expect(fromAreas.issues).toEqual([{ campaignPath: 'A/Bibliotheke.md', taskTitle: 'Leer', kind: 'task-deleted' }]);
 	});
 });

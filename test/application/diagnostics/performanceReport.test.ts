@@ -13,7 +13,7 @@ function report(perf: Partial<PerfSnapshot> = {}, probes: Partial<ProbeResults> 
 	return formatPerformanceReport(input);
 }
 
-const SECTIONS = ['Device', 'Plugin loads', 'View', 'Use cases', 'Habitica requests', 'Frames', 'Vault reads', 'Art', 'Video'];
+const SECTIONS = ['Device', 'Plugin loads', 'View', 'Use cases', 'Requests', 'Frames', 'Vault reads', 'Art', 'Video'];
 
 function section(text: string, name: string): string {
 	const start = text.indexOf(`\n## ${name}\n`);
@@ -38,7 +38,7 @@ describe('formatPerformanceReport', () => {
 		expect(section(text, 'Plugin loads')).toContain('no loads recorded');
 		expect(section(text, 'View')).toContain('view not open');
 		expect(section(text, 'Use cases')).toContain('no use case ran');
-		expect(section(text, 'Habitica requests')).toContain('no requests');
+		expect(section(text, 'Requests')).toContain('no requests');
 		expect(section(text, 'Frames')).toContain('not measured');
 		expect(section(text, 'Vault reads')).toContain('not measured');
 		expect(section(text, 'Art')).toContain('not measured');
@@ -145,7 +145,7 @@ describe('formatPerformanceReport', () => {
 		});
 	});
 
-	describe('Habitica requests', () => {
+	describe('Requests', () => {
 		const requests = [
 			{ at: AT, method: 'GET', endpoint: '/tasks/user?type=dailys', status: 200 as const, ms: 410.2 },
 			{ at: AT, method: 'GET', endpoint: '/tasks/user?type=dailys', status: 429 as const, ms: 90 },
@@ -153,7 +153,7 @@ describe('formatPerformanceReport', () => {
 		];
 
 		it('lists the requests in order, newest last', () => {
-			const text = section(report({ requests }), 'Habitica requests');
+			const text = section(report({ requests }), 'Requests');
 			const first = text.indexOf('GET /tasks/user?type=dailys 200 410 ms');
 			const second = text.indexOf('GET /tasks/user?type=dailys 429 90 ms');
 			const third = text.indexOf('POST /tasks/:id/score/up failed 15000 ms');
@@ -163,7 +163,7 @@ describe('formatPerformanceReport', () => {
 		});
 
 		it('summarizes the count per endpoint, the failures and the 429s', () => {
-			const text = section(report({ requests }), 'Habitica requests');
+			const text = section(report({ requests }), 'Requests');
 			expect(text).toContain('3 requests, 1 failed, 1 rate-limited (429)');
 			expect(text).toContain('GET /tasks/user?type=dailys: 2');
 			expect(text).toContain('POST /tasks/:id/score/up: 1');
