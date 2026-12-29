@@ -35,7 +35,7 @@ Branch `feat/h3-plugin` from `develop`, in the worktree `../dromos-worktrees/m14
 | T3.3 | S1, S6-S9, S11 | The screens read the server; unlocks, rules and title go to it; the Shop reads and buys; Habitica out of the reads | inline, in slices on one branch; then an independent verifier (Risk item 3), together with T3.4 | written: `cbf7dbf`, `31783f5`, `4ea97e9`, `f165a57`, `ea1552b`, `fbd1eb7`; verified with T3.4 (L9) |
 | T3.4 | S1, S10 | Creating and linking on the server; the code of Habitica is deleted | inline | written: `d9b5ee0`, `cc7e5ab`; verified (L9) |
 | T3.5 | S12 | Actions on tasks: design on the phone, then the list | inline, in slices on `feat/h3-actions` | done: `3f396f0`, `43755c7`, `4c47205`, `167bbdc`, `095e9b2` (L10, L11) |
-| T3.6 | S13 | The queue without a connection | inline, on `feat/h3-offline`; then an independent verifier (Risk item 4) | written (L13), corrected (L14); recheck pending |
+| T3.6 | S13 | The queue without a connection | inline, on `feat/h3-offline`; then an independent verifier (Risk item 4) | done: `2930aba`, `76162a8`, `eae6435` and the commit of L15; verified (L14, L15) |
 | T3.7 | S14 | The copy in the vault | to decide; Risk item 1 | pending |
 | T3.8 | S15, S16 | Texts, documents, fixtures and version 2.0.0 | inline | pending |
 
@@ -118,3 +118,8 @@ T3.3 and T3.4 leave `develop` without a working game between them only on the br
   - A completion of a daily that is deleted after it could be moved to today. Never now.
   - A subtask that is not there any more is told as such, and not as its task.
   - Known and accepted: with the storage of the device full the queue lasts only while Obsidian is open; two copies of the plugin alive at once can tell the same refusal twice; a refusal told takes the place of the line that offered "Undo".
+- **L15 (2026-12-29), T3.6 checked again.** The same verifier played the corrections: L14 held, with one new blocker that the correction itself had brought. The answer to an old question could come after the answer to a later one, and then showed as undone a to-do that was done. An answer that is not of the latest question now gives way to the remembered game when that one is later (a test seen failing first); checked again, it holds. Known and accepted, besides L14:
+  - With a key that may play but not edit, an edit that waits holds what is behind it, and the screen does not say that it is the key. Only the check in the settings does.
+  - After the server is restored from a copy, its version goes back: something done just before can go on showing as done until the versions catch up or something else is written.
+  - A late answer of the account that was in the settings before can show its quests until the next sync. It was already so.
+

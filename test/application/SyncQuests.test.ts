@@ -191,4 +191,24 @@ describe('SyncQuests: what waits on the device (H3 S13)', () => {
 
 		expect(snapshot).toMatchObject({ quests: [{ id: 'd1', completed: false }], waiting: 0, status: { kind: 'offline' } });
 	});
+
+	it('shows the later game when an answer from before what was done comes last', async () => {
+		const { server, sync, outbox, game, quests } = setup();
+		await sync.execute();
+		let answerLate = (): void => undefined;
+		const ask = server.state.bind(server);
+		const before = server.game;
+		server.state = () => new Promise((resolve) => (answerLate = () => resolve(before)));
+		const syncing = sync.execute();
+		await Promise.resolve();
+		server.state = ask;
+		await outbox.send({ kind: 'complete', taskId: 'd1', day: STATE.today }, 'Task d1');
+		await game.state();
+		sync.redraw();
+
+		answerLate();
+		await syncing;
+
+		expect(quests.snapshot().quests?.find(({ id }) => id === 'd1')?.completed).toBe(true);
+	});
 });

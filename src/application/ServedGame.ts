@@ -64,8 +64,11 @@ export class ServedGame {
 						asking.sharedUntil = now() + SHARE_MS;
 						const { ledger = null, purse = null, linked = null } = memory.recall(owner) ?? {};
 						memory.remember(owner, { state, readAt: clock.now(), ledger, purse, linked });
+						return state;
 					}
-					return state;
+					// A later question was answered first: its game is the one to show, not this one from before.
+					const later = memory.recall(owner)?.state;
+					return later && later.version > state.version ? later : state;
 				},
 				(error: unknown) => {
 					if (isLatest()) this.askedState = null;
