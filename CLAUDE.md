@@ -46,7 +46,8 @@ Rules that keep it honest:
 ## Releases
 
 - Bump `manifest.json` and `versions.json` with `npm version`, then push a tag equal to the version, no leading `v`.
-- `release.yml` publishes the GitHub release as soon as the tag is pushed, so pushing a tag IS the release. It publishes nothing if the tag is not the version in `manifest.json`, or if the tests, the lint or the build fail. To retry, commit the fix, delete the tag here and on the remote, tag the fix commit with the same version (not `npm version`, which refuses an unchanged version) and push the tag.
+- `release.yml` publishes the GitHub release as soon as the tag is pushed, so pushing a tag IS the release. It publishes nothing if the tag is not the version in `manifest.json`, if the tagged commit is not on `main`, or if the tests, the lint or the build fail. To retry, commit the fix, delete the tag here and on the remote, tag the fix commit with the same version (not `npm version`, which refuses an unchanged version) and push the tag.
+- `develop` holds unreleased work and is never tagged. Push `main` before the tag, or together with it: the release checks the tagged commit against the remote `main`.
 - The repo is public, so BRAT needs no token. Users install through BRAT on every device, Android included.
 
 Which number goes up (Semantic Versioning, by what changed for the user, not by the size of the release):
