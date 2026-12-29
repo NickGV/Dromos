@@ -32,8 +32,8 @@ Branch `feat/h3-plugin` from `develop`, in the worktree `../dromos-worktrees/m14
 |---|---|---|---|---|
 | T3.1 | S2, S3 | Settings, connection check, client and typed failures | inline; then an independent verifier (Risk item 2: a secret) | done: `8c054ce`, verified, its two findings corrected in the commit of L5 |
 | T3.2 | S4, S5 | The state of the server, asked once and kept on the device | inline | done: the commit of L6; no screen uses it until T3.3 |
-| T3.3 | S1, S6-S9 | The screens read the server; unlocks, rules and title go to it; Habitica out of the reads | inline, in slices on one branch; then an independent verifier (Risk item 3) | pending |
-| T3.4 | S1, S10, S11 | Creating, linking and buying on the server; the code of Habitica is deleted | inline | pending |
+| T3.3 | S1, S6-S9, S11 | The screens read the server; unlocks, rules and title go to it; the Shop reads and buys; Habitica out of the reads | inline, in slices on one branch; then an independent verifier (Risk item 3), together with T3.4 | written: `cbf7dbf`, `31783f5`, `4ea97e9`, `f165a57`, `ea1552b`, `fbd1eb7`; verification pending |
+| T3.4 | S1, S10 | Creating and linking on the server; the code of Habitica is deleted | inline | written: `d9b5ee0`, `cc7e5ab`; verification pending |
 | T3.5 | S12 | Actions on tasks: design on the phone, then the list | inline | pending |
 | T3.6 | S13 | The queue without a connection | inline; then an independent verifier (Risk item 4) | pending |
 | T3.7 | S14 | The copy in the vault | to decide; Risk item 1 | pending |
@@ -62,3 +62,14 @@ T3.3 and T3.4 leave `develop` without a working game between them only on the br
   - The ledger is asked for the last 366 days in one request, and only when `version` has changed since the rows the device has: on most syncs there is no second request. The recent entries of a skill are looked for in that year.
   - Only the last account is remembered. What the device kept is read with the same care as an answer, so an older version's copy that no longer fits is dropped.
   - The examples in `test/fixtures/server` are real answers of the server, run in memory with an invented game.
+- **L7 (2026-12-29), T3.3 written.** What was decided on the way, none of it said by the user:
+  - The screens show the last game the device heard of before the answer arrives, and keep it when there is none; without an answer nothing is sold or announced. The first game a device hears of announces nothing.
+  - A skill unlocked by hand in its note is not read any more (S6): only its requirements unlock it, and a manual requirement is confirmed in the note as before.
+  - `Rules.md` is sent only when it exists, has no field that cannot be read and says something the server does not hold. A level that moves because the curve changed is not celebrated.
+  - An id in a note that is not one of a task (another format) reads as missing and is never asked, because one of them spoils the whole question; `null` or a day of deletion reads as deleted.
+  - The Shop moved whole, reading and buying, so S11 was done here and not in T3.4. A purchase without an answer is sent once more with the same key; if there is still none, the message says to look at the last purchases, and the Shop is read again.
+- **L8 (2026-12-29), T3.4 written.** A campaign task, a habit and a reading go through `SendTask`: the id is chosen by the plugin and kept, while Obsidian is open, until the note has it. Sending again what got no answer, or what could not be written in the note, finds the same task. After closing Obsidian that memory is lost; the queue of T3.6 is where it can outlive it.
+  - The fields of the Habitica credentials left the settings tab; their values stay in `data.json`, unread, until H7 (S2).
+  - The client, its mappers, its fixtures and the script that recorded them were deleted here, so T3.8 has only the documents that name them: `CLAUDE.md`, `README.md` and `docs/`.
+  - The second copy of the rules left the domain: rows of a completion, streak bonuses, totals, level bonuses, the unlock from the note. The repositories of the ledger and the purse in the vault stay without a use until T3.7 decides what the copy needs.
+  - Open, to ask the user in T3.5: rewards were created and edited in Habitica. The server can do it (`/v1/rewards`), and no spec names a screen for it.
