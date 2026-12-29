@@ -213,6 +213,8 @@ export interface PurchaseConfirmView {
 	readonly label: string;
 	readonly title: string;
 	readonly lines: readonly { readonly term: string; readonly value: string }[];
+	/** A sentence under them, when there is more to know. */
+	readonly note?: string;
 	/** The primary choice; Cancel takes the focus, so a double Enter never buys (L8). */
 	readonly confirm: string;
 	readonly cancel: string;

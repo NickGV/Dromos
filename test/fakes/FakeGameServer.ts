@@ -1,11 +1,11 @@
 import { withWrites } from '../../src/application/taskWrites';
-import { GameServerError, type GameServer, type ServerPlayed, type NewServerTask, type TaskWrite, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../src/ports';
+import { GameServerError, type GameServer, type ServerPlayed, type NewServerTask, type TaskWrite, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPurchase, type ServerPurse, type ServerReward, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../src/ports';
 
 /** A game server that answers what the test says, and records what it was asked and told. */
 export class FakeGameServer implements GameServer {
 	readonly asked: string[] = [];
 	/** The writes, in order. */
-	readonly told: { readonly what: 'skill' | 'rules' | 'title' | 'purchase'; readonly value: unknown }[] = [];
+	readonly told: { readonly what: 'skill' | 'rules' | 'title' | 'purchase' | 'reward' | 'reward-deleted'; readonly value: unknown }[] = [];
 	/** The tasks created from a note, in order. */
 	readonly created: NewServerTask[] = [];
 	/** What was done with the tasks, in order and once each, with its key. */
@@ -112,6 +112,24 @@ export class FakeGameServer implements GameServer {
 			entries: [...this.gold.entries, { day: today, kind: 'purchase', what, gold: -price, level: null, offer, taskId: null, taskDay: null }],
 		};
 		return { gold: -price, balance: gold - price };
+	}
+
+	async createReward(reward: ServerReward): Promise<void> {
+		await this.answer('create reward', null);
+		if (this.game.rewards.some(({ id }) => id === reward.id)) throw new GameServerError('conflict', { reason: 'id_taken' });
+		this.keepRewards('reward', reward, [...this.game.rewards, reward]);
+	}
+
+	async deleteReward(id: string): Promise<void> {
+		await this.answer('delete reward', null);
+		if (!this.game.rewards.some((reward) => reward.id === id)) throw new GameServerError('not-found');
+		this.keepRewards('reward-deleted', id, this.game.rewards.filter((reward) => reward.id !== id));
+	}
+
+	private keepRewards(what: 'reward' | 'reward-deleted', value: unknown, rewards: readonly ServerReward[]): void {
+		this.told.push({ what, value });
+		this.game = { ...this.game, rewards, version: this.game.version + 1 };
+		if (this.losesAnswers) throw new GameServerError('offline');
 	}
 
 	private async tell(what: 'skill' | 'rules' | 'title', value: unknown, change: () => Partial<ServerState>): Promise<void> {

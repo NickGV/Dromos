@@ -1,4 +1,4 @@
-import { GameServerError, SERVER_PERMISSIONS, type GameServer, type GameServerFailure, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPlayed, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask, type TaskWrite } from '../../ports';
+import { GameServerError, SERVER_PERMISSIONS, type GameServer, type GameServerFailure, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPlayed, type ServerPurchase, type ServerPurse, type ServerReward, type ServerRules, type ServerSkill, type ServerState, type ServerTask, type TaskWrite } from '../../ports';
 import { listFrom, recordFrom, textFrom } from './answers';
 import { goldMovedFrom, ledgerFrom, playedFrom, purseFrom, stateFrom, tasksFrom } from './gameAnswers';
 import type { ReadAnswer, ServerClient } from './ServerClient';
@@ -85,6 +85,14 @@ export class DromosServer implements GameServer {
 
 	buy(purchase: ServerPurchase): Promise<ServerGoldMoved> {
 		return this.write('POST', '/purchases', purchase, goldMovedFrom);
+	}
+
+	createReward(reward: ServerReward): Promise<void> {
+		return this.write('POST', '/rewards', reward, itsId);
+	}
+
+	deleteReward(id: string): Promise<void> {
+		return this.write('DELETE', `/rewards/${encodeURIComponent(id)}`, undefined, itsId);
 	}
 
 	/** It may arrive and its answer be lost: sent again with the same key, the server does it once and answers the same. */

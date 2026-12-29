@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { SHOP_PURCHASES, type PurchaseOutcome, type ShopSnapshot } from '../../application';
+import { SHOP_PURCHASES, type PurchaseOutcome, type RewardOutcome, type ShopSnapshot } from '../../application';
 import type { CardModal, CardModalOptions } from './LibraryPanel';
 
 /** Opens a card over the workspace (an Obsidian `Modal`, built in `src/adapters`). */
@@ -29,10 +29,10 @@ export function askToConfirm(open: OpenCard, options: { readonly label: string; 
 	});
 }
 
-/** Runs `buy` only when `ask` answers yes, and answers with what it bought; `null` when it was not confirmed. */
-export async function buyAfterConfirming<T>(ask: () => Promise<boolean>, buy: () => Promise<T>): Promise<T | null> {
+/** Runs `act` only when `ask` answers yes, and answers with what came of it; `null` when it was not confirmed. */
+export async function afterConfirming<T>(ask: () => Promise<boolean>, act: () => Promise<T>): Promise<T | null> {
 	if (!(await ask())) return null;
-	return buy();
+	return act();
 }
 
 /**
@@ -50,4 +50,11 @@ export function shopAfter(shop: ShopSnapshot, outcome: PurchaseOutcome): ShopSna
 		default:
 			return shop;
 	}
+}
+
+/** The shop once a reward was added or deleted (H3 S17), until it is read again. */
+export function rewardsAfter(shop: ShopSnapshot, outcome: RewardOutcome): ShopSnapshot {
+	if (outcome.kind === 'failed') return shop;
+	const others = (shop.rewards ?? []).filter(({ id }) => id !== outcome.reward.id);
+	return { ...shop, rewards: outcome.kind === 'added' ? [...others, outcome.reward] : others };
 }

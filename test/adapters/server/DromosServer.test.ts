@@ -108,14 +108,16 @@ describe('DromosServer: what the plugin tells (H3 S7)', () => {
 /** A server that gives these answers to what is written, one after another. */
 function serverTaking(...answers: (HttpResponse | Error)[]) {
 	const sent: { readonly url: string; readonly key: string | undefined; readonly body: unknown }[] = [];
-	const http: HttpFunction = ({ url, headers, body }) => {
+	const methods: string[] = [];
+	const http: HttpFunction = ({ url, method, headers, body }) => {
+		methods.push(method ?? 'GET');
 		sent.push({ url, key: headers?.['idempotency-key'], body: body === undefined ? undefined : (JSON.parse(body) as unknown) });
 		const answer = answers[sent.length - 1] ?? new Error('not scripted');
 		return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
 	};
 	let keys = 0;
-	const server = new DromosServer(new ServerClient(http, () => ({ address: 'https://game.example.org', userId: 'u', key: 'k' })), () => `key-${(keys += 1)}`);
-	return { server, sent };
+	const server = new DromosServer(new ServerClient(http, () => ({ address: 'https://game.example.org', userId: 'u', key: 'the-secret' })), () => `key-${(keys += 1)}`);
+	return { server, sent, methods };
 }
 
 describe('DromosServer.buy (H3 S11)', () => {
@@ -271,5 +273,37 @@ describe('DromosServer: a 200 that is not an answer of the server (H3 S3)', () =
 
 		await expect(write(server)).rejects.toMatchObject({ kind: 'unexpected' });
 		expect(sent).toHaveLength(1);
+	});
+});
+
+describe('DromosServer: the rewards (H3 S17)', () => {
+	const REWARDS = 'https://game.example.org/v1/rewards';
+	const FILM = { id: '00000000-0000-4000-8000-000000000001', name: 'A film', notes: '', price: 4 };
+	const DONE = respond(200, { id: FILM.id });
+
+	it('creates one, and deletes it by its id', async () => {
+		const { server, sent, methods } = serverTaking(DONE, DONE);
+
+		await server.createReward(FILM);
+		await server.deleteReward(FILM.id);
+
+		expect(methods).toEqual(['POST', 'DELETE']);
+		expect(sent).toEqual([
+			{ url: REWARDS, key: 'key-1', body: FILM },
+			{ url: `${REWARDS}/${FILM.id}`, key: 'key-2', body: undefined },
+		]);
+	});
+
+	it('sends it once more with the same key when nobody said whether it arrived', async () => {
+		const { server, sent } = serverTaking(new Error('net::ERR_CONNECTION_RESET'), DONE);
+
+		await server.createReward(FILM);
+
+		expect(sent.map(({ key }) => key)).toEqual(['key-1', 'key-1']);
+	});
+
+	it('says why it was refused', async () => {
+		await expect(serverTaking(respond(409, { error: { type: 'conflict', message: 'No', reason: 'id_taken' } })).server.createReward(FILM)).rejects.toMatchObject({ kind: 'conflict', reason: 'id_taken' });
+		await expect(serverTaking(respond(404, { error: { type: 'not_found', message: 'No' } })).server.deleteReward(FILM.id)).rejects.toMatchObject({ kind: 'not-found' });
 	});
 });

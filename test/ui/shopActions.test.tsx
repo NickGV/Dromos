@@ -2,7 +2,7 @@ import { isValidElement, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { ShopSnapshot } from '../../src/application';
 import type { CardModalOptions } from '../../src/ui/containers/LibraryPanel';
-import { askToConfirm, buyAfterConfirming, shopAfter } from '../../src/ui/containers/shopActions';
+import { afterConfirming, askToConfirm, rewardsAfter, shopAfter } from '../../src/ui/containers/shopActions';
 import { aReward } from '../fakes/rewards';
 
 /** Opens a fake card: records what it was opened with and whether it was closed. */
@@ -72,11 +72,11 @@ describe('askToConfirm (M10 S1)', () => {
 	});
 });
 
-describe('buyAfterConfirming (M10 S1)', () => {
+describe('afterConfirming (M10 S1)', () => {
 	it('buys only after the confirmation, once', async () => {
 		const steps: string[] = [];
 
-		const result = await buyAfterConfirming(
+		const result = await afterConfirming(
 			() => {
 				steps.push('ask');
 				return Promise.resolve(true);
@@ -94,7 +94,7 @@ describe('buyAfterConfirming (M10 S1)', () => {
 	it('never buys when the confirmation is cancelled', async () => {
 		let bought = 0;
 
-		const result = await buyAfterConfirming(
+		const result = await afterConfirming(
 			() => Promise.resolve(false),
 			() => {
 				bought += 1;
@@ -132,5 +132,14 @@ describe('shopAfter: the shop once a purchase settles (M10 S1-S3)', () => {
 		expect(shopAfter(shop, { kind: 'failed', item: COFFEE, status: { kind: 'offline' } })).toBe(shop);
 		expect(shopAfter(shop, { kind: 'already-bought', item: { name: 'A book of the week', price: 40 } })).toBe(shop);
 		expect(shopAfter(shop, { kind: 'gone', item: COFFEE })).toBe(shop);
+	});
+
+	it('shows a reward that was added last and takes a deleted one away (H3 S17)', () => {
+		const film = aReward('r-film', 'A film', 4);
+
+		expect(rewardsAfter(shop, { kind: 'added', reward: film }).rewards).toEqual([COFFEE, film]);
+		expect(rewardsAfter(shop, { kind: 'added', reward: COFFEE }).rewards).toEqual([COFFEE]);
+		expect(rewardsAfter(shop, { kind: 'deleted', reward: COFFEE }).rewards).toEqual([]);
+		expect(rewardsAfter(shop, { kind: 'failed', status: { kind: 'offline' } })).toBe(shop);
 	});
 });
