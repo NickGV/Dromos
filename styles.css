@@ -2491,6 +2491,11 @@ body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure imag
 }
 .dromos-root button.dromos-quest-open:hover { background: none; box-shadow: none; color: var(--dromos-ochre-ink); }
 
+/* A habit: its title, and at the end of the row what a score moves. */
+.dromos-root .dromos-quest.is-habit { align-items: center; }
+.dromos-root .dromos-habit-scores { display: flex; flex: 0 0 auto; gap: 10px; margin-inline-start: auto; }
+.dromos-root .dromos-btn.dromos-habit-score { min-width: 48px; min-height: 44px; padding: 6px 10px; font-variant-numeric: lining-nums tabular-nums; }
+
 /* The last line of the panel makes a new quest. */
 .dromos-root button.dromos-quest-new {
 	display: block;

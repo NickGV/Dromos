@@ -170,3 +170,15 @@ describe('QuestList: open and create (H3 S12)', () => {
 		expect(renderToStaticMarkup(<QuestList view={view} />)).not.toContain('dromos-quest-new');
 	});
 });
+
+describe('QuestList: habits (H3 S12)', () => {
+	it('draws one button for each way it can be scored, which waits while a score is on its way', () => {
+		const habits = [{ id: 'h1', title: 'Water', up: 1, down: null }, { id: 'h2', title: 'Phone', up: null, down: 5 }];
+		const view = questPanelView(questListView([], TODAY, en), en, { habits, filter: 'habits', scoring: 'h2' });
+		const markup = renderToStaticMarkup(<QuestList view={view} onScore={() => undefined} onOpen={() => undefined} />);
+
+		expect(markup).toContain('<button type="button" class="dromos-btn dromos-habit-score" aria-label="Water: +1 gold" aria-disabled="false">+1</button>');
+		expect(markup).toContain('<button type="button" class="dromos-btn dromos-habit-score" aria-label="Phone: −5 gold" aria-disabled="true">−5</button>');
+		expect(markup).toContain('aria-haspopup="dialog">Water</button>');
+	});
+});

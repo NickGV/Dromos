@@ -13,7 +13,7 @@ const never = <T>(): Promise<T> => new Promise<T>(noop);
 
 const clock = { today: () => '2026-11-03', now: () => new Date('2026-11-03T14:00:00Z') };
 
-export const IDLE_QUESTS: QuestSnapshot = { quests: null, yesterday: [], lastSyncedAt: null, status: { kind: 'idle' } };
+export const IDLE_QUESTS: QuestSnapshot = { quests: null, yesterday: [], habits: [], lastSyncedAt: null, status: { kind: 'idle' } };
 export const IDLE_GAME: GameSnapshot = { status: { kind: 'idle' }, lastSyncedAt: null, version: null, character: null, skills: null, events: [], invalidSkills: [], invalidRules: null };
 export const IDLE_CAMPAIGNS: CampaignSnapshot = { campaigns: null, areas: null, issues: [], lastSyncedAt: null, status: { kind: 'idle' } };
 

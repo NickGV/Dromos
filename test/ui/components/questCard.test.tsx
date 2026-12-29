@@ -34,6 +34,14 @@ describe('QuestCard (H3 S12)', () => {
 		expect(checked(html)).toEqual(['Daily', 'Mon', 'Sun', 'Easy']);
 	});
 
+	it('asks a habit only how it is scored', () => {
+		const html = card({ kind: 'habit', skills: [{ id: 'lector', name: 'Reader' }] });
+
+		expect(checked(html)).toEqual(['Habit', 'For (+)']);
+		expect(html).toContain('Against (−)');
+		expect(html).not.toMatch(/Reader|Difficulty|Subtasks|type="date"/);
+	});
+
 	it('shows a quest that exists with its streak and its subtasks, and does not change its kind', () => {
 		const draft: TaskDraft = { ...blankDraft(), title: 'Read', checklist: [{ id: 'a', title: 'Chapter 1' }], skills: ['lector'] };
 		const html = card({ kind: 'daily', isNew: false, draft, streak: 4, skills: [{ id: 'lector', name: 'Reader' }, { id: 'atleta', name: 'Athlete' }] });

@@ -1,8 +1,9 @@
-import type { QuestPrice, SkillRef } from '../../application';
+import type { HabitToScore, QuestPrice, SkillRef } from '../../application';
 import { isMission, type Checklist, type Quest } from '../../domain';
 import type { Translator } from '../../i18n';
 import { limitRows, type ListToggleView } from './listLimit';
 import { subtasksView, type SubtasksView } from './missionView';
+import { signed } from './playMessage';
 
 /** Whether a to-do is late or due today. */
 export type DueTone = 'overdue' | 'today';
@@ -76,6 +77,16 @@ export interface QuestPanelRowView {
 	readonly subtasks?: SubtasksView;
 }
 
+/** One habit, with a button for each way it can be scored. */
+export interface HabitRowView {
+	readonly id: string;
+	readonly title: string;
+	/** A score of it is on its way: its buttons wait, since a score cannot be taken back. */
+	readonly busy: boolean;
+	/** `text` is the gold it moves; `label` says of which habit. */
+	readonly scores: readonly { readonly direction: 'up' | 'down'; readonly text: string; readonly label: string }[];
+}
+
 /**
  * Today's quests as one panel (game-ui S6): a header line about the dailies, then one list,
  * dailies first. Only dailies are counted: they are what the day asks for, and to-dos have their own time.
@@ -95,6 +106,8 @@ export interface QuestPanelView {
 	readonly filters?: QuestFiltersView;
 	/** What was left from yesterday and can still be marked (H3 S12); absent when there is nothing. */
 	readonly yesterday?: { readonly title: string; readonly note: string; readonly rows: readonly QuestPanelRowView[] };
+	/** The habits, in the place of the rows, while their filter is chosen (H3 S12). */
+	readonly habits?: readonly HabitRowView[];
 	/** "No quests of this kind today", only when the chosen filter leaves no row. */
 	readonly filteredEmptyText?: string;
 }
@@ -103,8 +116,8 @@ export interface QuestPanelView {
 export const QUEST_LIMIT = 4;
 
 /** The filters above today's quests (missions S6), by the kind of task: a mission is also a to-do or a daily. */
-export type QuestFilter = 'all' | 'missions' | 'todos' | 'dailies';
-export const QUEST_FILTERS: readonly QuestFilter[] = ['all', 'missions', 'todos', 'dailies'];
+export type QuestFilter = 'all' | 'missions' | 'todos' | 'dailies' | 'habits';
+export const QUEST_FILTERS: readonly QuestFilter[] = ['all', 'missions', 'todos', 'dailies', 'habits'];
 
 export interface QuestFilterView {
 	readonly id: QuestFilter;
@@ -132,22 +145,30 @@ export interface QuestPanelOptions {
 	readonly touched?: string;
 	/** The dailies left from yesterday (H3 S12). */
 	readonly yesterday?: QuestListView;
+	/** The habits, which are of no day: they show only under their own filter (H3 S12). */
+	readonly habits?: readonly HabitToScore[];
+	/** The id of the habit whose score is on its way. */
+	readonly scoring?: string | null;
 }
 
 export function questPanelView(list: QuestListView, t: Translator, options: QuestPanelOptions = {}): QuestPanelView {
-	const { expanded = false, openMissions = new Set<string>(), filter = 'all', touched, yesterday } = options;
+	const { expanded = false, openMissions = new Set<string>(), touched, yesterday, habits = [], scoring = null } = options;
+	const filter = options.filter === 'habits' && habits.length === 0 ? 'all' : (options.filter ?? 'all');
 	const entries: QuestEntry[] = [...list.dailies.map((quest) => ({ quest, kind: 'quests.kind.daily' as const })), ...list.todos.map((quest) => ({ quest, kind: 'quests.kind.todo' as const }))];
 	const filtered = entries.filter((entry) => kept(entry, filter)).map((entry) => panelRow(entry.quest, entry.kind, t, openMissions.has(entry.quest.id)));
 	const { rows, more } = limitRows(filtered, expanded, t, (row) => row.completed && row.id !== touched, QUEST_LIMIT);
 	const hasQuests = list.emptyText === null;
+	const showsHabits = filter === 'habits';
+	const emptyText = showsHabits ? null : list.emptyText;
 	const shown = {
 		rows,
 		...(more ? { more } : {}),
-		...(hasQuests ? { filters: filtersView(entries, filter, t) } : {}),
-		...(hasQuests && filtered.length === 0 ? { filteredEmptyText: t('quests.filter.empty') } : {}),
+		...(hasQuests || habits.length > 0 ? { filters: filtersView(entries, habits.length, filter, t) } : {}),
+		...(showsHabits ? { habits: habits.map((habit) => habitRow(habit, habit.id === scoring, t)) } : {}),
+		...(hasQuests && !showsHabits && filtered.length === 0 ? { filteredEmptyText: t('quests.filter.empty') } : {}),
 		...(yesterday && yesterday.dailies.length > 0 ? { yesterday: { title: t('quests.yesterday.title'), note: t('quests.yesterday.note'), rows: yesterday.dailies.map((row) => panelRow(row, 'quests.kind.daily', t, openMissions.has(row.id))) } } : {}),
 	};
-	if (list.dailies.length === 0) return { doneText: null, gainText: null, dayComplete: false, ...shown, emptyText: list.emptyText };
+	if (list.dailies.length === 0) return { doneText: null, gainText: null, dayComplete: false, ...shown, emptyText };
 	const pending = list.dailies.filter((row) => !row.completed);
 	const gain = pending.reduce((sum, row) => sum + (row.xp ?? 0), 0);
 	return {
@@ -155,7 +176,7 @@ export function questPanelView(list: QuestListView, t: Translator, options: Ques
 		gainText: pending.length === 0 ? t('quests.header.complete') : gain > 0 ? t('quests.header.gain', { xp: gain }) : null,
 		dayComplete: pending.length === 0,
 		...shown,
-		emptyText: list.emptyText,
+		emptyText,
 	};
 }
 
@@ -170,14 +191,19 @@ function kept({ quest, kind }: QuestEntry, filter: QuestFilter): boolean {
 	if (filter === 'missions') return quest.mission !== undefined;
 	if (filter === 'todos') return kind === 'quests.kind.todo';
 	if (filter === 'dailies') return kind === 'quests.kind.daily';
-	return true;
+	return filter === 'all';
 }
 
-function filtersView(entries: readonly QuestEntry[], filter: QuestFilter, t: Translator): QuestFiltersView {
+function filtersView(entries: readonly QuestEntry[], habits: number, filter: QuestFilter, t: Translator): QuestFiltersView {
 	return {
 		label: t('quests.filter.label'),
-		options: QUEST_FILTERS.map((id) => ({ id, label: t(`quests.filter.${id}`), count: entries.filter((entry) => kept(entry, id)).length, selected: id === filter })),
+		options: QUEST_FILTERS.filter((id) => id !== 'habits' || habits > 0).map((id) => ({ id, label: t(`quests.filter.${id}`), count: id === 'habits' ? habits : entries.filter((entry) => kept(entry, id)).length, selected: id === filter })),
 	};
+}
+
+function habitRow({ id, title, up, down }: HabitToScore, busy: boolean, t: Translator): HabitRowView {
+	const score = (direction: 'up' | 'down', gold: number) => ({ direction, text: signed(gold), label: `${title}: ${t('quests.play.gold', { gold: signed(gold) })}` });
+	return { id, title, busy, scores: [...(down === null ? [] : [score('down', -down)]), ...(up === null ? [] : [score('up', up)])] };
 }
 
 function panelRow(row: QuestRowView, kind: QuestKindKey, t: Translator, open: boolean): QuestPanelRowView {

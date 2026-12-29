@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PlayTask, PendingPlays, QuestState, SyncQuests } from '../../src/application';
 import { GameServerError, type ServerState, type TaskPlay } from '../../src/ports';
-import { aServedGame, aServerDaily, aServerState, aServerTodo, TODAY } from '../fakes/serverGame';
+import { aServedGame, aServerDaily, aServerHabit, aServerState, aServerTodo, TODAY } from '../fakes/serverGame';
 
 const ITEMS = [{ id: 'a', title: 'One', done: false }, { id: 'b', title: 'Two', done: true }];
 const STATE = aServerState({ version: 5, tasks: [aServerDaily('d1', { title: 'Read' }), aServerTodo('t1', { title: 'Call', checklist: ITEMS })] });
@@ -117,5 +117,27 @@ describe('PlayTask (H3 S12)', () => {
 
 		await sync.execute();
 		expect(playTask.isAhead()).toBe(false);
+	});
+});
+
+describe('PlayTask: habits (H3 S12)', () => {
+	const HABITS = aServerState({ habits: [aServerHabit('h1', { title: 'Water' })] });
+	const DOWN: TaskPlay = { kind: 'down', taskId: 'h1', day: TODAY };
+
+	it('scores one as many times as it is asked, each with its own key', async () => {
+		const { server, playTask } = await setup(HABITS);
+		server.moves = { xp: 0, gold: -5, streak: 0 };
+
+		expect(await playTask.execute(DOWN)).toEqual({ kind: 'played', play: DOWN, title: 'Water', xp: 0, gold: -5, streak: 0 });
+		await playTask.execute(DOWN);
+
+		expect(server.plays).toEqual([{ play: DOWN, key: 'key-1' }, { play: DOWN, key: 'key-2' }]);
+	});
+
+	it('says when another device took that direction away', async () => {
+		const { server, playTask } = await setup(HABITS);
+		server.failure = new GameServerError('conflict', { reason: 'direction_not_allowed' });
+
+		expect(await playTask.execute(DOWN)).toMatchObject({ kind: 'refused', reason: 'direction' });
 	});
 });

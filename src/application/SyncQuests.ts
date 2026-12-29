@@ -2,7 +2,7 @@ import type { Clock, ServerState } from '../ports';
 import type { PendingPlays } from './PendingPlays';
 import type { DayQuests, QuestSnapshot, QuestState } from './QuestState';
 import type { ServedGame } from './ServedGame';
-import { questsOfYesterday, questsOn, stateOn } from './servedQuests';
+import { habitsOf, questsOfYesterday, questsOn, stateOn } from './servedQuests';
 import { statusForFailure } from './statusForFailure';
 
 export interface SyncQuestsDeps {
@@ -43,7 +43,7 @@ export class SyncQuests {
 
 	private questsOf(state: ServerState): DayQuests {
 		const now = this.deps.plays.over(stateOn(state, this.deps.clock.today()));
-		return { quests: questsOn(now), yesterday: questsOfYesterday(now) };
+		return { quests: questsOn(now), yesterday: questsOfYesterday(now), habits: habitsOf(now) };
 	}
 
 	private async run(): Promise<QuestSnapshot> {

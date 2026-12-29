@@ -56,7 +56,7 @@ import { noteSeen, settleVisit, storedLastSeen } from './lastVisit';
 import { LibraryPanel, type CardModal, type LibraryDeps } from './LibraryPanel';
 import { ReadingDeskPanel } from './ReadingDeskPanel';
 import { ShopPanel, type ShopDeps } from './ShopPanel';
-import { playOf, skillChoices, tickOf } from './questActions';
+import { newKindOf, playOf, skillChoices, tickOf } from './questActions';
 import { QuestCardForm } from './QuestCardForm';
 import type { OpenCard } from './shopActions';
 import { markTitlesSeen, newTitleNotice } from './titlesNotice';
@@ -231,6 +231,8 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 	const [openMissions, setOpenMissions] = useState<ReadonlySet<string>>(() => new Set());
 	const [questFilter, setQuestFilter] = useState<QuestFilter>('all');
 	// What came of the last quest touched (H3 S12).
+	// The habit whose score is on its way.
+	const [scoring, setScoring] = useState<string | null>(null);
 	const [questLine, setQuestLine] = useState<PlayMessage | null>(null);
 	// The card of a quest while it is open.
 	const questCard = useRef<CardModal | null>(null);
@@ -426,6 +428,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 			if (!mounted.current) return;
 			setQuests(deps.questSnapshot());
 			setQuestLine(playMessage(outcome, deps.translator()));
+			setScoring((current) => (current === what.taskId ? null : current));
 			if (deps.playTask.isBusy()) return;
 			await refresh();
 			// A sync that was already on its way may have brought the game of before.
@@ -463,10 +466,16 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 				openMissions,
 				filter: questFilter,
 				touched: touchedQuest,
+				habits: quests.habits,
+				scoring,
 				yesterday: questListView(quests.yesterday, addDays(today, -1), t, game.questPrices),
 			}),
 		[quests.quests, quests.yesterday, today, t, game.questPrices, questsExpanded, openMissions, questFilter, touchedQuest],
 	);
+	const score = async (habitId: string, direction: 'up' | 'down'): Promise<void> => {
+		setScoring(habitId);
+		await play({ kind: direction, taskId: habitId, day: today });
+	};
 	// `null` opens the card of a new quest. The focus goes back to what opened it, which a quest just deleted takes with it.
 	const openQuest = (questId: string | null): void => {
 		const task = questId === null ? null : deps.editTask.find(questId);
@@ -483,8 +492,8 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 				<I18nProvider t={t}>
 					<QuestCardForm
 						editTask={deps.editTask}
-						quest={task ? { task } : { newId: deps.newId() }}
-						skills={skillChoices(game.skills, task?.skills ?? [])}
+						quest={task ? { task } : { newId: deps.newId(), kind: newKindOf(questFilter) }}
+						skills={skillChoices(game.skills, task && task.kind !== 'habit' ? task.skills : [])}
 						today={today}
 						onDone={(text) => {
 							say(text);
@@ -676,6 +685,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 								onPlayYesterday={(row) => void play(playOf(row, addDays(today, -1)))}
 								onTick={(questId, item) => void play(tickOf(questId, item))}
 								outcome={questLine}
+								onScore={(habitId, direction) => void score(habitId, direction)}
 								onOpen={(questId) => openQuest(questId)}
 								onCreate={() => openQuest(null)}
 								onUndo={(undo) => void play(undo)}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SkillEntry } from '../../src/application';
-import { playOf, skillChoices, tickOf } from '../../src/ui/containers/questActions';
+import { newKindOf, playOf, skillChoices, tickOf } from '../../src/ui/containers/questActions';
 
 describe('questActions: what a circle does (H3 S12)', () => {
 	it('completes a row that is open, and takes back one that is done, on its day', () => {
@@ -20,5 +20,11 @@ describe('skillChoices: what a quest can feed (H3 S12)', () => {
 
 		expect(skillChoices(skills, ['orador', 'lost'])).toEqual([{ id: 'atleta', name: 'Athlete' }, { id: 'lost', name: 'lost' }, { id: 'orador', name: 'Speaker' }]);
 		expect(skillChoices(null, [])).toEqual([]);
+	});
+});
+
+describe('newKindOf: what a new quest starts as (H3 S12)', () => {
+	it('is of the kind being looked at', () => {
+		expect((['all', 'missions', 'todos', 'dailies', 'habits'] as const).map(newKindOf)).toEqual(['todo', 'todo', 'todo', 'daily', 'habit']);
 	});
 });

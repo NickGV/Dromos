@@ -15,6 +15,9 @@ export interface PlayUndo {
 	readonly play: PlayOutcome['play'];
 }
 
+const DONE = { complete: 'quests.play.done', undo: 'quests.play.undone', up: 'quests.play.scored', down: 'quests.play.scored' } as const;
+const REFUSED = { gone: 'quests.play.gone', 'day-closed': 'quests.play.dayClosed', direction: 'quests.play.direction' } as const;
+
 /** What came of a play: what it moved, or why it was not done. `null` for a subtask ticked, which the list already shows. */
 export function playMessage(outcome: PlayOutcome, t: Translator): PlayMessage | null {
 	const { play, title } = outcome;
@@ -22,17 +25,17 @@ export function playMessage(outcome: PlayOutcome, t: Translator): PlayMessage | 
 	if (!('day' in play)) return null;
 	const { xp, gold, streak } = outcome;
 	const text = [
-		`${title}: ${t(play.kind === 'complete' ? 'quests.play.done' : 'quests.play.undone')}`,
+		`${title}: ${t(DONE[play.kind])}`,
 		...(xp === 0 ? [] : [t('quests.play.xp', { xp: signed(xp) })]),
 		...(gold === 0 ? [] : [t('quests.play.gold', { gold: signed(gold) })]),
 		...(streak === 0 ? [] : [plural(t, 'quests.play.streak', streak)]),
 	].join(' · ');
-	if (play.kind === 'undo') return { text, undo: null };
+	if (play.kind !== 'complete') return { text, undo: null };
 	return { text, undo: { label: t('quests.play.undo'), ariaLabel: t('quests.play.undo.aria', { title }), play: { ...play, kind: 'undo' } } };
 }
 
 function reasonText(outcome: Exclude<PlayOutcome, { readonly kind: 'played' }>, t: Translator): string {
-	if (outcome.kind === 'refused') return t(outcome.reason === 'gone' ? 'quests.play.gone' : 'quests.play.dayClosed');
+	if (outcome.kind === 'refused') return t(REFUSED[outcome.reason]);
 	return failureText(outcome.status, t);
 }
 
@@ -50,6 +53,8 @@ export function failureText(status: FailedStatus, t: Translator): string {
 	}
 }
 
-function signed(amount: number): string {
+/** "+2", "−5" or "0". */
+export function signed(amount: number): string {
+	if (amount === 0) return '0';
 	return `${amount > 0 ? '+' : '−'}${Math.abs(amount)}`;
 }

@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { blankDraft, draftOf, draftProblem, type DraftKind, type EditOutcome, type EditTask, type SkillRef } from '../../application';
-import type { ServerDaily, ServerTodo } from '../../ports';
+import type { ServerTask } from '../../ports';
 import { useT } from '../i18n';
 import { QuestCard } from '../organisms/QuestCard';
 import { editMessage, savedText } from '../presenters/questCardView';
 
+const PROBLEMS = { 'no-title': 'questCard.noTitle', 'no-days': 'questCard.noDays', 'no-direction': 'questCard.noDirection' } as const;
+
 export interface QuestCardFormProps {
 	readonly editTask: Pick<EditTask, 'create' | 'save' | 'remove'>;
-	/** The quest to change, or the id of a new one. */
-	readonly quest: { readonly task: ServerTodo | ServerDaily } | { readonly newId: string };
+	/** The quest to change, or the id of a new one and the kind it starts as. */
+	readonly quest: { readonly task: ServerTask } | { readonly newId: string; readonly kind: DraftKind };
 	readonly skills: readonly SkillRef[];
 	readonly today: string;
 	/** It was saved or deleted; `text` says which. */
@@ -21,7 +23,7 @@ export interface QuestCardFormProps {
 export function QuestCardForm({ editTask, quest, skills, today, onDone, onUnsaved }: QuestCardFormProps) {
 	const t = useT();
 	const task = 'task' in quest ? quest.task : null;
-	const [kind, setKind] = useState<DraftKind>(task?.kind ?? 'todo');
+	const [kind, setKind] = useState<DraftKind>('task' in quest ? quest.task.kind : quest.kind);
 	const [draft, setDraft] = useState(() => (task ? draftOf(task) : blankDraft()));
 	const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
 	const [message, setMessage] = useState<string | null>(null);
@@ -46,8 +48,9 @@ export function QuestCardForm({ editTask, quest, skills, today, onDone, onUnsave
 	const save = (): void => {
 		const problem = draftProblem(kind, draft);
 		// A daily that was paused, with no days, can be changed in the rest.
-		if (problem === 'no-title' || (problem === 'no-days' && !(task?.kind === 'daily' && task.weekdays.length === 0))) {
-			setMessage(t(problem === 'no-title' ? 'questCard.noTitle' : 'questCard.noDays'));
+		const isPaused = problem === 'no-days' && task?.kind === 'daily' && task.weekdays.length === 0;
+		if (problem !== null && !isPaused) {
+			setMessage(t(PROBLEMS[problem]));
 			return;
 		}
 		void run('save', () => (task ? editTask.save(task, draft) : editTask.create('newId' in quest ? quest.newId : '', kind, draft)), savedText(kind, draft, today, t));

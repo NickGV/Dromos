@@ -1,5 +1,6 @@
 import { addDays, selectTodaysQuests, skillTag, weekdayOf, type Checklist, type Quest } from '../domain';
 import type { ServerChecklistItem, ServerDaily, ServerState, ServerTodo } from '../ports';
+import type { HabitToScore } from './QuestState';
 
 /**
  * A state of the server read as of `today` (H3 S6). One of an earlier day, which is what the device remembers until
@@ -27,6 +28,12 @@ export function questsOn(state: ServerState): Quest[] {
 /** The dailies of the day before that were left undone and can still be marked (H3 S12). */
 export function questsOfYesterday(state: ServerState): Quest[] {
 	return state.tasks.flatMap((task) => (task.kind === 'daily' && task.yesterday.due && !task.yesterday.done && task.yesterday.open ? [questOfDaily(task, task.yesterday)] : []));
+}
+
+/** The habits, with the gold the rules give and take for each. */
+export function habitsOf({ habits, rules }: ServerState): HabitToScore[] {
+	const { habit: gold } = rules.gold;
+	return habits.map(({ id, title, up, down }) => ({ id, title, up: up ? gold.up : null, down: down ? gold.down : null }));
 }
 
 /** The subtasks of a task, counted; nothing when it has none. */

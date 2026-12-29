@@ -1,5 +1,6 @@
 import { ListToggle } from '../atoms/ListToggle';
 import { useT } from '../i18n';
+import { HabitItem } from '../molecules/HabitItem';
 import { QuestItem } from '../molecules/QuestItem';
 import type { TickableSubtask } from '../molecules/Subtasks';
 import type { PlayMessage, PlayUndo } from '../presenters/playMessage';
@@ -25,6 +26,8 @@ export interface QuestListProps {
 	readonly onPlayYesterday?: (row: QuestPanelRowView) => void;
 	/** Ticks a subtask of the quest with this id, or takes its tick back. */
 	readonly onTick?: (questId: string, item: TickableSubtask) => void;
+	/** Scores the habit with this id for or against. */
+	readonly onScore?: (habitId: string, direction: 'up' | 'down') => void;
 	/** Opens the card of the quest with this id. */
 	readonly onOpen?: (questId: string) => void;
 	/** Opens the card of a new quest. */
@@ -34,7 +37,7 @@ export interface QuestListProps {
 	readonly onUndo?: (play: PlayUndo['play']) => void;
 }
 
-export function QuestList({ view, onToggleMore, onToggleSubtasks, onFilter, onPlay, onPlayYesterday, onTick, onOpen, onCreate, outcome = null, onUndo }: QuestListProps) {
+export function QuestList({ view, onToggleMore, onToggleSubtasks, onFilter, onPlay, onPlayYesterday, onTick, onScore, onOpen, onCreate, outcome = null, onUndo }: QuestListProps) {
 	const t = useT();
 	const undo = outcome?.undo ?? null;
 	const items = (rows: readonly QuestPanelRowView[], play?: (row: QuestPanelRowView) => void) => (
@@ -76,7 +79,13 @@ export function QuestList({ view, onToggleMore, onToggleSubtasks, onFilter, onPl
 								<span>{view.gainText}</span>
 							</p>
 						) : null}
-						{view.filteredEmptyText ? (
+						{view.habits ? (
+							<ul className="dromos-quest-items">
+								{view.habits.map((row) => (
+									<HabitItem key={row.id} row={row} onScore={onScore && ((direction) => onScore(row.id, direction))} onOpen={onOpen && (() => onOpen(row.id))} />
+								))}
+							</ul>
+						) : view.filteredEmptyText ? (
 							<p className="dromos-empty">{view.filteredEmptyText}</p>
 						) : (
 							items(view.rows, onPlay)

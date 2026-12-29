@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { blankDraft, draftOf, draftProblem, EditTask, type TaskDraft } from '../../src/application';
 import { GameServerError } from '../../src/ports';
-import { aServedGame, aServerDaily, aServerState, aServerTodo, taskId } from '../fakes/serverGame';
+import { aServedGame, aServerDaily, aServerHabit, aServerState, aServerTodo, taskId } from '../fakes/serverGame';
 
 const TODO = aServerTodo('t1', { title: 'Call', notes: 'At nine', tags: ['home', 'skill/orador'], skills: ['orador'], dueOn: '2026-11-12', checklist: [{ id: 'a', title: 'One', done: true }, { id: 'b', title: 'Two', done: false }] });
 const DAILY = aServerDaily('d1', { title: 'Read', weekdays: [1, 3], difficulty: 'hard' });
@@ -16,12 +16,12 @@ const draft = (changes: Partial<TaskDraft> = {}): TaskDraft => ({ ...blankDraft(
 
 describe('draftOf and blankDraft: what the card starts with (H3 S12)', () => {
 	it('is what the task says', () => {
-		expect(draftOf(TODO)).toEqual({ title: 'Call', notes: 'At nine', difficulty: 'easy', skills: ['orador'], dueOn: '2026-11-12', weekdays: [], checklist: [{ id: 'a', title: 'One' }, { id: 'b', title: 'Two' }] });
+		expect(draftOf(TODO)).toEqual({ title: 'Call', notes: 'At nine', difficulty: 'easy', skills: ['orador'], dueOn: '2026-11-12', weekdays: [], up: true, down: false, checklist: [{ id: 'a', title: 'One' }, { id: 'b', title: 'Two' }] });
 		expect(draftOf(DAILY)).toMatchObject({ difficulty: 'hard', dueOn: null, weekdays: [1, 3] });
 	});
 
 	it('is an easy quest of every day when it is new', () => {
-		expect(blankDraft()).toEqual({ title: '', notes: '', difficulty: 'easy', skills: [], dueOn: null, weekdays: [0, 1, 2, 3, 4, 5, 6], checklist: [] });
+		expect(blankDraft()).toEqual({ title: '', notes: '', difficulty: 'easy', skills: [], dueOn: null, weekdays: [0, 1, 2, 3, 4, 5, 6], up: true, down: false, checklist: [] });
 	});
 });
 
@@ -31,6 +31,8 @@ describe('draftProblem: what keeps it from being saved', () => {
 		['todo', draft({ title: '  ' }), 'no-title'],
 		['todo', draft({ weekdays: [] }), null],
 		['daily', draft({ weekdays: [] }), 'no-days'],
+		['habit', draft({ weekdays: [] }), null],
+		['habit', draft({ up: false }), 'no-direction'],
 	] as const)('of a %s: %o is %s', (kind, what, problem) => {
 		expect(draftProblem(kind, what)).toBe(problem);
 	});
@@ -131,5 +133,44 @@ describe('EditTask.remove and EditTask.find (H3 S12)', () => {
 		await game.state();
 
 		expect(server.asked.filter((question) => question === 'state')).toHaveLength(2);
+	});
+});
+
+describe('EditTask: habits (H3 S12)', () => {
+	const HABIT = aServerHabit('h1', { title: 'Water', tags: ['home'], down: false });
+	async function withHabit() {
+		const { server, game } = aServedGame(aServerState({ habits: [HABIT] }));
+		await game.state();
+		return { server, edit: new EditTask({ server, game }) };
+	}
+
+	it('creates one with what a habit has', async () => {
+		const { server, edit } = await setup();
+
+		await edit.create(taskId(1), 'habit', draft({ down: true, skills: ['atleta'], dueOn: '2026-11-20', checklist: [{ id: null, title: 'Shoes' }] }));
+
+		expect(server.created).toEqual([{ id: taskId(1), kind: 'habit', title: 'Run', notes: '', tags: [], up: true, down: true }]);
+	});
+
+	it('puts what was corrected over one that had arrived', async () => {
+		const { server, edit } = await setup();
+		server.losesAnswers = true;
+		await edit.create(taskId(1), 'habit', draft());
+		server.losesAnswers = false;
+
+		await edit.create(taskId(1), 'habit', draft({ down: true }));
+
+		expect(server.edits).toEqual([{ id: taskId(1), changes: { title: 'Run', notes: '', tags: [], up: true, down: true } }]);
+	});
+
+	it('finds it, and changes only what changed', async () => {
+		const { server, edit } = await withHabit();
+		expect(edit.find('h1')).toEqual(HABIT);
+		expect(draftOf(HABIT)).toMatchObject({ title: 'Water', up: true, down: false });
+
+		await edit.save(HABIT, { ...draftOf(HABIT), down: true });
+		await edit.save(HABIT, draftOf(HABIT));
+
+		expect(server.edits).toEqual([{ id: 'h1', changes: { down: true } }]);
 	});
 });

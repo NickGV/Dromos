@@ -1,4 +1,4 @@
-import { GameServerError, type GameServer, type ServerDaily, type ServerTodo } from '../ports';
+import { GameServerError, type GameServer, type ServerTask } from '../ports';
 import type { ServedGame } from './ServedGame';
 import { statusForFailure, type FailedStatus } from './statusForFailure';
 import { changesOf, everyFieldOf, newTaskOf, type DraftKind, type TaskDraft } from './taskDraft';
@@ -13,16 +13,16 @@ export type EditOutcome =
 
 export interface EditTaskDeps {
 	readonly server: Pick<GameServer, 'createTask' | 'editTask' | 'deleteTask'>;
-	readonly game: Pick<ServedGame, 'last' | 'changed'>;
+	readonly game: Pick<ServedGame, 'task' | 'changed'>;
 }
 
-/** Creates, changes and deletes the quests that no note asked for, and those of the notes too (H3 S12). Never rejects. */
+/** Creates, changes and deletes quests and habits, those of the notes too (H3 S12). Never rejects. */
 export class EditTask {
 	constructor(private readonly deps: EditTaskDeps) {}
 
 	/** The task as this device knows it, for its card; `null` when it does not. */
-	find(id: string): ServerTodo | ServerDaily | null {
-		return this.deps.game.last()?.state.tasks.find((task) => task.id === id) ?? null;
+	find(id: string): ServerTask | null {
+		return this.deps.game.task(id);
 	}
 
 	/** `id` is chosen when the card opens, so saving it again after an answer that was lost makes one task. */
@@ -38,7 +38,7 @@ export class EditTask {
 		});
 	}
 
-	async save(task: ServerTodo | ServerDaily, draft: TaskDraft): Promise<EditOutcome> {
+	async save(task: ServerTask, draft: TaskDraft): Promise<EditOutcome> {
 		const changes = changesOf(task, draft);
 		return Object.keys(changes).length === 0 ? { kind: 'saved' } : this.write(() => this.deps.server.editTask(task.id, changes));
 	}

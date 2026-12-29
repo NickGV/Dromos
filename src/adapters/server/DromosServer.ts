@@ -47,8 +47,8 @@ export class DromosServer implements GameServer {
 		return this.put('/title', { title });
 	}
 
-	createTask({ checklist, ...task }: NewServerTask): Promise<void> {
-		return this.write('POST', '/tasks', { ...task, checklist: checklist.map((title) => ({ title })) }, itsId);
+	createTask(task: NewServerTask): Promise<void> {
+		return this.write('POST', '/tasks', task.kind === 'habit' ? task : { ...task, checklist: task.checklist.map((title) => ({ title })) }, itsId);
 	}
 
 	editTask(id: string, changes: TaskChanges): Promise<void> {
@@ -61,6 +61,7 @@ export class DromosServer implements GameServer {
 
 	play(play: TaskPlay, key: string): Promise<ServerPlayed> {
 		const task = `/tasks/${play.taskId}`;
+		if (play.kind === 'up' || play.kind === 'down') return this.write('POST', `${task}/score`, { direction: play.kind, day: play.day }, (json, version) => ({ version: version(), xp: 0, gold: goldMovedFrom(json).gold, streak: 0 }), key);
 		if ('day' in play) return this.write('POST', `${task}/${play.kind}`, { day: play.day }, (json, version) => ({ version: version(), ...playedFrom(json) }), key);
 		return this.write(
 			'POST',

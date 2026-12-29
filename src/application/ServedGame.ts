@@ -39,6 +39,12 @@ export class ServedGame {
 		return this.deps.memory.recall(this.deps.account());
 	}
 
+	/** The task or the habit with that id in the last game; `null` when it has none. */
+	task(id: string): ServerTask | null {
+		const state = this.last()?.state;
+		return state?.tasks.find((task) => task.id === id) ?? state?.habits.find((habit) => habit.id === id) ?? null;
+	}
+
 	/** The game now. Asked once while the answer is on its way, and for a moment after it. */
 	state(): Promise<ServerState> {
 		const { account, now, server, memory, clock } = this.deps;

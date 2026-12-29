@@ -219,6 +219,25 @@ describe('DromosServer.play (H3 S12)', () => {
 	});
 });
 
+describe('DromosServer: habits (H3 S12)', () => {
+	const ID = '00000000-0000-4000-8000-000000000001';
+
+	it('scores one for or against, about a day', async () => {
+		const { server, sent } = serverTaking(respond(200, { gold: -5, balance: 7 }, { 'x-state-version': '9' }));
+
+		expect(await server.play({ kind: 'down', taskId: ID, day: '2026-11-10' }, 'key')).toEqual({ version: 9, xp: 0, gold: -5, streak: 0 });
+		expect(sent).toEqual([{ url: `https://game.example.org/v1/tasks/${ID}/score`, key: 'key', body: { direction: 'down', day: '2026-11-10' } }]);
+	});
+
+	it('creates one, which has no checklist', async () => {
+		const { server, sent } = serverTaking(respond(200, { id: ID }));
+
+		await server.createTask({ id: ID, kind: 'habit', title: 'Water', notes: '', tags: [], up: true, down: false });
+
+		expect(sent[0]?.body).toEqual({ id: ID, kind: 'habit', title: 'Water', notes: '', tags: [], up: true, down: false });
+	});
+});
+
 describe('DromosServer: change and delete a task (H3 S12)', () => {
 	const ID = '00000000-0000-4000-8000-000000000001';
 

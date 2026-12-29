@@ -5,7 +5,8 @@ import { plural } from '../../i18n';
 import { useT } from '../i18n';
 
 const DIFFICULTIES = ['trivial', 'easy', 'medium', 'hard'] as const;
-const KINDS = ['todo', 'daily'] as const satisfies readonly DraftKind[];
+const KINDS = ['todo', 'daily', 'habit'] as const satisfies readonly DraftKind[];
+const DIRECTIONS = ['up', 'down'] as const;
 
 export interface QuestCardProps {
 	readonly kind: DraftKind;
@@ -36,6 +37,8 @@ export interface QuestCardProps {
 export function QuestCard({ kind, isNew, draft, streak, skills, busy, message, asking, onKind, onChange, onSave, onAsk, onDelete }: QuestCardProps) {
 	const t = useT();
 	const id = useId();
+	// A habit moves gold and nothing else: it has no difficulty, skills or subtasks.
+	const plays = kind !== 'habit';
 	const change = (part: Partial<TaskDraft>): void => onChange({ ...draft, ...part });
 	const setLine = (at: number, title: string): void => change({ checklist: draft.checklist.map((line, index) => (index === at ? { ...line, title } : line)) });
 	const addLine = (): void => change({ checklist: [...draft.checklist, { id: null, title: '' }] });
@@ -62,7 +65,7 @@ export function QuestCard({ kind, isNew, draft, streak, skills, busy, message, a
 			{isNew ? (
 				<Picks name={t('questCard.kind')}>
 					{KINDS.map((option) => (
-						<Pick key={option} type="radio" group={`${id}-kind`} on={option === kind} label={t(option === 'daily' ? 'quests.kind.daily' : 'quests.kind.todo')} onPick={() => onKind(option)} />
+						<Pick key={option} type="radio" group={`${id}-kind`} on={option === kind} label={t(`quests.kind.${option}`)} onPick={() => onKind(option)} />
 					))}
 				</Picks>
 			) : null}
@@ -80,7 +83,7 @@ export function QuestCard({ kind, isNew, draft, streak, skills, busy, message, a
 						)}
 					</div>
 				</div>
-			) : (
+			) : kind === 'daily' ? (
 				<Picks name={t('questCard.days')} className="dromos-picks is-week">
 					{WEEKDAYS.map((day, index) => {
 						// The week of the server begins on Sunday, 0.
@@ -88,29 +91,39 @@ export function QuestCard({ kind, isNew, draft, streak, skills, busy, message, a
 						return <Pick key={day} type="checkbox" on={draft.weekdays.includes(number)} label={t(`date.weekday.${day}`)} onPick={() => change({ weekdays: toggled(draft.weekdays, number) })} />;
 					})}
 				</Picks>
+			) : (
+				<Picks name={t('questCard.scores')}>
+					{DIRECTIONS.map((direction) => (
+						<Pick key={direction} type="checkbox" on={draft[direction]} label={t(`questCard.scores.${direction}`)} onPick={() => change({ [direction]: !draft[direction] })} />
+					))}
+				</Picks>
 			)}
-			<fieldset className="dromos-field">
-				<legend className="dromos-field-name">{t('questCard.subtasks')}</legend>
-				{draft.checklist.map((line, index) => (
-					<div key={index} className="dromos-field-row">
-						<input type="text" value={line.title} maxLength={500} aria-label={t('questCard.subtasks.line', { n: index + 1 })} autoFocus={line.id === null && line.title === ''} onChange={(event) => setLine(index, event.target.value)} onKeyDown={onLineKey} />
-						<button type="button" className="clickable-icon dromos-field-remove" aria-label={t('questCard.subtasks.remove', { n: index + 1 })} onClick={() => change({ checklist: draft.checklist.filter((_, other) => other !== index) })}>
-							<span aria-hidden="true">×</span>
+			{plays ? (
+				<fieldset className="dromos-field">
+					<legend className="dromos-field-name">{t('questCard.subtasks')}</legend>
+					{draft.checklist.map((line, index) => (
+						<div key={index} className="dromos-field-row">
+							<input type="text" value={line.title} maxLength={500} aria-label={t('questCard.subtasks.line', { n: index + 1 })} autoFocus={line.id === null && line.title === ''} onChange={(event) => setLine(index, event.target.value)} onKeyDown={onLineKey} />
+							<button type="button" className="clickable-icon dromos-field-remove" aria-label={t('questCard.subtasks.remove', { n: index + 1 })} onClick={() => change({ checklist: draft.checklist.filter((_, other) => other !== index) })}>
+								<span aria-hidden="true">×</span>
+							</button>
+						</div>
+					))}
+					{draft.checklist.length < 100 ? (
+						<button type="button" className="dromos-btn is-small dromos-field-add" onClick={addLine}>
+							{t('questCard.subtasks.add')}
 						</button>
-					</div>
-				))}
-				{draft.checklist.length < 100 ? (
-					<button type="button" className="dromos-btn is-small dromos-field-add" onClick={addLine}>
-						{t('questCard.subtasks.add')}
-					</button>
-				) : null}
-			</fieldset>
-			<Picks name={t('questCard.difficulty')}>
-				{DIFFICULTIES.map((option) => (
-					<Pick key={option} type="radio" group={`${id}-difficulty`} on={option === draft.difficulty} label={t(`questCard.difficulty.${option}`)} onPick={() => change({ difficulty: option })} />
-				))}
-			</Picks>
-			{skills.length > 0 ? (
+					) : null}
+				</fieldset>
+			) : null}
+			{plays ? (
+				<Picks name={t('questCard.difficulty')}>
+					{DIFFICULTIES.map((option) => (
+						<Pick key={option} type="radio" group={`${id}-difficulty`} on={option === draft.difficulty} label={t(`questCard.difficulty.${option}`)} onPick={() => change({ difficulty: option })} />
+					))}
+				</Picks>
+			) : null}
+			{plays && skills.length > 0 ? (
 				<Picks name={t('questCard.skills')}>
 					{skills.map((skill) => (
 						<Pick key={skill.id} type="checkbox" on={draft.skills.includes(skill.id)} label={skill.name} onPick={() => change({ skills: toggled(draft.skills, skill.id) })} />

@@ -47,6 +47,8 @@ function played(task: ServerTodo | ServerDaily, play: TaskPlay, today: string): 
 	if ('itemId' in play) {
 		return { ...task, checklist: task.checklist.map((item) => (item.id === play.itemId ? { ...item, done: play.kind === 'tick' } : item)) };
 	}
+	// The score of a habit changes nothing that is shown but the gold, which the next state brings.
+	if (play.kind === 'up' || play.kind === 'down') return task;
 	const done = play.kind === 'complete';
 	if (task.kind === 'todo') return { ...task, doneOn: done ? play.day : null };
 	if (play.day === today) return { ...task, today: { ...task.today, done } };
