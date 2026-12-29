@@ -68,11 +68,11 @@ Operation and safety:
 | T0.1 | S7 | `develop` from `main`, the M14 worktree, this document | inline | done (L11), commit `a5e96ce` |
 | T0.2 | S12 | Gold scale: simulation over the real ledger, then the user's choice | inline | done (L9) |
 | T0.3 | S13 | Gold in Kairos: map what it does today, then the user's amounts | read-only explorer (mapping trigger), then a user decision | map done (L10); amounts pending |
-| T0.4 | S4 | Hosting probe on Vercel + Neon: cold start and latency from Colombia | inline; needs the user's personal Vercel login | blocked on the login |
+| T0.4 | S4 | Hosting probe on Vercel + Neon: cold start and latency from Colombia | inline; needs the user's personal Vercel login. It is T1.2 of `dromos-api` | blocked on the login; the service to deploy exists (L16) |
 | T0.5 | S16-S18 | API v1 contract draft (OpenAPI) in `dromos-api` | inline | pending |
 | T0.6 | S24 | Branch check in `release.yml`; verify what BRAT reads | inline, then an independent verifier (Risk item 5: release) | done: commits `391930f` and `68693a3` (L12, L14); BRAT checked (L13); merged into `develop` (L15) |
 | T0.7 | S8, S19 | Vault notes | Esdras, when the user asks | pending |
-| H1 | S3, S4, S6, S23 | `dromos-api`: repository, deploy, keys, a backup really restored | own ODD document there | pending |
+| H1 | S3, S4, S6, S23 | `dromos-api`: repository, deploy, keys, a backup really restored | own ODD document there: `odd/tasks/h1-server-base.md` | in progress: T1.1 done (L16) |
 | H2 | S9-S17, S26 | Engine: tasks, rollover, ledger, XP, gold, rewards, skills, importer; the contract freezes at the end | own ODD document there | pending |
 | H3 | S15, S19, S20 | Plugin on the API: adapters, task actions, offline, vault copy | own ODD document here | pending |
 | H4 | S13, S21 | Kairos on the API (parallel to H3) | own ODD document there | pending |
@@ -113,4 +113,5 @@ Forecast: H0 is documents and one CI check, well under 400 authored lines in thi
   - Not verified, by it or here: a real GitHub Actions run, and that `HEAD` is the tagged commit after `actions/checkout`. The action's `ref` input "defaults to the reference or SHA for that event" and `fetch-depth: 0` fetches "all history for all branches and tags" (its README and `action.yml`, read on 2026-12-29); `HEAD` is also the commit the job builds and publishes, which is the one that must be on `main`. The first release cut with this workflow confirms it.
   - Its other note: the check lives in the file being tagged, so a later edit could remove it. A GitHub tag ruleset would not depend on the file; that is a repository setting, the user's to decide.
 - **L15 (2026-12-29).** Asked "¿Fusiono esta rama en `develop` (local, sin subir), y hago lo mismo con las próximas ramas de M14 cuando estén verificadas?", the user answered: "si dale porfavor, tambien verifica que los commits sean de NickGV". Standing rule for M14 from now on: a verified M14 branch is merged into the local `develop` with `--no-ff` without asking again; never pushed, and never into `main`, without the user's go-ahead. Checked before merging: the five commits of this branch have NickGV as author and committer, the same name and email as the last commit on `main`, and no attribution lines.
+- **L16 (2026-12-29), H1 started.** Local repository `~/Nick/dromos-api`, no remote, with its own document `odd/tasks/h1-server-base.md`. Its T1.1 is done, verified independently with no blockers and merged into its local `main`: the service scaffold (TypeScript 6, Hono 5, Vitest 5, modular hexagonal layout), `GET /health`, `GET /health/db` behind a `DatabasePing` port, and typed error bodies; 11 tests. Every commit there is NickGV's. The deploy entry has not been deployed: that, the Neon database and the measurement are its T1.2, which waits for the user's login.
 
