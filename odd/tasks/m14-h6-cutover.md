@@ -20,7 +20,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 
 | Task | Who | What | Status |
 |---|---|---|---|
-| T6.1 | Nick | See what the import would do with the real account, without writing (commands in `README.md` of `dromos-api`, "Importing from Habitica") | pending |
+| T6.1 | Nick | See what the import would do with the real account, without writing (commands in `README.md` of `dromos-api`, "Importing from Habitica") | in progress: first dry run clean, one fault of the importer fixed (L6) |
 | T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | done (L2 to L5); still to be seen by Nick: that the kept passphrase opens a copy |
 | T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated without losing its data | pending |
 | T6.4 | with Nick | The rehearsal, below | pending, after T6.1 and T6.2 |
@@ -60,3 +60,4 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
   - `dromos-db` serves production only, and `dromos-db-preview` the previews, development and the rehearsal. A key of the test database answers 200 on the preview and 401 on production.
   - The limit by address is live: of 330 requests in 4 s, 35 were refused, and it answers again after a minute.
   - The local `.env.local` still holds the database of production until Nick runs `vercel env pull .env.local`: my rules do not let me write that file.
+- **L6 (2026-12-29), the first dry run (T6.1).** Nick ran the import against the test database, without writing: no problems, no warnings, and the same XP, level and rows as the notes. It brought 50 rewards, with the ones Kairos made for itself among them, against S11 of `m14-h3-plugin.md`: fixed in `dromos-api` (L20 of `h2-engine.md`). To repeat, and Nick checks the number of rewards.
