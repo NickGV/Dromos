@@ -19,16 +19,34 @@ export type SyncStatusKind = SyncStatus['kind'];
 /** Statuses that do not come with a fresh quest list. */
 export type PendingOrFailedStatus = Exclude<SyncStatus, { readonly kind: 'idle' | 'synced' }>;
 
+/** A habit, with the gold a score moves: `up` is given and `down` taken, `null` when it is not scored that way. */
+export interface HabitToScore {
+	readonly id: string;
+	readonly title: string;
+	readonly up: number | null;
+	readonly down: number | null;
+}
+
+/** The quests of a day, what is left of the day before, and the habits, which are of no day. */
+export interface DayQuests {
+	readonly quests: readonly Quest[];
+	readonly yesterday: readonly Quest[];
+	readonly habits: readonly HabitToScore[];
+}
+
 /** Immutable view of the session's quests; every change produces a new object. */
 export interface QuestSnapshot {
 	/** Quests of the last answer of the server, also of an earlier session, or `null` before the first one. */
 	readonly quests: readonly Quest[] | null;
+	/** The dailies of yesterday that were left undone and can still be marked (H3 S12). */
+	readonly yesterday: readonly Quest[];
+	readonly habits: readonly HabitToScore[];
 	/** When the server gave them, or `null` before the first one. */
 	readonly lastSyncedAt: Date | null;
 	readonly status: SyncStatus;
 }
 
-const INITIAL: QuestSnapshot = { quests: null, lastSyncedAt: null, status: { kind: 'idle' } };
+const INITIAL: QuestSnapshot = { quests: null, yesterday: [], habits: [], lastSyncedAt: null, status: { kind: 'idle' } };
 
 /** The quests of the session. What lasts longer is the game this device remembers (`GameMemory`). */
 export class QuestState {
@@ -39,13 +57,13 @@ export class QuestState {
 	}
 
 	/** Stores a fresh quest list and marks it `synced`. */
-	recordSuccess(quests: readonly Quest[], syncedAt: Date): void {
-		this.current = { quests: [...quests], lastSyncedAt: syncedAt, status: { kind: 'synced' } };
+	recordSuccess({ quests, yesterday, habits }: DayQuests, syncedAt: Date): void {
+		this.current = { quests, yesterday, habits, lastSyncedAt: syncedAt, status: { kind: 'synced' } };
 	}
 
 	/** Shows what the device remembers, whatever the status says. */
-	restore(quests: readonly Quest[] | null, syncedAt: Date | null): void {
-		this.current = { ...this.current, quests, lastSyncedAt: syncedAt };
+	restore(day: DayQuests | null, syncedAt: Date | null): void {
+		this.current = { ...this.current, quests: day && day.quests, yesterday: day?.yesterday ?? [], habits: day?.habits ?? [], lastSyncedAt: syncedAt };
 	}
 
 	/** Changes only the status; the last quests and sync time stay untouched. */

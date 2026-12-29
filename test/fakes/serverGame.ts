@@ -1,6 +1,6 @@
 import { SendTask, ServedGame } from '../../src/application';
 import { DEFAULT_RULES } from '../../src/domain';
-import type { ServerCharacter, ServerDaily, ServerLedgerRow, ServerSkill, ServerState, ServerTodo } from '../../src/ports';
+import type { ServerCharacter, ServerDaily, ServerHabit, ServerLedgerRow, ServerSkill, ServerState, ServerTodo } from '../../src/ports';
 import { FakeGameServer } from './FakeGameServer';
 import { FixedClock } from './FixedClock';
 import { InMemoryGameMemory } from './InMemoryGameMemory';
@@ -23,6 +23,11 @@ export function aServerTodo(id: string, overrides: Partial<ServerTodo> = {}): Se
 /** A daily of every day, not done yet; override any field. */
 export function aServerDaily(id: string, overrides: Partial<ServerDaily> = {}): ServerDaily {
 	return { ...task(id), kind: 'daily', weekdays: [0, 1, 2, 3, 4, 5, 6], streak: 0, today: { due: true, done: false }, yesterday: { due: true, done: false, open: true }, ...overrides };
+}
+
+/** A habit that can be scored for and against; override any field. */
+export function aServerHabit(id: string, overrides: Partial<ServerHabit> = {}): ServerHabit {
+	return { id, title: `Habit ${id}`, notes: '', alias: null, tags: [], createdOn: '2026-11-01', deletedOn: null, kind: 'habit', up: true, down: true, ...overrides };
 }
 
 /** A locked skill; override any field. */

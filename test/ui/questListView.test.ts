@@ -325,3 +325,45 @@ describe('questPanelView: filters (missions S6)', () => {
 		expect(questPanelView(list, t)).not.toHaveProperty('filteredEmptyText');
 	});
 });
+
+describe('questPanelView: the quest just touched (H3 S12)', () => {
+	const quests = ['a', 'b', 'c', 'd', 'e'].map((id) => aQuest(id, { completed: id === 'a' || id === 'b' }));
+	const shown = (touched?: string) => questPanelView(questListView(quests, TODAY, createTranslator('en')), createTranslator('en'), { touched }).rows.map(({ id }) => id);
+
+	it('stays in a folded list once it is done, so its check is seen; the ones before it make room', () => {
+		expect(shown()).toEqual(['a', 'c', 'd', 'e']);
+		expect(shown('b')).toEqual(['b', 'c', 'd', 'e']);
+	});
+});
+
+describe('questPanelView: habits (H3 S12)', () => {
+	const english = createTranslator('en');
+	const habits = [{ id: 'h1', title: 'Water', up: 1, down: null }, { id: 'h2', title: 'Phone', up: 1, down: 5 }];
+	const list = questListView([aQuest('d1', {})], TODAY, english);
+	const ids = (view: ReturnType<typeof questPanelView>) => view.filters?.options.map(({ id, count, selected }) => `${id} ${count}${selected ? ' *' : ''}`);
+
+	it('have a filter of their own, and only while there are any', () => {
+		expect(ids(questPanelView(list, english, { habits }))).toEqual(['all 1 *', 'missions 0', 'todos 0', 'dailies 1', 'habits 2']);
+		expect(ids(questPanelView(list, english, { habits: [], filter: 'habits' }))).toEqual(['all 1 *', 'missions 0', 'todos 0', 'dailies 1']);
+	});
+
+	it('take the place of the quests, each with what its buttons move', () => {
+		const view = questPanelView(list, english, { habits, filter: 'habits', scoring: 'h2' });
+
+		expect(view.rows).toEqual([]);
+		expect(view.filteredEmptyText).toBeUndefined();
+		expect(view.habits).toEqual([
+			{ id: 'h1', title: 'Water', busy: false, scores: [{ direction: 'up', text: '+1', label: 'Water: +1 gold' }] },
+			{ id: 'h2', title: 'Phone', busy: true, scores: [{ direction: 'down', text: '−5', label: 'Phone: −5 gold' }, { direction: 'up', text: '+1', label: 'Phone: +1 gold' }] },
+		]);
+		expect(questPanelView(list, english, { habits }).habits).toBeUndefined();
+	});
+
+	it('can be reached on a day without quests', () => {
+		const none = questListView([], TODAY, english);
+
+		expect(questPanelView(none, english, { habits })).toMatchObject({ emptyText: english('quests.empty.none') });
+		expect(ids(questPanelView(none, english, { habits }))).toContain('habits 2');
+		expect(questPanelView(none, english, { habits, filter: 'habits' }).emptyText).toBeNull();
+	});
+});

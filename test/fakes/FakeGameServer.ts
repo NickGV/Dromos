@@ -1,4 +1,5 @@
-import { GameServerError, type GameServer, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../src/ports';
+import { withPlays } from '../../src/application/PendingPlays';
+import { GameServerError, type GameServer, type ServerPlayed, type TaskChanges, type TaskPlay, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../src/ports';
 
 /** A game server that answers what the test says, and records what it was asked and told. */
 export class FakeGameServer implements GameServer {
@@ -7,6 +8,13 @@ export class FakeGameServer implements GameServer {
 	readonly told: { readonly what: 'skill' | 'rules' | 'title' | 'purchase'; readonly value: unknown }[] = [];
 	/** The tasks created, in order. */
 	readonly created: NewServerTask[] = [];
+	/** What was done with the tasks, in order, and the key of each. */
+	readonly plays: { readonly play: TaskPlay; readonly key: string }[] = [];
+	/** The changes of the tasks, in order. */
+	readonly edits: { readonly id: string; readonly changes: TaskChanges }[] = [];
+	readonly deleted: string[] = [];
+	/** What the next plays move. */
+	moves: Omit<ServerPlayed, 'version'> = { xp: 0, gold: 0, streak: 0 };
 	/** Creates the tasks and says nothing: the answer is lost on its way. */
 	losesAnswers = false;
 	/** Rejects the next questions while it is set. */
@@ -69,6 +77,25 @@ export class FakeGameServer implements GameServer {
 		if (this.created.some(({ id }) => id === task.id)) throw new GameServerError('conflict', { reason: 'id_taken' });
 		this.created.push(task);
 		if (this.losesAnswers) throw new GameServerError('offline');
+	}
+
+	async editTask(id: string, changes: TaskChanges): Promise<void> {
+		await this.answer(`edit ${id}`, null);
+		this.edits.push({ id, changes });
+	}
+
+	async deleteTask(id: string): Promise<void> {
+		await this.answer(`delete ${id}`, null);
+		this.deleted.push(id);
+		this.game = { ...this.game, tasks: this.game.tasks.filter((task) => task.id !== id), version: this.game.version + 1 };
+	}
+
+	async play(play: TaskPlay, key: string): Promise<ServerPlayed> {
+		await this.answer(`${play.kind} ${play.taskId}`, null);
+		this.plays.push({ play, key });
+		const version = this.game.version + 1;
+		this.game = { ...withPlays(this.game, [play]), version };
+		return { version, ...this.moves };
 	}
 
 	/** Sells as the server does: an offer once, and nothing the gold does not pay. */

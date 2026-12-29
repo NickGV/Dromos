@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { QuestState, SyncQuests, type SyncStatus } from '../../src/application';
+import { PendingPlays, QuestState, SyncQuests, type SyncStatus } from '../../src/application';
 import { GameServerError, type GameServerFailure, type ServerState } from '../../src/ports';
-import { aServedGame, aServerDaily, aServerState, aServerTodo, NOW } from '../fakes/serverGame';
+import { aServedGame, aServerDaily, aServerHabit, aServerState, aServerTodo, NOW } from '../fakes/serverGame';
 
 const STATE = aServerState({ tasks: [aServerDaily('d1'), aServerTodo('t1')] });
 
@@ -9,7 +9,7 @@ function setup(state: ServerState = STATE) {
 	const served = aServedGame(state);
 	const open = ({ configured = true } = {}) => {
 		const quests = new QuestState();
-		return { quests, sync: new SyncQuests({ game: served.reopen(), clock: served.clock, state: quests, isConfigured: () => configured }) };
+		return { quests, sync: new SyncQuests({ game: served.reopen(), clock: served.clock, state: quests, plays: new PendingPlays(), isConfigured: () => configured }) };
 	};
 	return { ...served, ...open(), open };
 }
@@ -37,7 +37,7 @@ const FAILURES: ReadonlyArray<readonly [string, unknown, SyncStatus]> = [
 
 describe('QuestState', () => {
 	it('starts idle, with no quests and no sync time', () => {
-		expect(new QuestState().snapshot()).toEqual({ quests: null, lastSyncedAt: null, status: { kind: 'idle' } });
+		expect(new QuestState().snapshot()).toEqual({ quests: null, yesterday: [], habits: [], lastSyncedAt: null, status: { kind: 'idle' } });
 	});
 });
 
@@ -71,7 +71,7 @@ describe('SyncQuests: what the device remembers (H3 S5)', () => {
 
 		const pending = sync.execute();
 
-		expect(quests.snapshot()).toEqual({ quests: null, lastSyncedAt: null, status: { kind: 'syncing' } });
+		expect(quests.snapshot()).toEqual({ quests: null, yesterday: [], habits: [], lastSyncedAt: null, status: { kind: 'syncing' } });
 		await pending;
 	});
 
@@ -97,13 +97,13 @@ describe('SyncQuests: what the device remembers (H3 S5)', () => {
 		const pending = sync.execute();
 
 		expect(quests.snapshot().quests).toBeNull();
-		expect(await pending).toEqual({ quests: null, lastSyncedAt: null, status: { kind: 'offline' } });
+		expect(await pending).toEqual({ quests: null, yesterday: [], habits: [], lastSyncedAt: null, status: { kind: 'offline' } });
 	});
 
 	it('asks nothing while the server is not set', async () => {
 		const { server, open } = setup();
 
-		expect(await open({ configured: false }).sync.execute()).toEqual({ quests: null, lastSyncedAt: null, status: { kind: 'not-configured' } });
+		expect(await open({ configured: false }).sync.execute()).toEqual({ quests: null, yesterday: [], habits: [], lastSyncedAt: null, status: { kind: 'not-configured' } });
 		expect(server.asked).toEqual([]);
 	});
 });
@@ -124,6 +124,16 @@ describe('SyncQuests: failures', () => {
 		const { server, sync } = setup();
 		server.failure = new GameServerError('offline');
 
-		expect(await sync.execute()).toEqual({ quests: null, lastSyncedAt: null, status: { kind: 'offline' } });
+		expect(await sync.execute()).toEqual({ quests: null, yesterday: [], habits: [], lastSyncedAt: null, status: { kind: 'offline' } });
+	});
+});
+
+describe('SyncQuests: habits (H3 S12)', () => {
+	it('tells each habit with the gold it gives and takes', async () => {
+		const { game, clock } = aServedGame(aServerState({ habits: [aServerHabit('h1', { title: 'Water', down: false }), aServerHabit('h2', { title: 'Phone', up: false })] }));
+		const state = new QuestState();
+		await new SyncQuests({ game, clock, state, plays: new PendingPlays(), isConfigured: () => true }).execute();
+
+		expect(state.snapshot().habits).toEqual([{ id: 'h1', title: 'Water', up: 1, down: null }, { id: 'h2', title: 'Phone', up: null, down: 5 }]);
 	});
 });

@@ -8,7 +8,7 @@ import { aServedGame, aServerCharacter, aServerState } from '../fakes/serverGame
 const STATS = { fuerza: 2, vitalidad: 5, inteligencia: 4, sabiduria: 0, espiritu: 1, disciplina: 3 };
 const PLAYED = aServerState({ version: 7, character: aServerCharacter({ xp: 250, level: 3, xpIntoLevel: 50, xpToNext: 150, title: 'Aprendiz', stats: STATS, startedOn: '2026-11-01' }) });
 const NICO = { name: 'Nico', title: 'Aprendiz', level: 3, totalXp: 250, xpIntoLevel: 50, xpToNext: 150, stats: STATS, gameStart: '2026-11-01' };
-const IDLE_QUESTS = { quests: null, lastSyncedAt: null, status: { kind: 'idle' } };
+const IDLE_QUESTS = { quests: null, yesterday: [], habits: [], lastSyncedAt: null, status: { kind: 'idle' } };
 
 /** A home whose device has already heard of `state`. */
 async function setup(state = PLAYED, note?: CharacterNameResult) {

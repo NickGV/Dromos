@@ -2455,8 +2455,133 @@ body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure imag
 
 .dromos-root .dromos-quest-items:first-child > .dromos-quest:first-child { border-top: 0; }
 
-/* Under the panel, a quiet note on where quests are completed (game-ui S14), on the ground. */
+/* The circle that completes a quest (H3 S12): 44px to touch, and no more room than the drawing takes. */
+.dromos-root .dromos-play {
+	flex: 0 0 auto;
+	width: 44px;
+	height: 44px;
+	margin: -8px;
+	padding: 8px;
+	border: none;
+	background: transparent;
+	box-shadow: none;
+	cursor: pointer;
+}
+.dromos-root .dromos-play .dromos-quest-mark { width: 28px; height: 28px; margin-top: 0; }
+
+/* The title of a quest opens its card: it looks as the title does, with room for a finger around it. */
+.dromos-root button.dromos-quest-open {
+	display: inline;
+	height: auto;
+	min-height: 0;
+	margin: -8px 0;
+	padding: 8px 0;
+	border: 0;
+	border-radius: 2px;
+	background: none;
+	box-shadow: none;
+	color: inherit;
+	font: inherit;
+	line-height: inherit;
+	text-align: start;
+	text-decoration: inherit;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+.dromos-root button.dromos-quest-open:hover { background: none; box-shadow: none; color: var(--dromos-ochre-ink); }
+
+/* A habit: its title, and at the end of the row what a score moves. */
+.dromos-root .dromos-quest.is-habit { align-items: center; }
+.dromos-root .dromos-habit-scores { display: flex; flex: 0 0 auto; gap: 10px; margin-inline-start: auto; }
+.dromos-root .dromos-btn.dromos-habit-score { min-width: 48px; min-height: 44px; padding: 6px 10px; font-variant-numeric: lining-nums tabular-nums; }
+
+/* The last line of the panel makes a new quest. */
+.dromos-root button.dromos-quest-new {
+	display: block;
+	width: 100%;
+	height: auto;
+	min-height: 48px;
+	padding: 10px 16px;
+	border: 0;
+	border-top: 1px solid var(--dromos-ink-rule);
+	border-radius: 0;
+	background: none;
+	box-shadow: none;
+	color: var(--dromos-ochre-ink);
+	font-family: var(--dromos-font-display);
+	font-size: 17px;
+	font-weight: 600;
+	text-align: start;
+	cursor: pointer;
+}
+.dromos-root button.dromos-quest-new::before { content: '+'; display: inline-block; width: 28px; margin-inline-end: 12px; text-align: center; }
+.dromos-root button.dromos-quest-new:hover { background: var(--dromos-ochre-tint); box-shadow: none; }
+
+/* The card of a quest (H3 S12): one column of fields, 44px to touch on a phone, 16px of text so a phone does not zoom in. */
+.dromos-root .dromos-quest-card { display: flex; flex-direction: column; gap: 18px; }
+.dromos-root .dromos-quest-card-title { margin: 0; padding-right: 28px; color: var(--dromos-ink); font-family: var(--dromos-font-display); font-size: 26px; font-weight: 600; line-height: 1.15; }
+.dromos-root .dromos-quest-card-streak { margin: -12px 0 0; color: var(--dromos-ink-muted); font-style: italic; }
+.dromos-root .dromos-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.dromos-root .dromos-field-name { padding: 0; color: var(--dromos-ink-muted); font-family: var(--dromos-font-display); font-size: 15px; font-weight: 600; }
+.dromos-root fieldset.dromos-field > .dromos-field-name { margin-bottom: 6px; }
+.dromos-root .dromos-field-row { display: flex; align-items: center; gap: 8px; }
+.dromos-root .dromos-quest-card :is(input[type="text"], input[type="date"], textarea) {
+	flex: 1 1 auto;
+	width: 100%;
+	min-width: 0;
+	min-height: 40px;
+	padding: 8px 10px;
+	border: 1px solid var(--dromos-umber);
+	border-radius: 4px;
+	background: var(--dromos-sheet);
+	box-shadow: none;
+	color: var(--dromos-ink);
+	font-family: inherit;
+	font-size: 16px;
+}
+.dromos-root .dromos-quest-card textarea { min-height: 84px; resize: vertical; }
+.dromos-root .dromos-field-add { align-self: flex-start; }
+.dromos-root .dromos-field-row .dromos-btn { flex: 0 0 auto; white-space: nowrap; }
+.dromos-root .dromos-field-remove { flex: 0 0 auto; width: 44px; height: 40px; border: 0; background: none; box-shadow: none; color: var(--dromos-ink-muted); font-size: 22px; line-height: 1; cursor: pointer; }
+.dromos-root .dromos-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.dromos-root .dromos-picks.is-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.dromos-root .dromos-picks.is-week .dromos-pick { justify-content: center; padding: 4px 0; }
+.dromos-root .dromos-pick { position: relative; display: inline-flex; align-items: center; min-height: 36px; padding: 4px 12px; border: 1px solid var(--dromos-umber); border-radius: 4px; color: var(--dromos-ink); font-size: 15px; cursor: pointer; }
+.dromos-root .dromos-pick.is-on { border-color: var(--dromos-ink); background: var(--dromos-ochre-tint); box-shadow: inset 0 0 0 1px var(--dromos-ink); font-weight: 600; }
+.dromos-root .dromos-pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.dromos-root .dromos-pick:focus-within { outline: 2px solid var(--dromos-focus); outline-offset: 2px; }
+.dromos-root .dromos-quest-card :is(input[type="text"], input[type="date"], textarea, .dromos-field-remove):focus-visible,
+.dromos-root button:is(.dromos-quest-open, .dromos-quest-new):focus-visible { outline: 2px solid var(--dromos-focus); outline-offset: 1px; box-shadow: none; }
+.dromos-root .dromos-quest-card-message { margin: 0; color: var(--dromos-ink-warning); }
+.dromos-root .dromos-quest-card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.dromos-root .dromos-quest-card-ask { flex: 1 0 100%; margin: 0; }
+.is-mobile .dromos-root .dromos-quest-card :is(.dromos-pick, .dromos-field-remove, input[type="text"], input[type="date"]) { min-height: 44px; }
+
+/* What was left from yesterday, above today's panel and apart from it. */
+.dromos-root .dromos-quest-yesterday { margin-bottom: 12px; padding: 0; }
+.dromos-root .dromos-quest-yesterday-title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 2px 12px;
+	margin: 0;
+	padding: 12px 16px;
+	font-family: var(--dromos-font-display);
+	font-size: 16px;
+	font-weight: 600;
+}
+.dromos-root .dromos-quest-yesterday-note { color: var(--dromos-ink-muted); font-family: var(--font-interface); font-size: 13px; font-weight: 400; }
+
+/* Under the panel, a quiet line on what came of the last quest touched (H3 S12), on the ground. */
 .dromos-root .dromos-quest-note {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 6px 10px;
+	min-height: 34px;
 	margin: 10px 4px 0;
 	color: var(--dromos-ink);
 	opacity: 0.86;
@@ -2686,6 +2811,26 @@ body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure imag
 .dromos-root .dromos-subtasks { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 0; padding: 0; list-style: none; }
 .dromos-root .dromos-subtask { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .dromos-root .dromos-subtask .dromos-quest-mark { width: 18px; height: 18px; flex: none; }
+.dromos-root .dromos-subtask-play {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 6px;
+	width: 100%;
+	height: auto;
+	min-height: 32px;
+	padding: 4px 0;
+	border: none;
+	background: transparent;
+	box-shadow: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	white-space: normal;
+	cursor: pointer;
+}
+.is-mobile .dromos-root .dromos-subtask-play { min-height: 44px; }
 .dromos-root .dromos-subtask.is-completed .dromos-subtask-title { color: var(--dromos-ink-muted); text-decoration: line-through; }
 
 
@@ -3491,6 +3636,8 @@ body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure imag
 }
 
 .dromos-root .dromos-quest-filter:focus-visible,
+.dromos-root .dromos-play:focus-visible,
+.dromos-root .dromos-subtask-play:focus-visible,
 .dromos-root .dromos-tab:focus-visible {
 	outline: 2px solid var(--dromos-focus);
 	outline-offset: 2px;

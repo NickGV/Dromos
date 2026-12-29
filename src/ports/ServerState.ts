@@ -51,19 +51,61 @@ export interface ServerHabit extends ServerTaskBase {
 
 export type ServerTask = ServerTodo | ServerDaily | ServerHabit;
 
-interface NewServerTaskBase {
+interface NewServerRecord {
 	/** Chosen here: the server refuses a second task with it. */
 	readonly id: string;
 	readonly title: string;
 	readonly notes: string;
 	/** Names; the server makes the ones it does not have. */
 	readonly tags: readonly string[];
+}
+
+interface NewServerTaskBase extends NewServerRecord {
 	/** The texts of its items, in order. */
 	readonly checklist: readonly string[];
+	/** Easy when it is not said. */
+	readonly difficulty?: Difficulty;
 }
 
 /** A task to create. */
-export type NewServerTask = (NewServerTaskBase & { readonly kind: 'todo' }) | (NewServerTaskBase & { readonly kind: 'daily'; readonly weekdays: ServerDaily['weekdays'] });
+export type NewServerTask =
+	| (NewServerTaskBase & { readonly kind: 'todo'; readonly dueOn?: string })
+	| (NewServerTaskBase & { readonly kind: 'daily'; readonly weekdays: ServerDaily['weekdays'] })
+	| (NewServerRecord & { readonly kind: 'habit'; readonly up: boolean; readonly down: boolean });
+
+/** The fields of a task to change. */
+export interface TaskChanges {
+	readonly title?: string;
+	readonly notes?: string;
+	readonly tags?: readonly string[];
+	readonly difficulty?: Difficulty;
+	/** `null` takes the day away. */
+	readonly dueOn?: string | null;
+	readonly weekdays?: ServerDaily['weekdays'];
+	/** Whether a habit can be scored for and against. */
+	readonly up?: boolean;
+	readonly down?: boolean;
+	/** The whole list, in order. An item with the id it had keeps its tick. */
+	readonly checklist?: readonly { readonly id?: string; readonly title: string }[];
+}
+
+/** Something done with a task of the list. `day` is the local day a completion is for: today or, for a daily, yesterday. */
+export type TaskPlay =
+	| { readonly kind: 'complete' | 'undo'; readonly taskId: string; readonly day: string }
+	| { readonly kind: 'tick' | 'untick'; readonly taskId: string; readonly itemId: string }
+	/** A habit scored for or against, which cannot be taken back. */
+	| { readonly kind: 'up' | 'down'; readonly taskId: string; readonly day: string };
+
+/** What a play moved. */
+export interface ServerPlayed {
+	/** The version of the game it left. */
+	readonly version: number;
+	/** Negative when a completion is taken back; 0 when the task was already so, and for a subtask. */
+	readonly xp: number;
+	readonly gold: number;
+	/** The streak it leaves in a daily; 0 otherwise. */
+	readonly streak: number;
+}
 
 export interface ServerCharacter {
 	readonly xp: number;

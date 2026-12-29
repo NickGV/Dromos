@@ -30,7 +30,7 @@ function firstInMain(html: string): string {
 }
 
 const at = (iso: string): Date => new Date(iso);
-const quests = (status: QuestSnapshot['status'], lastSyncedAt: Date | null = at('2026-11-03T12:00:00Z')): QuestSnapshot => ({ quests: [], lastSyncedAt, status });
+const quests = (status: QuestSnapshot['status'], lastSyncedAt: Date | null = at('2026-11-03T12:00:00Z')): QuestSnapshot => ({ quests: [], yesterday: [], habits: [], lastSyncedAt, status });
 
 describe('Signpost', () => {
 	it('always shows its six planks in a fixed order, the one of the current screen burnt in and marked as the page (game-ui S14, M7 S5, M10 S4)', () => {

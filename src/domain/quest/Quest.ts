@@ -3,6 +3,8 @@ export type QuestType = 'daily' | 'todo';
 
 /** One subtask of a task (an item of its checklist). */
 export interface Subtask {
+	/** Its id on the server; absent where it cannot be ticked. */
+	readonly id?: string;
 	readonly title: string;
 	readonly completed: boolean;
 }
@@ -15,10 +17,7 @@ export interface Checklist {
 	readonly items?: readonly Subtask[];
 }
 
-/**
- * A task as Dromos shows it. Read-only: it comes from the server
- * and Dromos never edits it in M1.
- */
+/** A task as Dromos shows it. It comes from the server, and only the server changes it. */
 export interface Quest {
 	/** Id of the task on the server. */
 	readonly id: string;
