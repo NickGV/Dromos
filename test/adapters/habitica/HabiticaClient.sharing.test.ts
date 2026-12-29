@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { HabiticaClient } from '../../../src/adapters/habitica/HabiticaClient';
-import type { HttpFunction, HttpResponse } from '../../../src/adapters/habitica/http';
+import type { HttpFunction, HttpResponse } from '../../../src/adapters/http/http';
 import { TaskSourceError } from '../../../src/ports/TaskSourceError';
-import { FakeHttp, respond } from './FakeHttp';
+import { FakeHttp, respond } from '../http/FakeHttp';
 
 const BASE = 'https://habitica.com/api/v3';
 const LIST = '/tasks/user?type=todos';

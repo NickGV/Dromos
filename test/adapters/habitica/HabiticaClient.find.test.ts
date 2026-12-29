@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HabiticaClient } from '../../../src/adapters/habitica/HabiticaClient';
 import { TaskSourceError } from '../../../src/ports/TaskSourceError';
-import { FakeHttp, respond, type FakeOutcome } from './FakeHttp';
+import { FakeHttp, respond, type FakeOutcome } from '../http/FakeHttp';
 
 const URL = 'https://habitica.com/api/v3/tasks/3f2a1c8e-0000-4000-8000-000000000001';
 const PATH = '/tasks/3f2a1c8e-0000-4000-8000-000000000001';

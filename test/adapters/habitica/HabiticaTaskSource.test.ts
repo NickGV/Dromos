@@ -4,7 +4,7 @@ import { HabiticaTaskSource } from '../../../src/adapters/habitica/HabiticaTaskS
 import type { Quest } from '../../../src/domain/quest/Quest';
 import type { Clock } from '../../../src/ports/Clock';
 import { TaskSourceError } from '../../../src/ports/TaskSourceError';
-import { FakeHttp, habiticaFixture, respond, type FakeOutcome } from './FakeHttp';
+import { FakeHttp, habiticaFixture, respond, type FakeOutcome } from '../http/FakeHttp';
 
 const USER_ID = '00000000-0000-4000-8000-000000000000';
 const TOKEN = 'secret-token-0000-4000-8000-123456789abc';

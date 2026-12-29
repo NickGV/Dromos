@@ -1,5 +1,5 @@
 import { TaskSourceError } from '../../ports';
-import type { HttpFunction, HttpMethod, HttpResponse } from './http';
+import type { HttpFunction, HttpMethod, HttpResponse } from '../http/http';
 
 /** Root of Habitica's API v3; request paths are appended to it. */
 export const HABITICA_BASE_URL = 'https://habitica.com/api/v3';

@@ -3,7 +3,7 @@ import { HABITICA_X_CLIENT, HabiticaClient } from '../../../src/adapters/habitic
 import { HabiticaTaskStatusSource } from '../../../src/adapters/habitica/HabiticaTaskStatusSource';
 import { TaskSourceError } from '../../../src/ports/TaskSourceError';
 import { InMemoryDeviceStore } from '../../fakes/InMemoryDeviceStore';
-import { FakeHttp, respond, type FakeOutcome } from './FakeHttp';
+import { FakeHttp, respond, type FakeOutcome } from '../http/FakeHttp';
 
 const TOKEN = 'secret-token-0000-4000-8000-123456789abc';
 const BASE = 'https://habitica.com/api/v3';

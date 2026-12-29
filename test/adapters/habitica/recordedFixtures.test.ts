@@ -6,7 +6,7 @@ import { HabiticaTaskStatusSource } from '../../../src/adapters/habitica/Habitic
 import { isMission } from '../../../src/domain';
 import type { Clock } from '../../../src/ports/Clock';
 import { foreignStrings } from '../../fixtures/habitica/anonymize';
-import { FakeHttp, habiticaFixture, respond } from './FakeHttp';
+import { FakeHttp, habiticaFixture, respond } from '../http/FakeHttp';
 
 // Responses recorded from the user's account on 2026-11-04 (issue #8): no dailies, 17 open to-dos, one of
 // them due that day, and Habitica's 30 most recently completed to-dos. Every id and text is a fake.

@@ -1,6 +1,6 @@
 import type { HttpFunction } from './http';
 
-/** How long a Habitica request may take before Dromos treats it as offline. */
+/** How long a request may take before Dromos treats it as offline. */
 export const HTTP_TIMEOUT_MS = 15_000;
 
 /**

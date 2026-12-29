@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HabiticaClient } from '../../../src/adapters/habitica/HabiticaClient';
-import type { HttpFunction, HttpRequest } from '../../../src/adapters/habitica/http';
-import { withTimeout } from '../../../src/adapters/habitica/withTimeout';
+import type { HttpFunction, HttpRequest } from '../../../src/adapters/http/http';
+import { withTimeout } from '../../../src/adapters/http/withTimeout';
 import { TaskSourceError } from '../../../src/ports/TaskSourceError';
 
 const REQUEST: HttpRequest = { url: 'https://habitica.com/api/v3/tasks/user?type=dailys', method: 'GET', headers: {} };

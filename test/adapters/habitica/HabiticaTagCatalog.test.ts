@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HabiticaClient } from '../../../src/adapters/habitica/HabiticaClient';
 import { HabiticaTagCatalog } from '../../../src/adapters/habitica/HabiticaTagCatalog';
-import { FakeHttp, respond, type FakeOutcome } from './FakeHttp';
+import { FakeHttp, respond, type FakeOutcome } from '../http/FakeHttp';
 
 const TOKEN = 'secret-token-0000-4000-8000-123456789abc';
 const URL = 'https://habitica.com/api/v3/tags';

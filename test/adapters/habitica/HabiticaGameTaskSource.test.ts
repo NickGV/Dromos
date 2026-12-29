@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HabiticaClient } from '../../../src/adapters/habitica/HabiticaClient';
 import { HabiticaGameTaskSource } from '../../../src/adapters/habitica/HabiticaGameTaskSource';
 import { TaskSourceError } from '../../../src/ports/TaskSourceError';
-import { FakeHttp, respond, type FakeOutcome } from './FakeHttp';
+import { FakeHttp, respond, type FakeOutcome } from '../http/FakeHttp';
 
 const TOKEN = 'secret-token-0000-4000-8000-123456789abc';
 const BASE = 'https://habitica.com/api/v3';

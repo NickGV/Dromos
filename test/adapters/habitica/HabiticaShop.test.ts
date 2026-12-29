@@ -3,7 +3,7 @@ import { HabiticaClient } from '../../../src/adapters/habitica/HabiticaClient';
 import { HabiticaGoldAccount } from '../../../src/adapters/habitica/HabiticaGoldAccount';
 import { HabiticaRewardCatalog } from '../../../src/adapters/habitica/HabiticaRewardCatalog';
 import { TaskSourceError } from '../../../src/ports/TaskSourceError';
-import { FakeHttp, respond } from './FakeHttp';
+import { FakeHttp, respond } from '../http/FakeHttp';
 
 const API = 'https://habitica.com/api/v3';
 const TOKEN = 'secret-token-0000-4000-8000-123456789abc';

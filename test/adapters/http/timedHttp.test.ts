@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PerfLog } from '../../../src/application/diagnostics/PerfLog';
 import { HABITICA_BASE_URL } from '../../../src/adapters/habitica/HabiticaClient';
-import { sanitizeEndpoint, timedHttp } from '../../../src/adapters/habitica/timedHttp';
-import type { HttpFunction, HttpRequest, HttpResponse } from '../../../src/adapters/habitica/http';
+import { sanitizeEndpoint, timedHttp } from '../../../src/adapters/http/timedHttp';
+import type { HttpFunction, HttpRequest, HttpResponse } from '../../../src/adapters/http/http';
 import { FixedClock } from '../../fakes/FixedClock';
 import { InMemoryDeviceStore } from '../../fakes/InMemoryDeviceStore';
 
@@ -42,6 +42,18 @@ describe('sanitizeEndpoint', () => {
 
 	it('falls back to the path of a URL outside the Habitica base', () => {
 		expect(sanitizeEndpoint(`https://example.org/api/v3/tasks/${TASK}`)).toBe('/api/:id/tasks/:id');
+	});
+
+	it.each([
+		['/v1/state', '/v1/state'],
+		[`/v1/tasks/${TASK}/complete`, '/v1/tasks/:id/complete'],
+		[`/v1/tasks/${TASK}/checklist/${TASK}/tick`, '/v1/tasks/:id/checklist/:id/tick'],
+		[`/v1/tasks?ids=${TASK},${TASK}`, '/v1/tasks?ids=:id'],
+		['/v1/ledger?from=2026-12-01&to=2026-12-29', '/v1/ledger?from=:id&to=:id'],
+		['/v1/skills/desarrollador', '/v1/skills/:id'],
+		['/v1/keys/phone', '/v1/keys/:id'],
+	])('hides what names something of the user in the own server: %s -> %s', (path, expected) => {
+		expect(sanitizeEndpoint(`https://game.example.org${path}`)).toBe(expected);
 	});
 
 	it('never throws on something that is not a URL', () => {

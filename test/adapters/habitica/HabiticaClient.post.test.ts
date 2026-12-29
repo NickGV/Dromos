@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HABITICA_X_CLIENT, HabiticaClient } from '../../../src/adapters/habitica/HabiticaClient';
 import { TaskSourceError } from '../../../src/ports/TaskSourceError';
-import { FakeHttp, respond, type FakeOutcome } from './FakeHttp';
+import { FakeHttp, respond, type FakeOutcome } from '../http/FakeHttp';
 
 const URL = 'https://habitica.com/api/v3/tasks/user';
 const TOKEN = 'secret-token-0000-4000-8000-123456789abc';

@@ -1,4 +1,4 @@
-import { HABITICA_BASE_URL } from './HabiticaClient';
+import { HABITICA_BASE_URL } from '../habitica/HabiticaClient';
 import type { HttpFunction } from './http';
 
 /** Where `timedHttp` reports each request; the application's `PerfLog` fits, and the HTTP adapter needs no more of it than this. */
@@ -8,14 +8,17 @@ export interface RequestRecorder {
 
 const ID = ':id';
 
+/** What comes after these names something of the user, such as a skill, even when it is a plain word. */
+const COLLECTIONS = ['tasks', 'skills', 'rewards', 'keys'];
+
 /** Plain words only (`tasks`, `user`, `score`): anything with a digit, dash or other character reads as an id. */
 function isWord(text: string): boolean {
 	return /^[A-Za-z]{1,20}$/.test(text);
 }
 
 /**
- * The URL's path relative to the Habitica API, safe to show: ids, aliases and any segment that is not a
- * plain word become `:id`, query parameter names stay, and their values stay only when they are plain words.
+ * The URL's path, without its host and relative to the API for Habitica, safe to show: ids, aliases, names
+ * and any segment that is not a plain word nor the version of the contract become `:id`, query parameter names stay, and their values stay only when they are plain words.
  */
 export function sanitizeEndpoint(url: string): string {
 	let path: string;
@@ -37,8 +40,10 @@ export function sanitizeEndpoint(url: string): string {
 
 	const segments = path.split('/').filter((segment) => segment !== '');
 	const safe = segments.map((segment, index) => {
-		// `/tasks/<alias or id>`: an alias can be a reward's name, so only `user` stays there.
-		if (segments[index - 1] === 'tasks' && segment !== 'user') return ID;
+		if (index === 0 && /^v\d$/.test(segment)) return segment;
+		const collection = segments[index - 1] ?? '';
+		// `/tasks/user` is Habitica's list of the user's tasks.
+		if (COLLECTIONS.includes(collection) && !(collection === 'tasks' && segment === 'user')) return ID;
 		return isWord(segment) ? segment : ID;
 	});
 	const pairs = query === '' ? [] : query.split('&').filter((pair) => pair !== '');
@@ -56,7 +61,7 @@ export function sanitizeEndpoint(url: string): string {
  * Records every request `inner` makes in `log`: method, sanitized endpoint, status (`'failed'` when it
  * rejects, and then the error is rethrown unchanged) and duration. It reads only `request.method`,
  * `request.url` and `response.status`, never the headers or the body, which carry the Habitica user id
- * and API token (perf-diagnostics S5).
+ * and API token, or the user id and the key of the server (perf-diagnostics S5).
  */
 export function timedHttp(inner: HttpFunction, log: RequestRecorder, now: () => number): HttpFunction {
 	return async (request) => {

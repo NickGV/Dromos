@@ -1,5 +1,5 @@
-/** HTTP verbs the Habitica adapter sends. */
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+/** HTTP verbs the adapters send. */
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** One outgoing HTTP request. */
 export interface HttpRequest {

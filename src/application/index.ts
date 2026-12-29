@@ -2,6 +2,7 @@
 export * from './BuyOffer';
 export * from './BuyReward';
 export * from './CampaignState';
+export * from './CheckServer';
 export * from './ChooseTitle';
 export * from './diagnostics';
 export * from './gameEvents';

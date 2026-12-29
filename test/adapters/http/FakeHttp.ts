@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { HttpFunction, HttpMethod, HttpRequest, HttpResponse } from '../../../src/adapters/habitica/http';
+import type { HttpFunction, HttpMethod, HttpRequest, HttpResponse } from '../../../src/adapters/http/http';
 
 /** Scripted outcome for one URL: a response, or an error to reject with (network failure). */
 export type FakeOutcome = HttpResponse | Error;

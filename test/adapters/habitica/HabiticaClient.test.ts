@@ -5,7 +5,7 @@ import { QuestState } from '../../../src/application/QuestState';
 import { SyncQuests } from '../../../src/application/SyncQuests';
 import { TaskSourceError } from '../../../src/ports/TaskSourceError';
 import { FixedClock } from '../../fakes/FixedClock';
-import { FakeHttp, respond, type FakeOutcome } from './FakeHttp';
+import { FakeHttp, respond, type FakeOutcome } from '../http/FakeHttp';
 
 const USER_ID = '00000000-0000-4000-8000-000000000000';
 const TOKEN = 'secret-token-0000-4000-8000-123456789abc';

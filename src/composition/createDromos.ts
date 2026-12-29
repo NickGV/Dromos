@@ -1,7 +1,6 @@
 import type { Plugin } from 'obsidian';
 import { createTranslator } from '../i18n';
 import {
-	createObsidianHttp,
 	HabiticaClient,
 	HabiticaGameTaskSource,
 	HabiticaGoldAccount,
@@ -10,9 +9,10 @@ import {
 	HabiticaTaskCreator,
 	HabiticaTaskSource,
 	HabiticaTaskStatusSource,
-	timedHttp,
 	type HabiticaCredentials,
 } from '../adapters/habitica';
+import { createObsidianHttp, timedHttp } from '../adapters/http';
+import { DromosServer, ServerClient, type ServerConnection } from '../adapters/server';
 import type { ViewVisibility } from '../application/diagnostics/probeResults';
 import type { VaultReadProbe } from '../adapters/obsidian/performanceProbe';
 import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, currentDeviceKind, DromosSettingTab, renderIcon, repairDoneMessage, repairNothingMessage, RepairLedgerModal, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, observeLongAnimationFrames, PerformanceReportModal, PluginSettingsStore, runPerformanceProbes, sampleFrames, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
@@ -38,7 +38,7 @@ import {
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyOffer, BuyReward, CampaignState, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RepairLedger, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
+import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyOffer, BuyReward, CampaignState, CheckServer, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RepairLedger, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
 import type { Settings } from '../ports';
 import { VIEW_TYPE_DROMOS, type ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
@@ -46,6 +46,7 @@ import { linkOutcomeView } from '../ui/presenters/linkOutcomeView';
 import { readingOutcomeView, readingTodo } from '../ui/presenters/readingView';
 import { resourceOutcomeView } from '../ui/presenters/resourceCardView';
 import { rebuildMessage } from '../ui/presenters/rebuildView';
+import { serverCheckText } from '../ui/presenters/serverCheckView';
 
 /** What the plugin registers, built once per plugin load. */
 export interface Dromos {
@@ -98,7 +99,12 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	// Passive timings kept in memory (perf-diagnostics S2); only the plugin loads reach the device store.
 	const now = (): number => performance.now();
 	const perfLog = new PerfLog({ now, clock, store: deviceStore });
-	const habitica = new HabiticaClient(timedHttp(createObsidianHttp(), perfLog, now), credentials);
+	const http = timedHttp(createObsidianHttp(), perfLog, now);
+	const habitica = new HabiticaClient(http, credentials);
+	// The user's own server (M14): for now only the settings tab talks to it, to check the connection.
+	const connection = (): ServerConnection => ({ address: settings.serverAddress, userId: settings.serverUserId, key: settings.serverKey });
+	const isServerConfigured = (): boolean => [settings.serverAddress, settings.serverUserId, settings.serverKey].every((value) => value.trim() !== '');
+	const checkServer = new CheckServer({ server: new DromosServer(new ServerClient(http, connection)), isConfigured: isServerConfigured });
 	const source = new HabiticaTaskSource(habitica, clock);
 	const campaignState = new CampaignState();
 	const campaignRepository = new VaultCampaignRepository(plugin.app);
@@ -359,10 +365,16 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			showNotice(rebuildMessage(outcome, createTranslator(settings.language)));
 			gameListeners.forEach((listener) => listener());
 		},
-		settingTab: new DromosSettingTab(plugin.app, plugin, store, (next) => {
-			settings = next;
-			settingsListeners.forEach((listener) => listener());
-		}),
+		settingTab: new DromosSettingTab(
+			plugin.app,
+			plugin,
+			store,
+			(next) => {
+				settings = next;
+				settingsListeners.forEach((listener) => listener());
+			},
+			async () => serverCheckText(await checkServer.execute(), createTranslator(settings.language)),
+		),
 	};
 }
 

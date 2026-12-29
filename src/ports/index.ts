@@ -8,6 +8,8 @@ export * from './Clipboard';
 export * from './Clock';
 export * from './DeviceStore';
 export * from './GameStateRepository';
+export * from './GameServer';
+export * from './GameServerError';
 export * from './GameTaskSource';
 export * from './GoldAccount';
 export * from './LedgerRepository';
