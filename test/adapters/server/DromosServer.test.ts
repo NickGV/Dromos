@@ -109,7 +109,7 @@ describe('DromosServer: what the plugin tells (H3 S7)', () => {
 function serverTaking(...answers: (HttpResponse | Error)[]) {
 	const sent: { readonly url: string; readonly key: string | undefined; readonly body: unknown }[] = [];
 	const http: HttpFunction = ({ url, headers, body }) => {
-		sent.push({ url, key: headers?.['idempotency-key'], body: JSON.parse(body ?? '') as unknown });
+		sent.push({ url, key: headers?.['idempotency-key'], body: body === undefined ? undefined : (JSON.parse(body) as unknown) });
 		const answer = answers[sent.length - 1] ?? new Error('not scripted');
 		return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
 	};
@@ -186,6 +186,36 @@ describe('DromosServer.createTask (H3 S10)', () => {
 
 		const request = { url: 'https://game.example.org/v1/tasks', key: 'key-1', body };
 		expect(sent).toEqual([request, request]);
+	});
+});
+
+describe('DromosServer.play (H3 S12)', () => {
+	const ID = '00000000-0000-4000-8000-000000000001';
+	const ITEM = '00000000-0000-4000-8000-000000000002';
+	const PLAYED = { xp: 10, gold: 2, balance: 40, level: 3, levelsReached: [], streak: 4 };
+
+	it.each([
+		[{ kind: 'complete', taskId: ID, day: '2026-12-02' } as const, `/tasks/${ID}/complete`, { day: '2026-12-02' }, PLAYED, { xp: 10, gold: 2, streak: 4 }],
+		[{ kind: 'undo', taskId: ID, day: '2026-12-01' } as const, `/tasks/${ID}/undo`, { day: '2026-12-01' }, { ...PLAYED, xp: -10, gold: -2, streak: 3 }, { xp: -10, gold: -2, streak: 3 }],
+		[{ kind: 'tick', taskId: ID, itemId: ITEM } as const, `/tasks/${ID}/checklist/${ITEM}/tick`, undefined, { id: ID }, { xp: 0, gold: 0, streak: 0 }],
+		[{ kind: 'untick', taskId: ID, itemId: ITEM } as const, `/tasks/${ID}/checklist/${ITEM}/untick`, undefined, { id: ID }, { xp: 0, gold: 0, streak: 0 }],
+	])('sends %o with the key it is given, and says what it moved and the version it left', async (play, path, body, answer, moved) => {
+		const { server, sent } = serverTaking(new Error('net::ERR_CONNECTION_RESET'), respond(200, answer, { 'X-State-Version': '21' }));
+
+		expect(await server.play(play, 'the-key')).toEqual({ version: 21, ...moved });
+
+		const request = { url: `https://game.example.org/v1${path}`, key: 'the-key', body };
+		expect(sent).toEqual([request, request]);
+	});
+
+	it.each([
+		[PLAYED, {}],
+		[PLAYED, { 'x-state-version': 'soon' }],
+		[{ id: ID }, { 'x-state-version': '21' }],
+	])('does not take %o with the headers %o for an answer', async (answer, headers) => {
+		const { server } = serverTaking(respond(200, answer, headers));
+
+		await expect(server.play({ kind: 'complete', taskId: ID, day: '2026-12-02' }, 'k')).rejects.toMatchObject({ kind: 'unexpected' });
 	});
 });
 

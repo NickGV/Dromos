@@ -61,7 +61,7 @@ describe('selectTodaysQuests: to-dos', () => {
 		expect(ids(selectTodaysQuests(quests, TODAY))).toEqual(['today']);
 	});
 
-	it('drops completed to-dos, dated or not', () => {
+	it('puts completed to-dos last, dated or not, so they can be taken back', () => {
 		const quests = [
 			todo('done-overdue', '2026-10-01', { completed: true }),
 			todo('done-today', TODAY, { completed: true }),
@@ -69,7 +69,7 @@ describe('selectTodaysQuests: to-dos', () => {
 			todo('pending', null),
 		];
 
-		expect(ids(selectTodaysQuests(quests, TODAY))).toEqual(['pending']);
+		expect(ids(selectTodaysQuests(quests, TODAY))).toEqual(['pending', 'done-overdue', 'done-today', 'done-undated']);
 	});
 
 	it('marks dated to-dos as due today and undated ones as not, whatever the source said', () => {

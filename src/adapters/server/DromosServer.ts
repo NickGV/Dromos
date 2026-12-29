@@ -1,7 +1,7 @@
-import { GameServerError, SERVER_PERMISSIONS, type GameServer, type GameServerFailure, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../ports';
+import { GameServerError, SERVER_PERMISSIONS, type GameServer, type GameServerFailure, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPlayed, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask, type TaskPlay } from '../../ports';
 import { listFrom, recordFrom, textFrom } from './answers';
-import { goldMovedFrom, ledgerFrom, purseFrom, stateFrom, tasksFrom } from './gameAnswers';
-import type { ServerClient } from './ServerClient';
+import { goldMovedFrom, ledgerFrom, playedFrom, purseFrom, stateFrom, tasksFrom } from './gameAnswers';
+import type { ReadAnswer, ServerClient } from './ServerClient';
 
 /** `GameServer` over the HTTP contract of `dromos-api`. */
 export class DromosServer implements GameServer {
@@ -51,13 +51,26 @@ export class DromosServer implements GameServer {
 		return this.post('/tasks', { ...task, checklist: checklist.map((title) => ({ title })) }, (json) => void textFrom(recordFrom(json).id));
 	}
 
+	play(play: TaskPlay, key: string): Promise<ServerPlayed> {
+		const task = `/tasks/${play.taskId}`;
+		if ('day' in play) return this.post(`${task}/${play.kind}`, { day: play.day }, (json, version) => ({ version: version(), ...playedFrom(json) }), key);
+		return this.post(
+			`${task}/checklist/${play.itemId}/${play.kind}`,
+			undefined,
+			(json, version) => {
+				textFrom(recordFrom(json).id);
+				return { version: version(), xp: 0, gold: 0, streak: 0 };
+			},
+			key,
+		);
+	}
+
 	buy(purchase: ServerPurchase): Promise<ServerGoldMoved> {
 		return this.post('/purchases', purchase, goldMovedFrom);
 	}
 
 	/** It may arrive and its answer be lost: sent again with the same key, the server does it once and answers the same. */
-	private async post<T>(path: string, body: unknown, read: (json: unknown) => T): Promise<T> {
-		const key = this.newKey();
+	private async post<T>(path: string, body: unknown, read: ReadAnswer<T>, key = this.newKey()): Promise<T> {
 		const send = (): Promise<T> => this.client.write('POST', path, read, { key, body });
 		try {
 			return await send();

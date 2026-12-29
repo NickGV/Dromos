@@ -1,13 +1,16 @@
-import type { Clock } from '../ports';
-import type { QuestSnapshot, QuestState } from './QuestState';
+import type { Clock, ServerState } from '../ports';
+import type { PendingPlays } from './PendingPlays';
+import type { DayQuests, QuestSnapshot, QuestState } from './QuestState';
 import type { ServedGame } from './ServedGame';
-import { questsOn } from './servedQuests';
+import { questsOfYesterday, questsOn, stateOn } from './servedQuests';
 import { statusForFailure } from './statusForFailure';
 
 export interface SyncQuestsDeps {
 	readonly game: Pick<ServedGame, 'last' | 'state'>;
 	readonly clock: Clock;
 	readonly state: QuestState;
+	/** What was done here and the server may not have told yet (S12). */
+	readonly plays: Pick<PendingPlays, 'over'>;
 	/** True when the address, the user and the key of the server are set. */
 	readonly isConfigured: () => boolean;
 }
@@ -32,18 +35,28 @@ export class SyncQuests {
 		return this.inFlight;
 	}
 
+	/** Shows the quests this device knows, with what was done since. No request; the status stays as it is. */
+	redraw(): void {
+		const last = this.deps.game.last();
+		this.deps.state.restore(last && this.questsOf(last.state), last?.readAt ?? null);
+	}
+
+	private questsOf(state: ServerState): DayQuests {
+		const now = this.deps.plays.over(stateOn(state, this.deps.clock.today()));
+		return { quests: questsOn(now), yesterday: questsOfYesterday(now) };
+	}
+
 	private async run(): Promise<QuestSnapshot> {
 		const { game, clock, state, isConfigured } = this.deps;
-		const last = game.last();
 		// Always from what is remembered: with another account in the settings, the quests of the one before go away.
-		state.restore(last && questsOn(last.state, clock.today()), last?.readAt ?? null);
+		this.redraw();
 		if (!isConfigured()) {
 			state.setStatus({ kind: 'not-configured' });
 			return state.snapshot();
 		}
 		state.setStatus({ kind: 'syncing' });
 		try {
-			state.recordSuccess(questsOn(await game.state(), clock.today()), clock.now());
+			state.recordSuccess(this.questsOf(await game.state()), clock.now());
 		} catch (error) {
 			state.setStatus(statusForFailure(error));
 		}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import type { BriefingState, CharacterState, ChooseTitle, GameEvent, GameSnapshot, HomeSnapshot, LoadAvatar, LoadHome, LoadSceneArt, LoadTitles, LoadWeekReport, QuestSnapshot, RequestBriefing, StageStanding, SyncGame, SyncQuests, TitlesReading } from '../../application';
+import type { BriefingState, CharacterState, ChooseTitle, GameEvent, GameSnapshot, HomeSnapshot, LoadAvatar, LoadHome, LoadSceneArt, LoadTitles, LoadWeekReport, PlayTask, QuestSnapshot, RequestBriefing, StageStanding, SyncGame, SyncQuests, TitlesReading } from '../../application';
 import type { WeekReport } from '../../domain';
 import type { Language, Translator } from '../../i18n';
 import type { Clock, DeviceStore, PaintingReporter, WorkReporter } from '../../ports';
@@ -64,6 +64,8 @@ import { useCeremonyPhase } from './useCeremonyPhase';
 export interface HomeScreenDeps {
 	readonly loadHome: Pick<LoadHome, 'execute'>;
 	readonly syncQuests: Pick<SyncQuests, 'execute'>;
+	/** Completes, ticks and takes back from the quest list (H3 S12). Never rejects. */
+	readonly playTask: Pick<PlayTask, 'execute' | 'isBusy' | 'isAhead'>;
 	/** The game sync: the progress, the unlocks and what is new. Never rejects. */
 	readonly syncGame: Pick<SyncGame, 'execute'>;
 	/** The session's game state right now; reads `syncing` as soon as `syncGame.execute()` returns. */

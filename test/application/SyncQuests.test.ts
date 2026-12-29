@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QuestState, SyncQuests, type SyncStatus } from '../../src/application';
+import { PendingPlays, QuestState, SyncQuests, type SyncStatus } from '../../src/application';
 import { GameServerError, type GameServerFailure, type ServerState } from '../../src/ports';
 import { aServedGame, aServerDaily, aServerState, aServerTodo, NOW } from '../fakes/serverGame';
 
@@ -9,7 +9,7 @@ function setup(state: ServerState = STATE) {
 	const served = aServedGame(state);
 	const open = ({ configured = true } = {}) => {
 		const quests = new QuestState();
-		return { quests, sync: new SyncQuests({ game: served.reopen(), clock: served.clock, state: quests, isConfigured: () => configured }) };
+		return { quests, sync: new SyncQuests({ game: served.reopen(), clock: served.clock, state: quests, plays: new PendingPlays(), isConfigured: () => configured }) };
 	};
 	return { ...served, ...open(), open };
 }
@@ -37,7 +37,7 @@ const FAILURES: ReadonlyArray<readonly [string, unknown, SyncStatus]> = [
 
 describe('QuestState', () => {
 	it('starts idle, with no quests and no sync time', () => {
-		expect(new QuestState().snapshot()).toEqual({ quests: null, lastSyncedAt: null, status: { kind: 'idle' } });
+		expect(new QuestState().snapshot()).toEqual({ quests: null, yesterday: [], lastSyncedAt: null, status: { kind: 'idle' } });
 	});
 });
 
@@ -71,7 +71,7 @@ describe('SyncQuests: what the device remembers (H3 S5)', () => {
 
 		const pending = sync.execute();
 
-		expect(quests.snapshot()).toEqual({ quests: null, lastSyncedAt: null, status: { kind: 'syncing' } });
+		expect(quests.snapshot()).toEqual({ quests: null, yesterday: [], lastSyncedAt: null, status: { kind: 'syncing' } });
 		await pending;
 	});
 
@@ -97,13 +97,13 @@ describe('SyncQuests: what the device remembers (H3 S5)', () => {
 		const pending = sync.execute();
 
 		expect(quests.snapshot().quests).toBeNull();
-		expect(await pending).toEqual({ quests: null, lastSyncedAt: null, status: { kind: 'offline' } });
+		expect(await pending).toEqual({ quests: null, yesterday: [], lastSyncedAt: null, status: { kind: 'offline' } });
 	});
 
 	it('asks nothing while the server is not set', async () => {
 		const { server, open } = setup();
 
-		expect(await open({ configured: false }).sync.execute()).toEqual({ quests: null, lastSyncedAt: null, status: { kind: 'not-configured' } });
+		expect(await open({ configured: false }).sync.execute()).toEqual({ quests: null, yesterday: [], lastSyncedAt: null, status: { kind: 'not-configured' } });
 		expect(server.asked).toEqual([]);
 	});
 });
@@ -124,6 +124,6 @@ describe('SyncQuests: failures', () => {
 		const { server, sync } = setup();
 		server.failure = new GameServerError('offline');
 
-		expect(await sync.execute()).toEqual({ quests: null, lastSyncedAt: null, status: { kind: 'offline' } });
+		expect(await sync.execute()).toEqual({ quests: null, yesterday: [], lastSyncedAt: null, status: { kind: 'offline' } });
 	});
 });

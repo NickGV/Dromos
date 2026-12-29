@@ -65,6 +65,22 @@ interface NewServerTaskBase {
 /** A task to create. */
 export type NewServerTask = (NewServerTaskBase & { readonly kind: 'todo' }) | (NewServerTaskBase & { readonly kind: 'daily'; readonly weekdays: ServerDaily['weekdays'] });
 
+/** Something done with a task of the list. `day` is the local day a completion is for: today or, for a daily, yesterday. */
+export type TaskPlay =
+	| { readonly kind: 'complete' | 'undo'; readonly taskId: string; readonly day: string }
+	| { readonly kind: 'tick' | 'untick'; readonly taskId: string; readonly itemId: string };
+
+/** What a play moved. */
+export interface ServerPlayed {
+	/** The version of the game it left. */
+	readonly version: number;
+	/** Negative when a completion is taken back; 0 when the task was already so, and for a subtask. */
+	readonly xp: number;
+	readonly gold: number;
+	/** The streak it leaves in a daily; 0 otherwise. */
+	readonly streak: number;
+}
+
 export interface ServerCharacter {
 	readonly xp: number;
 	readonly level: number;

@@ -9,8 +9,11 @@ export interface ServerConnection {
 	readonly key: string;
 }
 
-/** Turns the JSON of an answer into what the caller expects, or throws when it is something else. */
-export type ReadAnswer<T> = (json: unknown) => T;
+/**
+ * Turns the JSON of an answer into what the caller expects, or throws when it is something else. `version` reads the
+ * version of the game the answer was given with, and throws when it does not say it.
+ */
+export type ReadAnswer<T> = (json: unknown, version: () => number) => T;
 
 /** What a write carries besides its path. */
 export interface WriteRequest {
@@ -73,7 +76,7 @@ export class ServerClient {
 		}
 		if (response.status < 200 || response.status >= 300) throw failureOf(response, secret);
 		try {
-			return read(response.json);
+			return read(response.json, () => versionOf(response.headers));
 		} catch {
 			throw new GameServerError('unexpected');
 		}
@@ -114,7 +117,18 @@ function failureOfStatus(status: number): GameServerFailure {
 
 /** `Retry-After` in whole seconds; its form with a date reads as `null`. */
 function retryAfterSeconds(headers: Readonly<Record<string, string>>): number | null {
-	const value = Object.entries(headers).find(([name]) => name.toLowerCase() === 'retry-after')?.[1]?.trim();
+	const value = headerOf(headers, 'retry-after');
 	const seconds = value ? Number(value) : Number.NaN;
 	return Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds) : null;
+}
+
+function versionOf(headers: Readonly<Record<string, string>>): number {
+	const value = headerOf(headers, 'x-state-version');
+	if (value === undefined || !/^\d+$/.test(value)) throw new Error('expected a version');
+	return Number(value);
+}
+
+/** The value of a header, whatever the case of its name. */
+function headerOf(headers: Readonly<Record<string, string>>, name: string): string | undefined {
+	return Object.entries(headers).find(([header]) => header.toLowerCase() === name)?.[1]?.trim();
 }

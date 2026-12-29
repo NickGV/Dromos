@@ -18,7 +18,7 @@ import { IDLE_GAME, homeDeps, noop } from './homeDeps';
 const en = createTranslator('en');
 const es = createTranslator('es');
 const TODAY = '2026-11-03';
-const synced = (quests: QuestSnapshot['quests']): QuestSnapshot => ({ quests, lastSyncedAt: new Date('2026-11-03T12:00:00Z'), status: { kind: 'synced' } });
+const synced = (quests: QuestSnapshot['quests']): QuestSnapshot => ({ quests, yesterday: [], lastSyncedAt: new Date('2026-11-03T12:00:00Z'), status: { kind: 'synced' } });
 const scene = (props: Partial<Parameters<typeof Scene>[0]> = {}): string => renderToStaticMarkup(<Scene screen="home" offline={false} onGo={noop} onSettings={null} {...props} />);
 const sceneOf = (html: string): string => /<div class="dromos-scene[^"]*"[^>]*>(.*?)<main/.exec(html)?.[0] ?? '';
 const deed = (overrides: Partial<DeedEntry> = {}): DeedEntry => ({ date: '2026-11-02', task: 'Read 20 pages', xp: 10, source: 'complete', skills: [{ id: 'lector', name: 'Reader' }], ...overrides });
@@ -54,7 +54,7 @@ describe('Scene: the campfire burns only on a complete day (game-ui S17)', () =>
 		expect(html(done)).toContain('Day complete');
 		expect(sceneOf(html(pending))).not.toContain('dromos-campfire');
 		expect(sceneOf(html(todosOnly))).not.toContain('dromos-campfire');
-		expect(sceneOf(html({ quests: null, lastSyncedAt: null, status: { kind: 'idle' } }))).not.toContain('dromos-campfire');
+		expect(sceneOf(html({ quests: null, yesterday: [], lastSyncedAt: null, status: { kind: 'idle' } }))).not.toContain('dromos-campfire');
 	});
 
 	it('keeps it on the other screens of a complete day, since the world is the same', () => {

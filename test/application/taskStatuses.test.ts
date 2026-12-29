@@ -22,7 +22,7 @@ describe('taskStatuses: what the server says of a linked task (H3 S9)', () => {
 
 	it('counts the subtasks of a to-do, open or done', () => {
 		const checklist = [{ id: 'a', title: 'One', done: true }, { id: 'b', title: 'Two', done: false }];
-		const counted = { done: 1, total: 2, items: [{ title: 'One', completed: true }, { title: 'Two', completed: false }] };
+		const counted = { done: 1, total: 2, items: [{ id: 'a', title: 'One', completed: true }, { id: 'b', title: 'Two', completed: false }] };
 
 		expect(statusOf(aServerTodo(ID, { checklist }))).toEqual({ kind: 'open', checklist: counted });
 		expect(statusOf(aServerTodo(ID, { checklist, doneOn: '2026-10-30' }))).toEqual({ kind: 'completed', completedOn: '2026-10-30', checklist: counted });
