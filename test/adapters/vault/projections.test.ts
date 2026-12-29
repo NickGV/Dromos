@@ -3,6 +3,8 @@ import {
 	applyCharacterProjection,
 	applySkillProjection,
 	characterProjectionChanged,
+	isCharacterAhead,
+	isSkillAhead,
 	skillProjectionChanged,
 } from '../../../src/adapters/vault/projections';
 import type { CharacterProjection, SkillProjection } from '../../../src/ports';
@@ -193,5 +195,25 @@ describe('skillProjectionChanged', () => {
 		expect(skillProjectionChanged(frontmatter, { ...UNLOCKED, level: 2 })).toBe(true);
 		expect(skillProjectionChanged(frontmatter, { ...UNLOCKED, xp: 40 })).toBe(true);
 		expect(skillProjectionChanged(frontmatter, LOCKED)).toBe(true);
+	});
+});
+
+describe('a note that holds more progress than what is to be written (H3 S14)', () => {
+	it('is ahead with more XP, unless that is what was written last', () => {
+		expect(isCharacterAhead({ total_xp: 401 }, CHARACTER, null)).toBe(true);
+		expect(isCharacterAhead({ total_xp: '401' }, CHARACTER, 390)).toBe(true);
+		expect(isCharacterAhead({ total_xp: 401 }, CHARACTER, 401)).toBe(false);
+		expect(isSkillAhead({ unlocked: true, xp: 40 }, UNLOCKED, null)).toBe(true);
+		expect(isSkillAhead({ unlocked: true, xp: 40 }, UNLOCKED, 40)).toBe(false);
+	});
+
+	it('is not ahead with the same XP, less, or none that can be read', () => {
+		for (const total_xp of [400, 0, undefined, null, 'many', Number.NaN]) expect(isCharacterAhead({ total_xp }, CHARACTER, null)).toBe(false);
+		expect(isCharacterAhead(undefined, CHARACTER, null)).toBe(false);
+		expect(isSkillAhead(undefined, LOCKED, null)).toBe(false);
+	});
+
+	it('an unlock is for ever: a skill unlocked in its note is never locked', () => {
+		expect(isSkillAhead({ unlocked: true, xp: 0 }, LOCKED, 0)).toBe(true);
 	});
 });

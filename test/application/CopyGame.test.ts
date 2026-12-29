@@ -23,7 +23,7 @@ function setup({ state = STATE, firstMonth = '2026-11' }: { state?: typeof STATE
 	const notes = new InMemoryGameCopy(firstMonth);
 	const skills = new InMemorySkillRepository([skill({ id: 'lector' })]);
 	const characters = new InMemoryCharacterRepository();
-	const open = () => new CopyGame({ game, notes, skills, characters, store, clock, account: () => settings.account });
+	const open = () => new CopyGame({ game, notes, skills, characters, store, clock, owner: () => settings.account });
 	return { ...served, store, notes, skills, characters, copy: open(), open };
 }
 
@@ -40,8 +40,8 @@ describe('CopyGame: the switch (H3 S14)', () => {
 	it('copies at once when it is turned on, goes on in the next session, and stops when it is turned off', async () => {
 		const { copy, notes, open } = setup();
 
-		expect(await copy.turnOn()).toBe('on');
-		expect(copy.status()).toEqual({ kind: 'on', copiedAt: NOW, failed: false });
+		expect(await copy.turnOn()).toBeNull();
+		expect(copy.status()).toEqual({ kind: 'on', copiedAt: NOW, trouble: null });
 		expect(notes.copies).toBe(1);
 
 		const later = open();
@@ -59,13 +59,31 @@ describe('CopyGame: the switch (H3 S14)', () => {
 	])('is not turned on when the game of the server %s: it would write over a progress the server does not have', async (_what, state) => {
 		const { copy, notes, characters } = setup({ state });
 
-		expect(await copy.turnOn()).toBe('no-history');
+		expect(await copy.turnOn()).toBe('behind');
 
 		expect([copy.status(), notes.copies, characters.saved]).toEqual([{ kind: 'off' }, 0, []]);
 	});
 
+	it('is not turned on when Character.md holds more XP than the server, whatever the months say', async () => {
+		const { copy, notes, characters, skills } = setup();
+		characters.xp = 2500;
+
+		expect(await copy.turnOn()).toBe('behind');
+
+		expect([copy.status(), characters.xp, notes.copies, skills.projections.size]).toEqual([{ kind: 'off' }, 2500, 0, 0]);
+	});
+
+	it('is not turned on in a folder without a character: the folder of the settings is wrong, or its notes have not arrived', async () => {
+		const { copy, notes, characters, skills } = setup();
+		characters.result = { kind: 'missing', path: 'Drom/Character.md' };
+
+		expect(await copy.turnOn()).toBe('no-character');
+
+		expect([notes.copies, skills.projections.size, copy.status()]).toEqual([0, 0, { kind: 'off' }]);
+	});
+
 	it('is turned on in a vault that never had a ledger', async () => {
-		expect(await setup({ state: aServerState(), firstMonth: null }).copy.turnOn()).toBe('on');
+		expect(await setup({ state: aServerState(), firstMonth: null }).copy.turnOn()).toBeNull();
 	});
 
 	it('stays off when the server does not answer', async () => {
@@ -76,7 +94,7 @@ describe('CopyGame: the switch (H3 S14)', () => {
 		expect(copy.status()).toEqual({ kind: 'off' });
 	});
 
-	it('is of the account it was turned on with: the notes are of one game', async () => {
+	it('is of the account and the folder it was turned on with: the notes are of one game', async () => {
 		const { copy, settings, notes } = setup();
 		await copy.turnOn();
 
@@ -132,21 +150,12 @@ describe('CopyGame: what it writes (H3 S14)', () => {
 		skills.failWith = new Error('yaml');
 
 		await copy.execute();
-		expect([characters.saved.length, copy.status()]).toEqual([1, { kind: 'on', copiedAt: NOW, failed: true }]);
+		expect([characters.saved.length, copy.status()]).toEqual([1, { kind: 'on', copiedAt: NOW, trouble: 'partial' }]);
 
 		notes.failure = null;
 		skills.failWith = null;
 		await copy.execute();
-		expect(copy.status()).toEqual({ kind: 'on', copiedAt: NOW, failed: false });
-	});
-
-	it('writes nothing in a folder without a character: the folder of the settings is wrong, or its notes have not arrived', async () => {
-		const { copy, notes, characters, skills } = setup();
-		characters.result = { kind: 'missing', path: 'Drom/Character.md' };
-
-		expect(await copy.turnOn()).toBe('on');
-
-		expect([notes.copies, skills.projections.size, copy.status()]).toEqual([0, 0, { kind: 'on', copiedAt: null, failed: true }]);
+		expect(copy.status()).toEqual({ kind: 'on', copiedAt: NOW, trouble: null });
 	});
 
 	it('writes nothing and says so when the server stops answering in the middle', async () => {
@@ -156,7 +165,7 @@ describe('CopyGame: what it writes (H3 S14)', () => {
 
 		await copy.execute();
 
-		expect([notes.copies, copy.status()]).toEqual([1, { kind: 'on', copiedAt: NOW, failed: true }]);
+		expect([notes.copies, copy.status()]).toEqual([1, { kind: 'on', copiedAt: NOW, trouble: 'no-answer' }]);
 	});
 
 	it('makes one copy at a time', async () => {
@@ -174,5 +183,50 @@ describe('CopyGame: what it writes (H3 S14)', () => {
 		await Promise.all([copy.execute(), copy.execute()]);
 
 		expect([most, notes.copies]).toEqual([1, 3]);
+	});
+});
+
+describe('CopyGame: a progress the server does not have (H3 S14)', () => {
+	const withXp = (xp: number) => ({ ...STATE, version: xp, character: { ...STATE.character, xp }, skills: [anUnlockedSkill('lector', { xp })] });
+
+	it('looks at every copy, not only when it is turned on: the notes may arrive later', async () => {
+		const { copy, notes, characters, server } = setup();
+		await copy.turnOn();
+		notes.firstMonth = '2026-01';
+		server.game = withXp(200);
+		await copy.execute();
+		expect([copy.status(), characters.xp]).toEqual([{ kind: 'on', copiedAt: NOW, trouble: 'behind' }, 140]);
+
+		notes.firstMonth = '2026-11';
+		characters.xp = 2500;
+		await copy.execute();
+		expect([copy.status(), characters.xp, notes.copies]).toEqual([{ kind: 'on', copiedAt: NOW, trouble: 'behind' }, 2500, 1]);
+
+		server.game = withXp(2510);
+		await copy.execute();
+		expect([copy.status(), characters.xp, notes.copies]).toEqual([{ kind: 'on', copiedAt: NOW, trouble: null }, 2510, 2]);
+	});
+
+	it('takes down what it wrote itself, also after being off: something was undone', async () => {
+		const { copy, characters, skills, server, open } = setup();
+		await copy.turnOn();
+		copy.turnOff();
+		server.game = withXp(30);
+
+		expect(await open().turnOn()).toBeNull();
+
+		expect([characters.xp, skills.projections.get('lector')?.xp]).toEqual([30, 30]);
+	});
+
+	it('leaves a skill note that holds more than the server as it is, writes the rest and says so', async () => {
+		const { copy, characters, skills, notes, server } = setup();
+		await copy.turnOn();
+		skills.projections.set('lector', { unlocked: true, unlockedOn: '2026-11-01', level: 9, xp: 900, xpToNext: 100 });
+		server.game = withXp(200);
+
+		await copy.execute();
+
+		expect([skills.projections.get('lector')?.xp, characters.xp, notes.copies]).toEqual([900, 200, 2]);
+		expect(copy.status()).toEqual({ kind: 'on', copiedAt: NOW, trouble: 'skills-ahead' });
 	});
 });

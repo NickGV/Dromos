@@ -96,10 +96,13 @@ export function newServerLedgerNote(month: string, created: string): string {
 	return newLedgerNote(month, created, 'A copy of the game on your server. Dromos adds rows to it and reads none back.');
 }
 
-/** The note with the `rows` its table lacks, by what tells a row from another (`uniqueRows`) and not by its text: a renamed task is not a new row. */
+/**
+ * The note with the `rows` its table lacks, by what tells a row from another (`uniqueRows`) and not by its text: a renamed
+ * task is not a new row. One that could not be read back is left out, or it would be missing again each time.
+ */
 export function withMissingRows(text: string, rows: readonly LedgerRow[]): string {
 	const written = parseLedgerNote(text).rows;
-	return appendLedgerRows(text, uniqueRows([...written, ...rows]).filter((row) => !written.includes(row)));
+	return appendLedgerRows(text, uniqueRows([...written, ...rows]).filter((row) => !written.includes(row) && rowFrom(cells(formatLedgerRow(row))) !== null));
 }
 
 /**

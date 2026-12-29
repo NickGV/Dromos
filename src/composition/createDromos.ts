@@ -9,6 +9,7 @@ import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTo
 import {
 	artFolderPath,
 	ledgerFolderPath,
+	normalizeVaultFolder,
 	notePathIn,
 	purseNotePath,
 	shopNotePath,
@@ -145,7 +146,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 		characters,
 		store: deviceStore,
 		clock,
-		account,
+		owner: () => `${account()} ${normalizeVaultFolder(settings.vaultFolder)}`,
 	});
 	const syncGame = new SyncGame({
 		game,
@@ -315,9 +316,9 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 				isOn: () => copyGame.status().kind === 'on',
 				describe: () => vaultCopyText(copyGame.status(), clock.now(), createTranslator(settings.language)),
 				turn: async (on) => {
-					if (on) return copyRefusalText(await copyGame.turnOn(), createTranslator(settings.language));
-					copyGame.turnOff();
-					return null;
+					if (!on) copyGame.turnOff();
+					const trouble = on ? await copyGame.turnOn() : null;
+					return trouble && copyRefusalText(trouble, createTranslator(settings.language));
 				},
 			},
 		),

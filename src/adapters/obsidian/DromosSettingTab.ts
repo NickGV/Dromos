@@ -112,7 +112,8 @@ export class DromosSettingTab extends PluginSettingTab {
 				text
 					.setPlaceholder(DEFAULT_SETTINGS.vaultFolder)
 					.setValue(settings.vaultFolder)
-					.onChange((value) => void update({ vaultFolder: value })),
+					// The copy is of one folder.
+					.onChange((value) => void update({ vaultFolder: value }).then(() => showCopy())),
 			);
 
 		const copying = new Setting(containerEl).setName(t('settings.copy.name')).setDesc(this.vaultCopy.describe());

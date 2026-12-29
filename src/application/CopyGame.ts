@@ -5,108 +5,141 @@ import type { ServedGame } from './ServedGame';
 
 const KEY = 'vault-copy';
 
+/** What went wrong in a copy. */
+export type CopyTrouble =
+	/** A note could not be written. */
+	| 'partial'
+	/** The note of a skill holds more progress than the server: it was left as it is. */
+	| 'skills-ahead'
+	/** The rest wrote nothing. */
+	| 'no-answer'
+	| 'no-character'
+	/** The notes hold a game the server does not have: it was not imported, or somebody played after it was. */
+	| 'behind';
+
 export type CopyStatus =
 	| { readonly kind: 'off' }
-	/** `copiedAt` is when the last whole copy was made, `null` before the first; `failed` says that the last try was not whole. */
-	| { readonly kind: 'on'; readonly copiedAt: Date | null; readonly failed: boolean };
-
-/** What came of turning it on. `no-history`: the server does not have what the notes of the ledger tell. */
-export type CopyAnswer = 'on' | 'no-history' | 'no-answer';
+	/** `copiedAt` is when the last copy without trouble was made, `null` before the first; `trouble` is of the last one. */
+	| { readonly kind: 'on'; readonly copiedAt: Date | null; readonly trouble: CopyTrouble | null };
 
 export interface CopyGameDeps {
 	readonly game: Pick<ServedGame, 'state' | 'ledger' | 'purse'>;
 	readonly notes: GameCopy;
 	readonly skills: Pick<SkillRepository, 'writeProjection'>;
-	readonly characters: Pick<CharacterRepository, 'loadName' | 'saveCharacter'>;
+	readonly characters: Pick<CharacterRepository, 'saveCharacter'>;
 	/** The switch is of this device: with it in the settings, every device would write the same notes. */
 	readonly store: DeviceStore;
 	readonly clock: Clock;
-	/** Who the settings say is asking, and where. */
-	readonly account: () => string;
+	/** Whose game goes to which notes: the account and the folder of the settings. */
+	readonly owner: () => string;
+}
+
+/** The XP each note got from the last copy: a note that still holds it may go down, since something was undone. */
+interface Written {
+	readonly character: number | null;
+	readonly skills: Readonly<Record<string, number>>;
 }
 
 interface Kept {
-	readonly account: string;
+	readonly owner: string;
+	readonly on: boolean;
 	readonly copiedAt: string | null;
-	readonly failed: boolean;
+	readonly trouble: CopyTrouble | null;
+	readonly written: Written;
 }
 
 /**
  * Copies the game of the server into the notes (H3 S14): the ledger, the purse, and the progress of the character and
- * the skills. Off until it is turned on in one device, for one account. The plugin reads none of it back.
+ * the skills. Off until it is turned on in one device, for one account and one folder. The plugin reads none of it back.
+ * A progress the notes hold and the server does not is never written over.
  */
 export class CopyGame {
-	private last: Promise<void> = Promise.resolve();
+	private last: Promise<CopyTrouble | null> = Promise.resolve(null);
 
 	constructor(private readonly deps: CopyGameDeps) {}
 
 	status(): CopyStatus {
 		const kept = this.kept();
-		return kept === null ? { kind: 'off' } : { kind: 'on', copiedAt: kept.copiedAt === null ? null : new Date(kept.copiedAt), failed: kept.failed };
+		return kept?.on ? { kind: 'on', copiedAt: kept.copiedAt === null ? null : new Date(kept.copiedAt), trouble: kept.trouble } : { kind: 'off' };
 	}
 
-	/** Turns it on and makes the first copy. Never rejects. */
-	async turnOn(): Promise<CopyAnswer> {
-		const { game, notes, account } = this.deps;
-		const owner = account();
-		try {
-			if (!hasHistory(await game.state(), notes.firstLedgerMonth())) return 'no-history';
-		} catch {
-			return 'no-answer';
-		}
-		if (account() !== owner) return 'no-answer';
-		this.keep({ account: owner, copiedAt: null, failed: false });
-		await this.execute();
-		return 'on';
+	/** Turns it on and makes the first copy; answers why it could not, and then it stays off. Never rejects. */
+	async turnOn(): Promise<CopyTrouble | null> {
+		const before = this.kept();
+		this.keep({ owner: this.deps.owner(), on: true, copiedAt: before?.copiedAt ?? null, trouble: null, written: before?.written ?? NOTHING });
+		const trouble = await this.execute();
+		if (trouble === null || trouble === 'partial' || trouble === 'skills-ahead') return null;
+		this.turnOff();
+		return trouble;
 	}
 
 	turnOff(): void {
-		this.deps.store.write(KEY, null);
+		const kept = this.kept();
+		if (kept) this.keep({ ...kept, on: false });
 	}
 
 	/** Makes one copy, after the one that is being made; nothing while it is off. Never rejects. */
-	execute(): Promise<void> {
-		this.last = this.last.then(() => this.copy());
+	execute(): Promise<CopyTrouble | null> {
+		this.last = this.last.then(() => this.copy()).catch(() => 'partial' as const);
 		return this.last;
 	}
 
-	private async copy(): Promise<void> {
-		const { game, notes, skills, characters, clock } = this.deps;
+	private async copy(): Promise<CopyTrouble | null> {
 		const before = this.kept();
-		if (before === null) return;
-		let failed = false;
-		const attempt = async (write: () => Promise<unknown>): Promise<void> => {
-			// Turned off, or with another account in the settings, since the last note.
-			if (this.kept()?.account !== before.account) return;
-			await write().catch(() => {
-				failed = true;
-			});
-		};
-		try {
-			// Without the character, the folder in the settings is not the one of the game, or its notes have not arrived yet.
-			if ((await characters.loadName()).kind === 'missing') throw new Error('There is no Character.md');
-			const [rows, purse] = [await game.ledger(), await game.purse()];
-			const state = await game.state();
-			await attempt(() => notes.addRows(rows.filter(({ imported }) => !imported).map(ledgerRow)));
-			await attempt(() => notes.addEntries(purse.entries.flatMap(entryOf)));
-			for (const { id, unlockedOn, level, xp, xpToNext } of state.skills) {
-				await attempt(() => skills.writeProjection(id, { unlocked: unlockedOn !== null, unlockedOn, level, xp, xpToNext }));
-			}
-			const { level, xp, xpToNext, stats, startedOn } = state.character;
-			await attempt(() => characters.saveCharacter({ level, totalXp: xp, xpToNext, stats, gameStart: startedOn, lastSync: clock.now().toISOString() }));
-		} catch {
-			failed = true;
-		}
-		if (this.kept()?.account === before.account) this.keep({ ...before, copiedAt: failed ? before.copiedAt : clock.now().toISOString(), failed });
+		if (!before?.on) return null;
+		const written = { character: before.written.character, skills: { ...before.written.skills } };
+		// Turned off, or with another account or folder in the settings, since the last note.
+		const isWanted = (): boolean => this.kept()?.on === true && this.deps.owner() === before.owner;
+		const trouble = await this.write(written, isWanted);
+		const kept = this.kept();
+		if (kept?.owner === before.owner) this.keep({ ...kept, copiedAt: trouble === null && kept.on ? this.deps.clock.now().toISOString() : kept.copiedAt, trouble, written });
+		return trouble;
 	}
 
-	/** What this device keeps of the account in the settings; `null` when the copy is off for it. */
+	private async write(written: { character: number | null; skills: Record<string, number> }, isWanted: () => boolean): Promise<CopyTrouble | null> {
+		const { game, notes, skills, characters, clock } = this.deps;
+		const answers = await Promise.all([game.ledger(), game.purse()])
+			.then(async ([rows, purse]) => ({ rows, purse, state: await game.state() }))
+			.catch(() => null);
+		if (answers === null) return 'no-answer';
+		const { rows, purse, state } = answers;
+		if (!isWanted()) return null;
+		if (!hasHistory(state, notes.firstLedgerMonth())) return 'behind';
+
+		// The character goes first: it says whether the notes are of this game.
+		const { level, xp, xpToNext, stats, startedOn } = state.character;
+		const saved = await characters.saveCharacter({ level, totalXp: xp, xpToNext, stats, gameStart: startedOn, lastSync: clock.now().toISOString() }, written.character).catch(() => null);
+		if (saved === null) return 'partial';
+		if (saved === 'missing') return 'no-character';
+		if (saved === 'ahead') return 'behind';
+		written.character = xp;
+
+		let trouble: CopyTrouble | null = null;
+		const attempt = async (write: () => Promise<unknown>): Promise<void> => {
+			if (!isWanted()) return;
+			await write().catch(() => {
+				trouble = 'partial';
+			});
+		};
+		await attempt(() => notes.addRows(rows.filter(({ imported }) => !imported).map(ledgerRow)));
+		await attempt(() => notes.addEntries(purse.entries.flatMap(entryOf)));
+		for (const skill of state.skills) {
+			await attempt(async () => {
+				const { id, unlockedOn } = skill;
+				const result = await skills.writeProjection(id, { unlocked: unlockedOn !== null, unlockedOn, level: skill.level, xp: skill.xp, xpToNext: skill.xpToNext }, written.skills[id] ?? null);
+				if (result === 'ahead') trouble ??= 'skills-ahead';
+				else written.skills[id] = skill.xp;
+			});
+		}
+		return trouble;
+	}
+
+	/** What this device keeps for the account and the folder in the settings; `null` when it was never on for them. */
 	private kept(): Kept | null {
 		const kept = this.deps.store.read(KEY);
 		if (typeof kept !== 'object' || kept === null) return null;
-		const { account, copiedAt, failed } = kept as Partial<Record<keyof Kept, unknown>>;
-		if (typeof account !== 'string' || account !== this.deps.account()) return null;
-		return { account, copiedAt: typeof copiedAt === 'string' && !Number.isNaN(Date.parse(copiedAt)) ? copiedAt : null, failed: failed === true };
+		const { owner, on, copiedAt, trouble, written } = kept as Kept;
+		return owner === this.deps.owner() ? { owner, on, copiedAt, trouble, written } : null;
 	}
 
 	private keep(kept: Kept): void {
@@ -114,7 +147,9 @@ export class CopyGame {
 	}
 }
 
-/** Whether the game of the server goes back as far as the ledger of the notes. One that does not was not imported, and its copy would undo the progress the notes tell. */
+const NOTHING: Written = { character: null, skills: {} };
+
+/** Whether the game of the server goes back as far as the ledger of the notes. One that does not was not imported. */
 function hasHistory({ character }: ServerState, firstMonth: string | null): boolean {
 	return firstMonth === null || (character.startedOn !== null && character.startedOn.slice(0, 7) <= firstMonth);
 }

@@ -17,7 +17,7 @@ export interface SyncGameDeps {
 	readonly told: Pick<ToldLevels, 'read' | 'write'>;
 	readonly clock: Clock;
 	/** The copy in the notes: it begins once the game is on the screen, and nothing waits for it. */
-	readonly copy: { execute(): Promise<void> };
+	readonly copy: { execute(): Promise<unknown> };
 	readonly state: GameState;
 	/** True when the address, the user and the key of the server are set. */
 	readonly isConfigured: () => boolean;

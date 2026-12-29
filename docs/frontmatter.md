@@ -187,17 +187,24 @@ The book card shows what you wrote in each section, read-only and rendered as th
 The ledger lives on your server. The notes in `<folder>/Ledger/` are for reading it in the vault, and for the agents that read the vault: Dromos takes nothing from them.
 
 - **`YYYY-MM.server.md`**, one note a month, is the copy of the game of your server. Dromos writes it only on the device where **Settings → Dromos → Copy in the vault** is on.
-- **`YYYY-MM.md` and `YYYY-MM.<device>.md`** are the notes of before the server. Dromos never touches them. Their rows came to the server with the import and are not repeated in the copy, so every note of the folder read together is the whole ledger.
+- **`YYYY-MM.md` and `YYYY-MM.<device>.md`** are the notes of before the server. Dromos never touches them. Their rows came to the server with the import and are not repeated in the copy, so the notes of the folder are read together.
 
 ### Copy in the vault
 
-It is off until you turn it on, and it is of one device: turn it on in one only, or two would write the same notes at once. After each sync it adds what the notes lack, and never edits nor removes what somebody wrote:
+It is off until you turn it on, and it is of one device, one server and one Dromos folder. Turn it on in one device only, or two would write the same notes at once. After each sync it writes:
 
-- the rows of the last year that are not in `YYYY-MM.server.md`;
-- the purchases and the level bonuses that are not in `Purse.md`. The gold of tasks, streaks and habits stays on the server, so the rows of the note do not add up to your gold;
+- the rows of the last year that are not in `YYYY-MM.server.md`. In those notes, a row repeated exactly is removed when others are added;
+- the purchases and the level bonuses that are not in `Purse.md`, in the columns its table has; no row of it is changed. The gold of tasks, streaks and habits stays on the server, so the rows of the note do not add up to your gold;
 - the derived fields of `Character.md` and of the notes in `Skills/`.
 
-It is not turned on when the game of your server does not go back as far as the ledger in the vault: that server did not import your history, and the copy would write its progress over yours. Without a `Character.md` in the folder of the settings it writes nothing.
+It never writes over a progress your server does not have. Before each copy it looks at the notes:
+
+- When `Character.md` holds more XP than the server, or the ledger notes of before begin earlier than the game of the server, it writes nothing. That server did not import your history, or something was done after the import.
+- When a skill note holds more XP than the server, or is unlocked and the server has it locked, that note is left as it is and the rest is written.
+- What the copy itself wrote can go down, since something was undone.
+- Without a `Character.md` in the folder of the settings it writes nothing.
+
+The setting says when one of these happens, and it is not turned on when the first copy could write nothing.
 
 | Column | Meaning |
 |---|---|

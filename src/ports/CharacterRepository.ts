@@ -1,4 +1,4 @@
-import type { CharacterProjection } from './Projections';
+import type { CharacterProjection, ProjectionSaveResult } from './Projections';
 
 /**
  * Outcome of reading the character note. `missing` carries the vault path that
@@ -9,9 +9,6 @@ export type CharacterNameResult =
 	| { readonly kind: 'found'; readonly name: string }
 	| { readonly kind: 'missing'; readonly path: string };
 
-/** Outcome of writing the projection into the character note. */
-export type CharacterSaveResult = 'saved' | 'unchanged' | 'missing';
-
 /** The character note: the game reads only the name in it (H3 S6). */
 export interface CharacterRepository {
 	/** Reads `<vaultFolder>/Character.md`; resolves `missing` instead of throwing when the note is absent. */
@@ -19,7 +16,8 @@ export interface CharacterRepository {
 
 	/**
 	 * Writes the derived fields (level, XP, stats) into `Character.md`. It never creates the
-	 * note and never touches `name`, `title` or anything the user wrote.
+	 * note and never touches `name`, `title` or anything the user wrote. It never takes the XP down,
+	 * unless what the note holds is `written`, the XP the last copy left there.
 	 */
-	saveCharacter(projection: CharacterProjection): Promise<CharacterSaveResult>;
+	saveCharacter(projection: CharacterProjection, written: number | null): Promise<ProjectionSaveResult>;
 }

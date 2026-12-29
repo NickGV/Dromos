@@ -36,7 +36,7 @@ Branch `feat/h3-plugin` from `develop`, in the worktree `../dromos-worktrees/m14
 | T3.4 | S1, S10 | Creating and linking on the server; the code of Habitica is deleted | inline | written: `d9b5ee0`, `cc7e5ab`; verified (L9) |
 | T3.5 | S12 | Actions on tasks: design on the phone, then the list | inline, in slices on `feat/h3-actions` | done: `3f396f0`, `43755c7`, `4c47205`, `167bbdc`, `095e9b2` (L10, L11) |
 | T3.6 | S13 | The queue without a connection | inline, on `feat/h3-offline`; then an independent verifier (Risk item 4) | done: `2930aba`, `76162a8`, `eae6435` and the commit of L15; verified (L14, L15) |
-| T3.7 | S14 | The copy in the vault | inline, on `feat/h3-vault-copy`; then an independent verifier (Risk item 1) | written (L16), to be verified |
+| T3.7 | S14 | The copy in the vault | inline, on `feat/h3-vault-copy`; then an independent verifier (Risk item 1) | written (L16), corrected (L17); recheck pending |
 | T3.8 | S15, S16 | Texts, documents, fixtures and version 2.0.0 | inline | pending |
 
 T3.3 and T3.4 leave `develop` without a working game between them only on the branch: they are merged together.
@@ -129,3 +129,8 @@ T3.3 and T3.4 leave `develop` without a working game between them only on the br
   - `game_start` is written only when the note has none. The server knows the first day something was done, not the day the game began.
   - Tried on a scratch copy of the real notes: the purse read by the importer and copied back leaves the note as it was, and the rows of the ledger are read back the same.
   - The adapters that wrote the ledger and the purse of each device go away with their ports: nothing used them since T3.3.
+- **L17 (2026-12-29), T3.7 verified and corrected.** An independent verifier played the copy against the code of `dromos-api` and against scratch copies of the real notes. The ledger rows, the repeated copies, the switch, the settings and the removal of the old writers held. S14 did not, for three reasons, corrected in one batch, each after a failing test:
+  - The history was looked at only when the switch was turned on, and only by month. The ledger notes could arrive later, the folder could change, or the months be the same, and `Character.md` was written down to level 1. Now each copy compares with what the note holds: XP never goes down, unless what the note holds is what the last copy wrote (something was undone). The copy is also of one folder, not only of one account.
+  - A skill unlocked in its note and locked on the server was locked again. That note is now left as it is, and the setting says so.
+  - A purse with one more column, or its columns in another order, got the same row at each copy, unreadable. Rows are now written in the columns the table has, those under a blank line count as written, and one that could not be read back is not written.
+  - Known and accepted: in a note of the server whose table got one more column, its rows are written once more; a purchase made with an older version after the import, equal in day, name and price to one of the server, makes the server's count as written; when the copy moves to another device just after something was undone, it waits until the XP is reached again.

@@ -50,3 +50,19 @@ export function skillProjectionChanged(frontmatter: unknown, projection: SkillPr
 		(fields.xp_to_next ?? null) !== projection.xpToNext
 	);
 }
+
+/** True when the note holds more XP than `projection`, and that is not the XP `written` by the last copy: it is a progress the server does not have. */
+export function isCharacterAhead(frontmatter: unknown, { totalXp }: CharacterProjection, written: number | null): boolean {
+	return isXpAhead(asRecord(frontmatter).total_xp, totalXp, written);
+}
+
+/** The same for a skill. An unlock is for ever, so a note that has it is ahead of a skill still locked. */
+export function isSkillAhead(frontmatter: unknown, { unlocked, xp }: SkillProjection, written: number | null): boolean {
+	const fields = asRecord(frontmatter);
+	return (fields.unlocked === true && !unlocked) || isXpAhead(fields.xp, xp, written);
+}
+
+function isXpAhead(noted: unknown, xp: number, written: number | null): boolean {
+	const held = typeof noted === 'string' ? Number(noted) : noted;
+	return typeof held === 'number' && held > xp && held !== written;
+}

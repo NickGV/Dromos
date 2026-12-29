@@ -1,9 +1,9 @@
 import { normalizePath, type App } from 'obsidian';
-import type { CharacterNameResult, CharacterProjection, CharacterRepository, CharacterSaveResult } from '../../ports';
+import type { CharacterNameResult, CharacterProjection, CharacterRepository, ProjectionSaveResult } from '../../ports';
 import { waitForCache } from './cacheWait';
 import { characterNotePath } from './folderPath';
 import { asRecord } from './frontmatterFields';
-import { applyCharacterProjection, characterProjectionChanged } from './projections';
+import { applyCharacterProjection, characterProjectionChanged, isCharacterAhead } from './projections';
 import { frontmatterOf, onCacheChanged } from './vaultFrontmatter';
 
 /** Longest wait for Obsidian to re-read a note after Dromos saved it. */
@@ -25,12 +25,20 @@ export class VaultCharacterRepository implements CharacterRepository {
 		return { kind: 'found', name: typeof name === 'string' ? name : '' };
 	}
 
-	async saveCharacter(projection: CharacterProjection): Promise<CharacterSaveResult> {
+	async saveCharacter(projection: CharacterProjection, written: number | null): Promise<ProjectionSaveResult> {
 		const file = this.app.vault.getFileByPath(normalizePath(characterNotePath(this.vaultFolder())));
 		if (!file) return 'missing';
-		if (!characterProjectionChanged(await frontmatterOf(this.app, file), projection)) return 'unchanged';
+		const known = await frontmatterOf(this.app, file);
+		if (isCharacterAhead(known, projection, written)) return 'ahead';
+		if (!characterProjectionChanged(known, projection)) return 'unchanged';
 
-		await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => applyCharacterProjection(frontmatter, projection));
+		let ahead = false;
+		await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
+			// The cache may be older than the note.
+			ahead = isCharacterAhead(frontmatter, projection, written);
+			if (!ahead) applyCharacterProjection(frontmatter, projection);
+		});
+		if (ahead) return 'ahead';
 		await waitForCache(
 			onCacheChanged(this.app),
 			file.path,

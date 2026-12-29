@@ -100,6 +100,38 @@ describe('VaultGameCopy: the purse (H3 S14)', () => {
 		expect(entriesIn(vault)).toEqual([anime, anime]);
 	});
 
+	it.each([
+		['one more column', '| date | kind | what | gold | level | offer | note |', '| 2026-11-24 | bonus | Level 3 | 30 | 3 |  | mine |', '| 2026-11-11 | purchase | 1 cap \\| anime | -15 |  |  |  |'],
+		['its columns in another order', '| kind | date | what | gold | offer | level |', '| bonus | 2026-11-24 | Level 3 | 30 |  | 3 |', '| purchase | 2026-11-11 | 1 cap \\| anime | -15 |  |  |'],
+	])('writes in the table there is, with %s, and only once', async (_what, header, written, added) => {
+		const text = `# Purse\n\n${header}\n${header.replace(/[^|]+/g, '---')}\n${written}\n`;
+		const vault = fakeLedgerVault({ [PURSE]: text });
+
+		for (let copy = 0; copy < 3; copy += 1) await copyOf(vault).addEntries([anime, level3]);
+
+		expect(vault.text(PURSE)).toBe(`${text}${added}\n`);
+	});
+
+	it('counts the rows under a blank line that broke the table', async () => {
+		const vault = fakeLedgerVault({}, ['Dromos']);
+		await copyOf(vault).addEntries([anime, level3]);
+		const broken = (vault.text(PURSE) ?? '').replace('| 2026-11-24', '\n| 2026-11-24');
+		const again = fakeLedgerVault({ [PURSE]: broken });
+
+		await copyOf(again).addEntries([anime, level3]);
+
+		expect(again.text(PURSE)).toBe(broken);
+	});
+
+	it('does not write a row it could not read back: it would write it again each time', async () => {
+		const vault = fakeLedgerVault({ [PURSE]: newPurseNote('2026-11-11') });
+		await copyOf(vault).addEntries([{ ...anime, what: '  ' }]);
+		await copyOf(vault).addRows([row({ habiticaId: ' ' })]);
+
+		expect(vault.calls.filter((call) => call.startsWith('process'))).toEqual([]);
+		expect(rowsIn(vault, `${LEDGER}/2026-11.server.md`)).toEqual([]);
+	});
+
 	it('makes no note without entries', async () => {
 		const vault = fakeLedgerVault();
 		await copyOf(vault).addEntries([]);
