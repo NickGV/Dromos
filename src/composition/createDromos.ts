@@ -6,7 +6,6 @@ import {
 	HabiticaRewardCatalog,
 	HabiticaTagCatalog,
 	HabiticaTaskCreator,
-	HabiticaTaskStatusSource,
 	type HabiticaCredentials,
 } from '../adapters/habitica';
 import { createObsidianHttp, timedHttp } from '../adapters/http';
@@ -107,16 +106,14 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	// One note per month and device (perf-improvements S1): this device's name is made on its first write and kept in the device store.
 	const ledgerDevice = new LedgerDevice(deviceStore, currentDeviceKind, Math.random);
 	const ledger = new VaultLedgerRepository(plugin.app, notePathIn(vaultFolder, ledgerFolderPath), () => ledgerDevice.name(), () => clock.today());
-	// One campaigns sync for the session: it also brings the streaks of the areas' reading habits (ADR-017),
-	// and reads the ledger only to tell a completed to-do Habitica forgot from a deleted one (ADR-021).
+	// One campaigns sync for the session: it also brings the streaks of the areas' reading habits (ADR-017).
 	const syncCampaigns = new SyncCampaigns({
 		repository: campaignRepository,
 		areas: campaignRepository,
-		source: new HabiticaTaskStatusSource(habitica, undefined, deviceStore),
-		ledger,
+		game,
 		clock,
 		state: campaignState,
-		hasCredentials,
+		isConfigured: isServerConfigured,
 	});
 	const sendDeps = {
 		repository: campaignRepository,
@@ -124,7 +121,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 		tags: new HabiticaTagCatalog(habitica),
 		// Sent to the user's own Habitica account inside the task's notes, as a Markdown link Habitica makes clickable.
 		noteLink: (path: string) => obsidianNoteLink(createTranslator(settings.language)('link.openInObsidian'), plugin.app.vault.getName(), path),
-		// "Enviar de nuevo" replaces only an id the last sync found deleted in Habitica (ADR-021).
+		// "Enviar de nuevo" replaces only an id the server said it does not have (ADR-021).
 		deleted: (habiticaId: string) => syncCampaigns.isDeleted(habiticaId),
 	};
 	const books = new VaultBookRepository(plugin.app);

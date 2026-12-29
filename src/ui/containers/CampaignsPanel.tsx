@@ -96,10 +96,13 @@ export function CampaignsPanel({ deps, syncKey, hidden = false, home, screen }: 
 	const t = useT();
 
 	const sync = useCallback(async (): Promise<void> => {
-		const pending = deps.syncCampaigns.execute();
-		setSnapshot(deps.campaignSnapshot());
-		const synced = await pending;
-		if (mounted.current) setSnapshot(synced);
+		const show = (): void => {
+			if (mounted.current) setSnapshot(deps.campaignSnapshot());
+		};
+		const pending = deps.syncCampaigns.execute(show);
+		show();
+		await pending;
+		show();
 	}, [deps]);
 
 	useEffect(() => {
@@ -124,7 +127,7 @@ export function CampaignsPanel({ deps, syncKey, hidden = false, home, screen }: 
 			if (!mounted.current) return;
 			setMessage({ ...linkOutcomeView(outcome, t), path });
 			// Keep "Enviando…" until the list is refreshed, so the button never flashes back. Only
-			// the note changed, so re-read the vault: it spends no Habitica request.
+			// the note changed, so re-read the vault: it spends no request.
 			const reloaded = await deps.syncCampaigns.reload();
 			if (mounted.current) setSnapshot(reloaded);
 			if (mounted.current) setSending(null);
@@ -147,8 +150,8 @@ export function CampaignsPanel({ deps, syncKey, hidden = false, home, screen }: 
 			const outcome = await deps.linkExisting.execute(path, title, picked.habiticaId);
 			if (!mounted.current) return;
 			setMessage({ ...linkExistingOutcomeView(outcome, picked.title, t), path });
-			// As after a send: the note changed, so re-read the vault. The sync already holds the
-			// picked to-do's state, so the task shows it at once, with no Habitica request.
+			// As after a send: the note changed, so re-read the vault. The game already holds the
+			// picked to-do's state, so the task shows it at once, with no request.
 			const reloaded = await deps.syncCampaigns.reload();
 			if (mounted.current) setSnapshot(reloaded);
 			if (mounted.current) setSending(null);

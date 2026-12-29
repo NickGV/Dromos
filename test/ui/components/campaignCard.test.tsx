@@ -49,7 +49,7 @@ describe('a daily row: its days, its checklist and a delete in Habitica (ADR-021
 	it('chips a daily deleted in Habitica and offers "Send again" in place of "Send to Habitica"', () => {
 		const html = renderToStaticMarkup(<HabitRow row={daily({ state: 'deleted', canResend: true })} sending={false} onSend={noop} />);
 
-		expect(html).toContain('Deleted in Habitica');
+		expect(html).toContain('Deleted on your server');
 		expect(html).toContain('Send again');
 		expect(html).not.toContain('Send to Habitica');
 	});
@@ -57,12 +57,12 @@ describe('a daily row: its days, its checklist and a delete in Habitica (ADR-021
 	it('chips a deleted daily with no button when it cannot be sent again', () => {
 		const html = renderToStaticMarkup(<HabitRow row={daily({ state: 'deleted', canResend: false })} sending={false} onSend={noop} />);
 
-		expect(html).toContain('Deleted in Habitica');
+		expect(html).toContain('Deleted on your server');
 		expect(html).not.toContain('<button');
 	});
 
 	it('offers "Send again" on a task deleted in Habitica', () => {
-		const row = { title: 'Report', completed: false, chip: { label: 'Deleted in Habitica', tone: 'deleted' as const }, canSend: false, canResend: true };
+		const row = { title: 'Report', completed: false, chip: { label: 'Deleted on your server', tone: 'deleted' as const }, canSend: false, canResend: true };
 		const html = renderToStaticMarkup(<CampaignTaskRow row={row} sending={false} onSend={noop} />);
 
 		expect(html).toContain('Send again');
@@ -70,7 +70,7 @@ describe('a daily row: its days, its checklist and a delete in Habitica (ADR-021
 	});
 
 	it('says "Sending…" while it is sent again, as a first send does', () => {
-		const row = { title: 'Report', completed: false, chip: { label: 'Deleted in Habitica', tone: 'deleted' as const }, canSend: false, canResend: true };
+		const row = { title: 'Report', completed: false, chip: { label: 'Deleted on your server', tone: 'deleted' as const }, canSend: false, canResend: true };
 
 		expect(renderToStaticMarkup(<CampaignTaskRow row={row} sending onSend={noop} />)).toContain('Sending…');
 	});

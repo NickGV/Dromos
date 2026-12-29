@@ -123,7 +123,7 @@ describe('English: campaigns', () => {
 	it('words the stalled stamp data and the warning for a missing task', () => {
 		const issues = [{ campaignPath: open.path, taskTitle: 'Screen', kind: 'habitica-task-missing' as const }];
 
-		expect(campaignCardView(open, { ...ctx, issues }).warnings).toEqual(['"Screen" was not found in Habitica.']);
+		expect(campaignCardView(open, { ...ctx, issues }).warnings).toEqual(['"Screen" was not found on your server.']);
 	});
 
 	it('words the list: empty states and notices', () => {
@@ -139,8 +139,8 @@ describe('English: campaigns', () => {
 
 		expect(view(snapshot({ campaigns: null })).emptyText).toBe('Campaigns will appear after syncing.');
 		expect(view(snapshot({ campaigns: [] })).emptyText).toBe('No active campaigns.');
-		expect(view(snapshot({ status: { kind: 'not-configured' } })).notice).toBe('Connect your Habitica account to see the progress of sent tasks.');
-		expect(view(snapshot({ status: { kind: 'offline' } })).notice).toBe('Progress could not be refreshed from Habitica.');
+		expect(view(snapshot({ status: { kind: 'not-configured' } })).notice).toBe('Connect your server to see the progress of sent tasks.');
+		expect(view(snapshot({ status: { kind: 'offline' } })).notice).toBe('Progress could not be refreshed from your server.');
 	});
 });
 

@@ -125,7 +125,7 @@ describe('CampaignHomeCard (game-ui S7, folded on home by home-fit S1)', () => {
 		const issues = [{ campaignPath: kairos.path, taskTitle: 'Timer', kind: 'habitica-task-missing' as const }];
 		const view = campaignHomeCardView(campaignCardView(kairos, { ...ctx, issues }), en);
 
-		expect(html(view, true)).toContain('<p class="dromos-campaign-card-problem">1 task or habit not found in Habitica</p>');
+		expect(html(view, true)).toContain('<p class="dromos-campaign-card-problem">1 task or habit not found on your server</p>');
 	});
 });
 

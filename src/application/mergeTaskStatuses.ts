@@ -1,10 +1,10 @@
 import type { Area, Campaign, CampaignHabit } from '../domain';
-import type { TaskStatus } from '../ports';
+import type { TaskStatus } from './taskStatuses';
 
 /**
- * A linked task or habit whose Habitica task is gone; shown as a warning, never as a failure (S4).
- * `habitica-task-deleted` when Habitica confirmed it no longer has it, so it can be sent again
- * (ADR-021); `habitica-task-missing` when its id is not a Habitica id at all.
+ * A linked task or habit whose task is gone from the game; shown as a warning, never as a failure (S4).
+ * `habitica-task-deleted` when the server said it does not have it, so it can be sent again (ADR-021);
+ * `habitica-task-missing` when its id is not the id of a task at all.
  */
 export interface CampaignIssue {
 	/** The note it is declared in: a campaign, or an area for an area habit (ADR-017). */
@@ -24,7 +24,7 @@ export interface MergedAreas {
 }
 
 /**
- * Applies Habitica's answer to the tasks and habits of projects that carry a `habiticaId`.
+ * Applies the answer of the server to the tasks and habits of projects that carry a `habiticaId`.
  * A deleted or missing task stays pending and raises an issue, and a deleted or missing habit loses
  * its streak and raises one too; an id with no answer is left as it was. Research sessions and unsent tasks are never touched. Pure.
  */
@@ -69,7 +69,7 @@ function mergeHabits(path: string, habits: readonly CampaignHabit[], statuses: R
 	});
 }
 
-/** The issue a status raises: Habitica confirmed it deleted, or its id is no Habitica id; `null` for a task Habitica has. */
+/** The issue a status raises: it was deleted, or its id is not the id of a task; `null` for a task there is. */
 function issueKindOf(status: TaskStatus): CampaignIssue['kind'] | null {
 	if (status.kind === 'deleted') return 'habitica-task-deleted';
 	if (status.kind === 'missing') return 'habitica-task-missing';

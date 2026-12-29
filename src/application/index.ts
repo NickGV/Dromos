@@ -14,6 +14,7 @@ export * from './LinkTaskToCampaign';
 export * from './FinishReading';
 export * from './LoadSceneArt';
 export * from './mergeTaskStatuses';
+export * from './taskStatuses';
 export * from './LoadAvatar';
 export * from './LoadHome';
 export * from './LoadLibrary';

@@ -114,8 +114,8 @@ describe('campaignHomeCardView: the compact card of the home screen (game-ui S7)
 		];
 
 		expect(campaignHomeCardView(card, en).problem).toBeNull();
-		expect(campaignHomeCardView(campaignCardView(kairos, { ...ctx, issues: issues.slice(0, 1) }), en).problem).toBe('1 task or habit not found in Habitica');
-		expect(campaignHomeCardView(campaignCardView(kairos, { ...ctx, issues }), es).problem).toBe('2 tareas o hábitos no encontrados en Habitica');
+		expect(campaignHomeCardView(campaignCardView(kairos, { ...ctx, issues: issues.slice(0, 1) }), en).problem).toBe('1 task or habit not found on your server');
+		expect(campaignHomeCardView(campaignCardView(kairos, { ...ctx, issues }), es).problem).toBe('2 tareas o hábitos no encontrados en tu servidor');
 	});
 });
 

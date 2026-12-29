@@ -92,7 +92,7 @@ describe('ChronicleScreen (M9 S2, S3)', () => {
 	it('says in a sentence that the ledger is empty, with no charts', () => {
 		const html = renderToStaticMarkup(<ChronicleScreen view={historyView([], null, TODAY, en)} onSelectWeek={noop} onBack={noop} />);
 
-		expect(html).toContain('No deeds in the ledger yet. Complete a quest in Habitica and sync: its week will show here.');
+		expect(html).toContain('No deeds in the ledger yet. Complete a quest and sync: its week will show here.');
 		expect(html).not.toContain('dromos-weeks');
 		expect(html).not.toContain('dromos-days');
 		expect(html).toContain('data-screen-heading');

@@ -2,7 +2,6 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { HabiticaClient } from '../../../src/adapters/habitica/HabiticaClient';
 import { HabiticaGameTaskSource } from '../../../src/adapters/habitica/HabiticaGameTaskSource';
 import { HabiticaTaskSource } from '../../../src/adapters/habitica/HabiticaTaskSource';
-import { HabiticaTaskStatusSource } from '../../../src/adapters/habitica/HabiticaTaskStatusSource';
 import { isMission } from '../../../src/domain';
 import type { Clock } from '../../../src/ports/Clock';
 import { foreignStrings } from '../../fixtures/habitica/anonymize';
@@ -42,14 +41,14 @@ function tasksOf(fixture: unknown): readonly RecordedTask[] {
 	return (fixture as { data: RecordedTask[] }).data;
 }
 
-function recordedHabitica(): { client: HabiticaClient; http: FakeHttp } {
+function recordedHabitica(): { client: HabiticaClient } {
 	const http = new FakeHttp()
 		.on(URLS.tags, respond(200, { success: true, data: [] }))
 		.on(URLS.dailys, respond(200, recorded.dailys))
 		.on(URLS.todos, respond(200, recorded.todos))
 		.on(URLS.completedTodos, respond(200, recorded.completedTodos));
 	const client = new HabiticaClient(http.send, () => ({ userId: '00000000-0000-4000-8000-000000000000', apiToken: 'test-token' }));
-	return { client, http };
+	return { client };
 }
 
 function completedAt(timestamp: string): RecordedTask {
@@ -95,20 +94,5 @@ describe('recorded Habitica fixtures (issue #8)', () => {
 		expect(observations.find((task) => task.habiticaId === lateEvening.id)).toMatchObject({ kind: 'todo', completed: true, date: '2026-10-31' });
 		expect(new Set(observations.map((task) => task.priority))).toEqual(new Set([...tasksOf(recorded.todos), ...tasksOf(recorded.completedTodos)].map((task) => task.priority)));
 		expect(observations.every((task) => task.skills.length === 0)).toBe(true);
-	});
-
-	it('task statuses: answered from the two lists, with no lookup one by one', async () => {
-		const { client, http } = recordedHabitica();
-		const [open] = tasksOf(recorded.todos);
-		const done = completedAt('2026-11-01T00:36:14.831Z');
-		if (open === undefined) throw new Error('the recording has no open to-do');
-
-		const statuses = await new HabiticaTaskStatusSource(client).fetchStatuses({ todos: [open.id, done.id], dailies: [] });
-
-		// The first recorded to-do has 6 subtasks, none done; they travel with its status (missions S2).
-		expect(statuses.get(open.id)).toMatchObject({ kind: 'open', checklist: { done: 0, total: 6 } });
-		expect(statuses.get(open.id)?.kind === 'open' && statuses.get(open.id)).toHaveProperty('checklist.items.length', 6);
-		expect(statuses.get(done.id)).toEqual({ kind: 'completed', completedOn: '2026-10-31' });
-		expect(http.requests.map((request) => request.url)).toEqual([URLS.todos, URLS.completedTodos]);
 	});
 });

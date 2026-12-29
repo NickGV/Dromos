@@ -371,7 +371,7 @@ describe('LibraryRoom: a reading daily deleted in Habitica (ADR-021)', () => {
 		status: { kind: 'synced' },
 	};
 
-	it('shows its days, its items, "Borrada en Habitica" and "Enviar de nuevo"', () => {
+	it('shows its days, its items, "Borrada en tu servidor" and "Enviar de nuevo"', () => {
 		const html = renderToStaticMarkup(
 			<I18nProvider t={es}>
 				<LibraryRoom view={libraryRoomView(LIBRARY, TODAY, es)} habits={libraryHabitsView(deleted, es)} onOpenShelf={noop} onOpenCard={noop} />
@@ -379,7 +379,7 @@ describe('LibraryRoom: a reading daily deleted in Habitica (ADR-021)', () => {
 		);
 
 		expect(html).toContain('<span class="dromos-habit-meta"><span>lun · mié · vie</span><span>1 ítem</span></span>');
-		expect(html).toContain('Borrada en Habitica');
+		expect(html).toContain('Borrada en tu servidor');
 		expect(html).toContain('Enviar de nuevo');
 	});
 

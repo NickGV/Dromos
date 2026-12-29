@@ -79,7 +79,7 @@ describe('campaignCardView: projects', () => {
 		const withIssue = campaignCardView(kairos, { ...ctx, issues });
 
 		expect(withIssue.tasks.find((row) => row.title === 'Time screen')?.state).toBe('missing');
-		expect(withIssue.warnings).toEqual(['"Time screen" no se encontró en Habitica.']);
+		expect(withIssue.warnings).toEqual(['"Time screen" no se encontró en tu servidor.']);
 	});
 
 	it('ignores issues of other campaigns', () => {
@@ -178,7 +178,7 @@ describe('campaignCardView: habits (S8)', () => {
 		const card = campaignCardView(salto, { ...ctx, issues });
 
 		expect(card.habits[3]).toMatchObject({ title: 'Perdido', state: 'missing', canSend: false, progress: { done: 0, total: 21, percent: 0 } });
-		expect(card.warnings).toEqual(['"Perdido" no se encontró en Habitica.']);
+		expect(card.warnings).toEqual(['"Perdido" no se encontró en tu servidor.']);
 	});
 
 	it('shows only the target of a linked habit whose streak Habitica has not told yet', () => {
@@ -365,11 +365,11 @@ describe('campaignListView', () => {
 	});
 
 	it('tells why the progress may be old or missing', () => {
-		expect(view(snapshot({ status: { kind: 'not-configured' } })).notice).toBe('Conecta tu cuenta de Habitica para ver el progreso de las tareas enviadas.');
+		expect(view(snapshot({ status: { kind: 'not-configured' } })).notice).toBe('Conecta tu servidor para ver el progreso de las tareas enviadas.');
 		for (const kind of ['offline', 'unauthorized', 'error'] as const) {
-			expect(view(snapshot({ status: { kind } })).notice).toBe('No se pudo actualizar el progreso desde Habitica.');
+			expect(view(snapshot({ status: { kind } })).notice).toBe('No se pudo actualizar el progreso desde tu servidor.');
 		}
-		expect(view(snapshot({ status: { kind: 'rate-limited', retryAfterSeconds: 5 } })).notice).toBe('No se pudo actualizar el progreso desde Habitica.');
+		expect(view(snapshot({ status: { kind: 'rate-limited', retryAfterSeconds: 5 } })).notice).toBe('No se pudo actualizar el progreso desde tu servidor.');
 	});
 
 	it('has an empty state before the first sync and when nothing is active', () => {
@@ -436,11 +436,11 @@ describe('campaignCardView: what Habitica confirmed deleted (ADR-021, S3)', () =
 
 	it('warns that it was deleted, and keeps the old words for what was not found', () => {
 		expect(campaignCardView(salto, { ...ctx, issues }).warnings).toEqual([
-			'"Informe" se borró en Habitica.',
-			'"Caminar" se borró en Habitica.',
-			'"Perdida" no se encontró en Habitica.',
-			'"Mal id" no se encontró en Habitica.',
+			'"Informe" se borró en tu servidor.',
+			'"Caminar" se borró en tu servidor.',
+			'"Perdida" no se encontró en tu servidor.',
+			'"Mal id" no se encontró en tu servidor.',
 		]);
-		expect(campaignCardView(salto, { ...ctx, issues, t: createTranslator('en') }).warnings[0]).toBe('"Informe" was deleted in Habitica.');
+		expect(campaignCardView(salto, { ...ctx, issues, t: createTranslator('en') }).warnings[0]).toBe('"Informe" was deleted on your server.');
 	});
 });

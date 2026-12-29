@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mergeAreaStatuses, mergeTaskStatuses } from '../../src/application/mergeTaskStatuses';
-import type { TaskStatus } from '../../src/ports/TaskStatusSource';
+import type { TaskStatus } from '../../src/application/taskStatuses';
 import { area, campaign, habit, phase, task } from '../domain/campaign/campaignFixtures';
 
 const statuses = (entries: Record<string, TaskStatus>): Map<string, TaskStatus> => new Map(Object.entries(entries));

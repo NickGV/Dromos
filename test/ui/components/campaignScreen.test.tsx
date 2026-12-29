@@ -197,7 +197,7 @@ describe('CampaignScreen (game-ui S8)', () => {
 		);
 
 		expect(html).toMatch(/<p class="dromos-campaign-message is-success" role="status" aria-live="polite">Task sent to Habitica.<\/p>/);
-		expect(html).toContain('<p class="dromos-campaign-warning" role="status">&quot;Timer&quot; was not found in Habitica.</p>');
+		expect(html).toContain('<p class="dromos-campaign-warning" role="status">&quot;Timer&quot; was not found on your server.</p>');
 	});
 
 	it('keeps the empty state and the notice', () => {
@@ -208,7 +208,7 @@ describe('CampaignScreen (game-ui S8)', () => {
 
 		expect(empty).toContain('No active campaigns.');
 		expect(empty).not.toContain('dromos-campaign-tabs');
-		expect(notConfigured).toContain('<p class="dromos-campaign-notice">Connect your Habitica account to see the progress of sent tasks.</p>');
+		expect(notConfigured).toContain('<p class="dromos-campaign-notice">Connect your server to see the progress of sent tasks.</p>');
 		expect(notConfigured).not.toContain('dromos-send-button');
 	});
 });
@@ -351,9 +351,9 @@ describe('CampaignScreen: what Habitica confirmed deleted (ADR-021, S3)', () => 
 			<CampaignScreen view={deleted} sending={null} message={null} onSelect={noop} onOpenNote={noop} onSend={noop} onSendHabit={noop} />,
 		);
 
-		expect(html.match(/Deleted in Habitica/g)).toHaveLength(2);
+		expect(html.match(/Deleted on your server/g)).toHaveLength(2);
 		expect(html.match(/Send again/g)).toHaveLength(2);
-		expect(html).toContain('&quot;Timer&quot; was deleted in Habitica.');
+		expect(html).toContain('&quot;Timer&quot; was deleted on your server.');
 	});
 
 	it('sends again what was deleted and sends for the first time what was never sent, each by its title', () => {

@@ -35,10 +35,10 @@ describe('historyView: the screen (M9 S2, S3)', () => {
 				kind: 'empty',
 				title: 'Chronicle',
 				back: { label: 'Path', ariaLabel: 'Back to the path' },
-				text: 'No deeds in the ledger yet. Complete a quest in Habitica and sync: its week will show here.',
+				text: 'No deeds in the ledger yet. Complete a quest and sync: its week will show here.',
 			});
 		}
-		expect(historyView([], null, TODAY, es)).toMatchObject({ text: 'Todavía no hay logros en el registro. Completa una quest en Habitica y sincroniza: su semana aparecerá aquí.' });
+		expect(historyView([], null, TODAY, es)).toMatchObject({ text: 'Todavía no hay logros en el registro. Completa una quest y sincroniza: su semana aparecerá aquí.' });
 	});
 });
 

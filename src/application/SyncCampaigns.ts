@@ -1,176 +1,127 @@
-import { isReadingHabit, standingCompletionDate, type Area, type Campaign, type LedgerRow } from '../domain';
-import type { AreaRepository, CampaignRepository, Clock, LedgerRepository, TaskStatus, TaskStatusSource } from '../ports';
+import { isReadingHabit, type Area, type Campaign } from '../domain';
+import { isTaskId, type AreaRepository, type CampaignRepository, type Clock, type ServerTask } from '../ports';
 import type { CampaignLists, CampaignSnapshot, CampaignState, OpenTodo } from './CampaignState';
 import { mergeAreaStatuses, mergeTaskStatuses } from './mergeTaskStatuses';
-import type { PendingOrFailedStatus } from './QuestState';
+import type { ServedGame } from './ServedGame';
 import { statusForFailure } from './statusForFailure';
+import { taskIdOf, taskStatuses } from './taskStatuses';
 
 export interface SyncCampaignsDeps {
-	readonly repository: CampaignRepository;
+	readonly repository: Pick<CampaignRepository, 'listActive'>;
 	/** The areas (ADR-017): their reading habits are synced with the campaigns. */
 	readonly areas: Pick<AreaRepository, 'listAreas'>;
-	readonly source: TaskStatusSource;
-	/**
-	 * The ledger, read only when Habitica no longer has a linked to-do: a to-do whose completion
-	 * stands there was completed, never deleted (ADR-021).
-	 */
-	readonly ledger: Pick<LedgerRepository, 'readAll'>;
+	readonly game: Pick<ServedGame, 'last' | 'tasks' | 'lastTasks'>;
 	readonly clock: Clock;
 	readonly state: CampaignState;
-	/** True when both the Habitica user ID and token are set. */
-	readonly hasCredentials: () => boolean;
+	/** True when the address, the user and the key of the server are set. */
+	readonly isConfigured: () => boolean;
+}
+
+interface Vault {
+	readonly campaigns: readonly Campaign[];
+	readonly areas: readonly Area[];
 }
 
 /**
- * Reads the active campaigns and the areas from the vault and asks Habitica, in one request, for
- * the status of the campaigns' linked tasks and habits and of the areas' linked reading habits
- * (ADR-017: a habit whose skills, its own or else its area's, include `lector`). The vault is read on every run, so a hand edit shows up; Habitica's answers are
- * remembered for the session, so a failed sync keeps the last known progress (D3). A to-do Habitica
- * no longer has is deleted only when the ledger shows no standing completion; an id with no answer
- * keeps its last known state and is never taken for deleted (ADR-021). While a project task has no
- * `habitica_id`, the same request lists the open to-dos it can be linked to (link-existing-todo S5).
- * Never rejects.
+ * Reads the active campaigns and the areas from the vault and asks the server about the tasks they link (H3 S9):
+ * the tasks and habits of the campaigns, and the reading habits of the areas (ADR-017: a habit whose skills, its
+ * own or else its area's, include `lector`). The vault is read on every run, so a hand edit shows up. What this
+ * device last heard of those tasks shows first, and stays when the server does not answer. Never rejects.
  */
 export class SyncCampaigns {
 	private inFlight: Promise<CampaignSnapshot> | null = null;
-	private readonly known = new Map<string, TaskStatus>();
-	private openTodoList: readonly OpenTodo[] | null = null;
 
 	constructor(private readonly deps: SyncCampaignsDeps) {}
 
 	/**
-	 * The open to-dos of the last sync that listed them, in Habitica's order, the linked ones too; `null`
-	 * before any. A failed sync keeps the last list, as it keeps the last known progress.
+	 * The open to-dos of the last game this device heard of, in the order of the server, the linked ones too: what a
+	 * campaign task can be linked to (link-existing-todo S5). `null` before any.
 	 */
 	openTodos(): readonly OpenTodo[] | null {
-		return this.openTodoList;
+		const last = this.deps.game.last();
+		return last && last.state.tasks.flatMap((task) => (task.kind === 'todo' && task.doneOn === null ? [{ habiticaId: task.id, title: task.title }] : []));
+	}
+
+	/** True when the last thing the server said about `habiticaId` is that it does not have it: the only id "Send again" may replace (ADR-021). */
+	isDeleted(habiticaId: string): boolean {
+		return taskStatuses([habiticaId], this.deps.game.lastTasks()).get(habiticaId)?.kind === 'deleted';
 	}
 
 	/**
-	 * True when Habitica's last answer about `habiticaId` was that it no longer has it, and, for a
-	 * to-do, the ledger showed no completion: the only id "Enviar de nuevo" may replace (ADR-021).
+	 * Runs one sync, or returns the one already running. The state reads `syncing` as soon as this returns.
+	 * `onRemembered` runs once the state holds the notes with what this device knew, before the server answers.
 	 */
-	isDeleted(habiticaId: string): boolean {
-		return this.known.get(habiticaId)?.kind === 'deleted';
-	}
-
-	/** Runs one sync, or returns the one already running. The state reads `syncing` as soon as this returns. */
-	execute(): Promise<CampaignSnapshot> {
-		this.inFlight ??= this.run().finally(() => {
-			this.inFlight = null;
-		});
+	execute(onRemembered: () => void = () => undefined): Promise<CampaignSnapshot> {
+		if (this.inFlight === null) {
+			this.deps.state.setStatus({ kind: 'syncing' });
+			this.inFlight = this.run(onRemembered).finally(() => {
+				this.inFlight = null;
+			});
+		}
 		return this.inFlight;
 	}
 
 	/**
-	 * Re-reads the vault only, with no Habitica request: the progress already known is kept
-	 * and the status stays as it was. For after a change Dromos itself made to a note. Joins
-	 * a sync that is already running. Never rejects.
+	 * Re-reads the vault only, with no request: the progress already known is kept and the status stays as it was.
+	 * For after a change Dromos itself made to a note. Joins a sync that is already running. Never rejects.
 	 */
 	async reload(): Promise<CampaignSnapshot> {
 		if (this.inFlight) return this.inFlight;
-		const { state } = this.deps;
+		const { state, game } = this.deps;
 		try {
-			const [campaigns, areas] = await this.readVault();
-			state.recordVault(this.merged(campaigns, areas));
+			state.recordVault(merged(await this.readVault(), game.lastTasks()));
 		} catch {
 			state.setStatus({ kind: 'error' });
 		}
 		return state.snapshot();
 	}
 
-	private async run(): Promise<CampaignSnapshot> {
-		const { source, clock, state, hasCredentials } = this.deps;
-		state.setStatus({ kind: 'syncing' });
-
-		let campaigns: readonly Campaign[];
-		let areas: readonly Area[];
+	private async run(onRemembered: () => void): Promise<CampaignSnapshot> {
+		const { game, state, isConfigured } = this.deps;
+		let vault: Vault;
 		try {
-			[campaigns, areas] = await this.readVault();
+			vault = await this.readVault();
 		} catch {
 			state.setStatus({ kind: 'error' });
 			return state.snapshot();
 		}
-
-		let failure: PendingOrFailedStatus | null = null;
-		const projects = campaigns.filter((campaign) => campaign.kind === 'project');
-		const todos = linkedIds(projects.flatMap((campaign) => campaign.tasks));
-		const dailies = linkedIds([...projects.flatMap((campaign) => campaign.habits), ...areas.flatMap((area) => area.habits.filter((habit) => isReadingHabit(habit, area)))]);
-		const listOpenTodos = projects.some((campaign) => campaign.tasks.some((task) => task.habiticaId === null));
-		if (!hasCredentials()) {
-			failure = { kind: 'not-configured' };
-		} else if (todos.length + dailies.length > 0 || listOpenTodos) {
-			// With linked to-dos the list comes from the read they need anyway; without them it is read
-			// on its own afterwards, so its failure only leaves the last list (link-existing-todo S5).
-			const together = listOpenTodos && todos.length > 0;
-			try {
-				if (todos.length + dailies.length > 0) {
-					const answers = await this.settled(await source.fetchStatuses(together ? { todos, dailies, openTodos: true } : { todos, dailies }), todos);
-					for (const [id, status] of answers) this.known.set(id, status);
-					if (together) this.openTodoList = openTodosOf(answers);
-				}
-			} catch (error) {
-				failure = statusForFailure(error);
-			}
-			if (listOpenTodos && !together && failure === null) {
-				try {
-					const answers = await source.fetchStatuses({ todos: [], dailies: [], openTodos: true });
-					for (const [id, status] of answers) this.known.set(id, status);
-					this.openTodoList = openTodosOf(answers);
-				} catch {
-					// Keeps the last list; nothing else depended on this read.
-				}
-			}
-		}
-
-		const merged = this.merged(campaigns, areas);
-		if (failure) state.recordPartial(merged, failure);
-		else state.recordSuccess(merged, clock.now());
+		state.restore(merged(vault, game.lastTasks()), game.last()?.readAt ?? null);
+		onRemembered();
+		if (isConfigured()) await this.ask(vault);
+		else state.setStatus({ kind: 'not-configured' });
 		return state.snapshot();
 	}
 
-	/**
-	 * Habitica's answers with each to-do it no longer has checked against the ledger (ADR-021): one
-	 * whose completion stands there is completed on that day, since Habitica forgets completed to-dos
-	 * too; one with none is deleted. While the ledger cannot be read, those to-dos stay unanswered,
-	 * so they keep their last known state. The ledger is read only when some to-do needs it.
-	 */
-	private async settled(answers: ReadonlyMap<string, TaskStatus>, todos: readonly string[]): Promise<ReadonlyMap<string, TaskStatus>> {
-		const gone = todos.filter((id) => answers.get(id)?.kind === 'deleted');
-		if (gone.length === 0) return answers;
-		const settled = new Map(answers);
-		let rows: readonly LedgerRow[];
+	private async ask(vault: Vault): Promise<void> {
+		const { game, clock, state } = this.deps;
 		try {
-			rows = (await this.deps.ledger.readAll()).rows;
-		} catch {
-			for (const id of gone) settled.delete(id);
-			return settled;
+			const tasks = await game.tasks(linkedIds(vault).filter(isTaskId).map(taskIdOf));
+			state.recordSuccess(merged(vault, tasks), clock.now());
+		} catch (error) {
+			// The server may have answered a part of it.
+			state.recordPartial(merged(vault, game.lastTasks()), statusForFailure(error));
 		}
-		for (const id of gone) {
-			const completedOn = standingCompletionDate(rows, id);
-			if (completedOn !== null) settled.set(id, { kind: 'completed', completedOn });
-		}
-		return settled;
 	}
 
-	private readVault(): Promise<[readonly Campaign[], readonly Area[]]> {
-		return Promise.all([this.deps.repository.listActive(), this.deps.areas.listAreas()]);
-	}
-
-	/** The lists with Habitica's last known answers applied: the campaigns' issues first, then the areas'. */
-	private merged(campaigns: readonly Campaign[], areas: readonly Area[]): CampaignLists {
-		const fromCampaigns = mergeTaskStatuses(campaigns, this.known);
-		const fromAreas = mergeAreaStatuses(areas, this.known);
-		return { campaigns: fromCampaigns.campaigns, areas: fromAreas.areas, issues: [...fromCampaigns.issues, ...fromAreas.issues] };
+	private async readVault(): Promise<Vault> {
+		const [campaigns, areas] = await Promise.all([this.deps.repository.listActive(), this.deps.areas.listAreas()]);
+		return { campaigns, areas };
 	}
 }
 
-/** The open to-dos of an answer that listed them, in its order: the ones with a title. */
-function openTodosOf(answers: ReadonlyMap<string, TaskStatus>): OpenTodo[] {
-	return [...answers].flatMap(([habiticaId, status]) => (status.kind === 'open' && status.title !== undefined ? [{ habiticaId, title: status.title }] : []));
+/** The ids of the tasks and habits of the projects, and of the reading habits of the areas, as the notes write them. */
+function linkedIds({ campaigns, areas }: Vault): string[] {
+	const items = [
+		...campaigns.filter(({ kind }) => kind === 'project').flatMap(({ tasks, habits }) => [...tasks, ...habits]),
+		...areas.flatMap((area) => area.habits.filter((habit) => isReadingHabit(habit, area))),
+	];
+	return items.flatMap(({ habiticaId }) => (habiticaId ? [habiticaId] : []));
 }
 
-/** The Habitica ids of the linked items, in order. */
-function linkedIds(items: readonly { readonly habiticaId: string | null }[]): string[] {
-	return items.flatMap((item) => (item.habiticaId ? [item.habiticaId] : []));
+/** The lists with what `tasks` says of the tasks they link: the campaigns' issues first, then the areas'. */
+function merged(vault: Vault, tasks: ReadonlyMap<string, ServerTask | null>): CampaignLists {
+	const statuses = taskStatuses(linkedIds(vault), tasks);
+	const { campaigns, issues } = mergeTaskStatuses(vault.campaigns, statuses);
+	const { areas, issues: areaIssues } = mergeAreaStatuses(vault.areas, statuses);
+	return { campaigns, areas, issues: [...issues, ...areaIssues] };
 }

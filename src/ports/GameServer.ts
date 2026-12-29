@@ -10,6 +10,13 @@ export const RANGE_MAX_DAYS = 366;
 /** How many tasks one request can ask for. */
 export const TASKS_MAX_IDS = 100;
 
+const TASK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Whether the server takes `id` for the id of a task. One it does not take spoils the whole question. */
+export function isTaskId(id: string): boolean {
+	return TASK_ID.test(id);
+}
+
 /** The key Dromos sends, as the server knows it. */
 export interface ServerKey {
 	/** The name it was created with, such as the device it is for. Never the key itself. */
