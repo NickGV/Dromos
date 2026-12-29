@@ -1,0 +1,51 @@
+# M14 H6: rehearsal and cutover
+
+Objective: move the game from Habitica to `dromos-api` in one day, after having done it once with a user of rehearsal. Master document: `odd/tasks/m14-own-backend.md`, specs S20, S25 and S26.
+Delivery: nothing here is done without Nick: pushing, the production deploy, any device and any credential are his, one by one. Vault notes are written by Esdras, when Nick asks there.
+
+## Specs
+
+Quoted text is Nick's or an accepted decision of the master document. What says (assumption) was decided here and can be changed.
+
+- **S1 One day.** "Se trabaja en la rama `develop` de Dromos, Kairos y Cheshbon, y el cambio se hace en un solo día". The three applications change the same day; none talks to Habitica after it.
+- **S2 Rehearsed.** The same import, with the real account, is first written for a user that is not Nick's, and played with a vault that is not the real one.
+- **S3 The same game.** "After importing, the level and the XP per skill that the server computes equal what `Character.md` shows that day." The gold is the one of Habitica, rounded down. The number of open to-dos and dailies is the one Habitica shows.
+- **S4 The way back.** For 14 days the Habitica account is not touched, and the notes of before the server are not written.
+  - Dromos goes back by installing the last 1.x. What was done on the server since the cutover is not in Habitica.
+  - Kairos does not go back: its database moves to version 20, and an older Kairos cannot open it. If the server fails, no time can be bought and the blocks stay; the scores wait in the queue.
+- **S5 A copy that is proven.** No real data is written in production before the daily backup has run once in green, and its passphrase is kept outside GitHub.
+- **S6 The importer is Nick's.** Only Nick runs it, with his credentials of Habitica in his own terminal.
+
+## Before the day
+
+| Task | Who | What | Status |
+|---|---|---|---|
+| T6.1 | Nick | See what the import would do with the real account, without writing (commands in `README.md` of `dromos-api`, "Importing from Habitica") | pending |
+| T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | pending |
+| T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated without losing its data | pending |
+| T6.4 | with Nick | The rehearsal, below | pending, after T6.1 and T6.2 |
+| T6.5 | with Nick | The cutover, below | pending, after T6.3 and T6.4, and after Dromos 1.0.0 closes M13 (assumption: 2.0.0 comes after it) |
+
+## The rehearsal
+
+1. Create a user for it, and import into it with `--write`.
+2. Compare level, XP per skill, gold, and the count of open to-dos and dailies (S3).
+3. Install the plugin of `develop` in a copy of the vault, never in the real one, and connect it. Complete and undo a quest, with and without a connection; buy; add and delete a reward; turn on the copy in the vault and look at the notes it writes, which no test has played on a real device.
+4. Do the same on a phone, with the copy of the vault.
+5. Connect an agent to `/mcp` with its own key, and create and complete a task.
+6. Revoke the keys of the rehearsal. Its user stays apart and is never the one of the cutover.
+
+## The day
+
+1. **Close what is open.** Kairos: no purchase waiting for an answer, and a backup made from the application. Dromos 1.x: open it on the 4 devices, sync, and let the vault finish syncing.
+2. **Import.** Create Nick's user in production; run the import without writing; solve every problem; run it with `--write`.
+3. **Compare** as in the rehearsal. If something differs, stop here: nothing has changed for any application.
+4. **Keys.** One for each device and application, with the permissions it needs: `read`, `play` and `edit` for Dromos, Kairos and Esdras; none has `admin`.
+5. **Dromos.** `develop` into `main`, the tag `2.0.0`, BRAT on the 4 devices, and the account in the settings. The copy in the vault is turned on in one of them.
+6. **Kairos.** Its version goes up, it is installed over the one of today, never uninstalling, and the account is saved at once: the variant on the phone is the debug one, and until it has an account its purchases go to a fake that gives time for no gold. The first score and the first purchase are looked at in the purse.
+7. **Esdras.** The MCP configuration and the `study-research` skill, written by Esdras.
+8. **From here** nothing is played in Habitica. The daily backup is looked at every day for 14 days; then H7.
+
+## Log
+
+- **L1 (2026-12-29), written.** Gathered from the master document, the operating guide of `dromos-api`, `HANDOFF.md` of Kairos and what H3, H4 and H5 left for this milestone. Nothing of it has been done.
