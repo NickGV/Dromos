@@ -17,8 +17,8 @@ export interface ShopSnapshot {
 	readonly offers: readonly Offer[];
 	/** The rows of `Shop.md` that could not be read. */
 	readonly offersUnreadable: readonly UnreadableNoteRow[];
-	/** The last purchases of the last year, newest first (M10 S4). */
-	readonly purchases: readonly PurseEntry[];
+	/** The last purchases of the last year, newest first (M10 S4); `null` when this device has never known them. */
+	readonly purchases: readonly PurseEntry[] | null;
 }
 
 /** How many purchases the Shop lists. */
@@ -72,7 +72,7 @@ export class LoadShop {
 			rewards: state && state.rewards.map(({ id, name, notes, price }) => ({ id, name, notes: notes === '' ? null : notes, price })),
 			offers: openOffers(offers, new Set(purse?.offersBought), this.deps.clock.today()),
 			offersUnreadable: unreadable,
-			purchases: lastPurchases(purchasesOf(purse), SHOP_PURCHASES),
+			purchases: purse && lastPurchases(purchasesOf(purse), SHOP_PURCHASES),
 		};
 	}
 
@@ -85,6 +85,6 @@ export class LoadShop {
 	}
 }
 
-function purchasesOf(purse: ServerPurse | null): PurseEntry[] {
-	return (purse?.entries ?? []).flatMap(({ day, kind, what, gold, offer }) => (kind === 'purchase' ? [{ date: day, kind, what, gold, level: null, offer }] : []));
+function purchasesOf(purse: ServerPurse): PurseEntry[] {
+	return purse.entries.flatMap(({ day, kind, what, gold, offer }) => (kind === 'purchase' ? [{ date: day, kind, what, gold, level: null, offer }] : []));
 }

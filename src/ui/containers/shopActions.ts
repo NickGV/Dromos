@@ -43,7 +43,7 @@ export function shopAfter(shop: ShopSnapshot, outcome: PurchaseOutcome): ShopSna
 	switch (outcome.kind) {
 		case 'bought': {
 			const { entry, gold } = outcome;
-			return { ...shop, gold, purchases: [entry, ...shop.purchases].slice(0, SHOP_PURCHASES), offers: shop.offers.filter(({ id }) => id !== entry.offer) };
+			return { ...shop, gold, purchases: [entry, ...(shop.purchases ?? [])].slice(0, SHOP_PURCHASES), offers: shop.offers.filter(({ id }) => id !== entry.offer) };
 		}
 		case 'too-dear':
 			return { ...shop, gold: outcome.gold };

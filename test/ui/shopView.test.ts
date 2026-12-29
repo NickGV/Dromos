@@ -13,7 +13,7 @@ const ROW = { date: '2026-11-11', kind: 'purchase', what: 'Coffee out', gold: -2
 
 const ready = (gold: number, rewards = [COFFEE, BOOK]): ShopSnapshot => ({ status: { kind: 'ready' }, gold, rewards, purchases: [], offers: [], offersUnreadable: [] });
 /** What a device that has never heard from the server shows. */
-const unknown = (status: ShopSnapshot['status']): ShopSnapshot => ({ status, gold: null, rewards: null, purchases: [], offers: [], offersUnreadable: [] });
+const unknown = (status: ShopSnapshot['status']): ShopSnapshot => ({ status, gold: null, rewards: null, purchases: null, offers: [], offersUnreadable: [] });
 
 describe('shopView: the gold (M10 S1, S4)', () => {
 	it('shows the gold as a whole number, named in words for screen readers', () => {
@@ -161,6 +161,11 @@ describe('shopView: the last purchases (M10 S3, S4)', () => {
 		expect(shopView({ ...unknown({ kind: 'offline' }), purchases }, null, en).purchases?.rows).toHaveLength(2);
 		expect(shopView(ready(10), null, en).purchases).toMatchObject({ rows: [], empty: 'Nothing bought yet.' });
 		expect(shopView(ready(10), null, es).purchases).toMatchObject({ title: 'Últimas compras', empty: 'Aún no has comprado nada.' });
+	});
+
+	it('does not say there are none on a device that has never known them', () => {
+		expect(shopView(unknown({ kind: 'offline' }), null, en).purchases).toMatchObject({ rows: [], empty: 'Your purchases will show here once your server answers.' });
+		expect(shopView(unknown({ kind: 'offline' }), null, es).purchases).toMatchObject({ empty: 'Tus compras aparecerán aquí cuando tu servidor responda.' });
 	});
 
 	it('has nothing to show while the shop is read', () => {

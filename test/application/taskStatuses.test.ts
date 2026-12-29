@@ -13,7 +13,7 @@ describe('taskStatuses: what the server says of a linked task (H3 S9)', () => {
 		['a to-do done', aServerTodo(ID, { doneOn: '2026-10-30' }), { kind: 'completed', completedOn: '2026-10-30' }],
 		['a daily', aServerDaily(ID, { streak: 12 }), { kind: 'daily', streak: 12 }],
 		['a task deleted', aServerTodo(ID, { deletedOn: '2026-11-02' }), { kind: 'deleted' }],
-		['a to-do done and then deleted', aServerTodo(ID, { doneOn: '2026-10-30', deletedOn: '2026-11-02' }), { kind: 'deleted' }],
+		['a to-do done and then deleted, which was done all the same (ADR-021)', aServerTodo(ID, { doneOn: '2026-10-30', deletedOn: '2026-11-02' }), { kind: 'completed', completedOn: '2026-10-30' }],
 		['a task the server does not have', null, { kind: 'deleted' }],
 		['a habit, which is never done', HABIT, { kind: 'open' }],
 	] as const)('reads %s', (_name, task, status) => {

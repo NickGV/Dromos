@@ -141,7 +141,8 @@ export class ServedGame {
 	}
 
 	private keep(owner: string, part: Partial<Pick<RememberedGame, 'ledger' | 'purse' | 'linked'>>): void {
-		const game = this.deps.memory.recall(owner);
+		// After a change of account, the answer may be of the new one.
+		const game = this.deps.account() === owner ? this.deps.memory.recall(owner) : null;
 		if (game) this.deps.memory.remember(owner, { ...game, ...part });
 	}
 }

@@ -8,7 +8,7 @@ export type TaskStatus =
 	| { readonly kind: 'completed'; readonly completedOn: string; readonly checklist?: Checklist }
 	/** The one a campaign habit builds: its current streak, which one missed day sends back to zero. */
 	| { readonly kind: 'daily'; readonly streak: number }
-	/** It was deleted, or the server never had it. */
+	/** It was deleted without being done, or the server never had it. */
 	| { readonly kind: 'deleted' }
 	/** Its id is not the id of a task, so it is never asked for. */
 	| { readonly kind: 'missing' };
@@ -30,12 +30,15 @@ export function taskIdOf(id: string): string {
 }
 
 function statusOf(task: ServerTask | null): TaskStatus {
-	if (task === null || task.deletedOn !== null) return { kind: 'deleted' };
+	if (task === null) return { kind: 'deleted' };
+	// A to-do that was done stays done, whatever happens to it later: sending it again would pay it twice (ADR-021).
+	if (task.kind === 'todo' && task.doneOn !== null) return { kind: 'completed', completedOn: task.doneOn, ...checklistOf(task.checklist) };
+	if (task.deletedOn !== null) return { kind: 'deleted' };
 	switch (task.kind) {
 		case 'daily':
 			return { kind: 'daily', streak: task.streak };
 		case 'todo':
-			return task.doneOn === null ? { kind: 'open', ...checklistOf(task.checklist) } : { kind: 'completed', completedOn: task.doneOn, ...checklistOf(task.checklist) };
+			return { kind: 'open', ...checklistOf(task.checklist) };
 		case 'habit':
 			return { kind: 'open' };
 	}

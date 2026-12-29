@@ -124,7 +124,7 @@ describe('shopAfter: the shop once a purchase settles (M10 S1-S3)', () => {
 		const after = shopAfter({ ...shop, purchases: before }, { kind: 'bought', item: COFFEE, gold: 104, entry: row('Coffee out', -20) });
 
 		expect(after.offers).toEqual([BOOK_WEEK]);
-		expect(after.purchases.map(({ what }) => what)).toEqual(['Coffee out', 'a', 'b', 'c', 'd']);
+		expect(after.purchases?.map(({ what }) => what)).toEqual(['Coffee out', 'a', 'b', 'c', 'd']);
 	});
 
 	it('shows the gold a refusal read, and changes nothing after any other outcome', () => {

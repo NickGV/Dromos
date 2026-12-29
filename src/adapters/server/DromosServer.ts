@@ -1,4 +1,4 @@
-import { GameServerError, SERVER_PERMISSIONS, type GameServer, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../ports';
+import { GameServerError, SERVER_PERMISSIONS, type GameServer, type GameServerFailure, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../ports';
 import { listFrom, recordFrom, textFrom } from './answers';
 import { goldMovedFrom, ledgerFrom, purseFrom, stateFrom, tasksFrom } from './gameAnswers';
 import type { ServerClient } from './ServerClient';
@@ -48,7 +48,7 @@ export class DromosServer implements GameServer {
 	}
 
 	createTask({ checklist, ...task }: NewServerTask): Promise<void> {
-		return this.post('/tasks', { ...task, checklist: checklist.map((title) => ({ title })) }, () => undefined);
+		return this.post('/tasks', { ...task, checklist: checklist.map((title) => ({ title })) }, (json) => void textFrom(recordFrom(json).id));
 	}
 
 	buy(purchase: ServerPurchase): Promise<ServerGoldMoved> {
@@ -62,15 +62,22 @@ export class DromosServer implements GameServer {
 		try {
 			return await send();
 		} catch (error) {
-			if (error instanceof GameServerError && (error.kind === 'offline' || error.kind === 'unavailable')) return send();
-			throw error;
+			if (!isOneOf(error, 'offline', 'unavailable')) throw error;
+			return send().catch((second: unknown) => {
+				// Turned away at the door: that says nothing about the first one, which may have been done.
+				throw isOneOf(second, 'rate-limited', 'unauthorized') ? error : second;
+			});
 		}
 	}
 
-	/** What the write leaves is read in the next state, so its answer is not. */
+	/** What the write leaves is read in the next state; here it is enough that the server answered. */
 	private put(path: string, body: unknown): Promise<void> {
-		return this.client.write('PUT', path, () => undefined, { key: this.newKey(), body });
+		return this.client.write('PUT', path, (json) => void recordFrom(json), { key: this.newKey(), body });
 	}
+}
+
+function isOneOf(error: unknown, ...kinds: readonly GameServerFailure[]): boolean {
+	return error instanceof GameServerError && kinds.includes(error.kind);
 }
 
 /** The rules named as in `Rules.md`, which is how the server takes them. */

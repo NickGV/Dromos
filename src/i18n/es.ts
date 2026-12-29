@@ -561,6 +561,7 @@ export const es = {
 	'shop.tooDear': '{name} cuesta {price} y tienes {gold}. No se compró nada.',
 	'shop.purchases.title': 'Últimas compras',
 	'shop.purchases.empty': 'Aún no has comprado nada.',
+	'shop.purchases.unknown': 'Tus compras aparecerán aquí cuando tu servidor responda.',
 	'shop.spent.one': '1 moneda de oro gastada',
 	'shop.spent.other': '{count} monedas de oro gastadas',
 	'shop.unreadable.one': 'No se pudo leer 1 fila de {path} (línea {lines}).',

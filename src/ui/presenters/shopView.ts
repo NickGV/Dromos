@@ -150,8 +150,10 @@ function offersView(shop: ShopSnapshot, gold: number | null, busy: string | null
 }
 
 function purchasesView(shop: ShopSnapshot, t: Translator): PurchasesView {
+	const title = t('shop.purchases.title');
+	if (shop.purchases === null) return { title, rows: [], empty: t('shop.purchases.unknown') };
 	return {
-		title: t('shop.purchases.title'),
+		title,
 		rows: shop.purchases.map((entry, index) => purchaseRow(entry, String(index), t)),
 		empty: shop.purchases.length === 0 ? t('shop.purchases.empty') : null,
 	};

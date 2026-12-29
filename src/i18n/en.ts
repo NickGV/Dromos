@@ -560,6 +560,7 @@ export const en: Readonly<Record<MessageKey, string>> = {
 	'shop.tooDear': '{name} costs {price} and you have {gold}. Nothing was bought.',
 	'shop.purchases.title': 'Last purchases',
 	'shop.purchases.empty': 'Nothing bought yet.',
+	'shop.purchases.unknown': 'Your purchases will show here once your server answers.',
 	'shop.spent.one': '1 gold spent',
 	'shop.spent.other': '{count} gold spent',
 	'shop.unreadable.one': '1 row of {path} could not be read (line {lines}).',

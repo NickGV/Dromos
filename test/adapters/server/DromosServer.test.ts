@@ -142,6 +142,18 @@ describe('DromosServer.buy (H3 S11)', () => {
 		expect(sent.map(({ key }) => key)).toEqual(['key-1', 'key-1']);
 	});
 
+	it.each([respond(429, {}), respond(401, {})])('still says that nobody answered when the second try is turned away: the first may have been done', async (turnedAway) => {
+		const { server } = serverTaking(new Error('net::ERR_CONNECTION_RESET'), turnedAway);
+
+		await expect(server.buy(OFFER)).rejects.toMatchObject({ kind: 'offline' });
+	});
+
+	it('says why when the second try is refused by the game', async () => {
+		const { server } = serverTaking(respond(503, {}), respond(409, { error: { type: 'conflict', message: 'No', reason: 'not_enough_gold' } }));
+
+		await expect(server.buy(OFFER)).rejects.toMatchObject({ kind: 'conflict', reason: 'not_enough_gold' });
+	});
+
 	it('gives up after that', async () => {
 		const { server, sent } = serverTaking(new Error('down'), new Error('down'), SOLD);
 
@@ -174,5 +186,18 @@ describe('DromosServer.createTask (H3 S10)', () => {
 
 		const request = { url: 'https://game.example.org/v1/tasks', key: 'key-1', body };
 		expect(sent).toEqual([request, request]);
+	});
+});
+
+describe('DromosServer: a 200 that is not an answer of the server (H3 S3)', () => {
+	it.each([
+		['a task', (server: DromosServer) => server.createTask({ id: '00000000-0000-4000-8000-000000000001', kind: 'todo', title: 'Stretch', notes: '', tags: [], checklist: [] })],
+		['a skill', (server: DromosServer) => server.putSkill({ id: 'escriba', stat: 'sabiduria', unlockedOn: null })],
+		['a title', (server: DromosServer) => server.putTitle('The Patient')],
+	])('is not taken for %s that was written', async (_what, write) => {
+		const { server, sent } = serverTaking(respond(200, null));
+
+		await expect(write(server)).rejects.toMatchObject({ kind: 'unexpected' });
+		expect(sent).toHaveLength(1);
 	});
 });

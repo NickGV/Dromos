@@ -140,6 +140,21 @@ describe('ServedGame.ledger (H3 S6)', () => {
 	});
 });
 
+describe('ServedGame: the account changes in the settings while a part is on its way (H3 S5)', () => {
+	it.each(['ledger', 'purse'] as const)('files the %s under neither account', async (part) => {
+		const game = open();
+		await game.state();
+		const pending = game[part]();
+		// The state is known, so the part is asked in the next step.
+		account = 'someone';
+		await pending;
+
+		expect(game.last()).toBeNull();
+		account = 'me';
+		expect(game.last()?.[part]).toBeNull();
+	});
+});
+
 describe('ServedGame.purse (H3 S11)', () => {
 	it('asks for the last 366 days, once per version of the game', async () => {
 		server.gold = purseFrom(await serverFixture('purse'));

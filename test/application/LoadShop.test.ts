@@ -35,8 +35,8 @@ describe('LoadShop: the gold, the rewards and the purchases (H3 S11)', () => {
 
 		const { purchases } = await setup({ entries }).load.execute();
 
-		expect(purchases.map(({ what }) => what)).toEqual(['d', 'c', 'b', 'a', 'Film']);
-		expect(purchases[4]).toEqual({ date: '2026-11-02', kind: 'purchase', what: 'Film', gold: -15, level: null, offer: 'film' });
+		expect(purchases?.map(({ what }) => what)).toEqual(['d', 'c', 'b', 'a', 'Film']);
+		expect(purchases?.[4]).toEqual({ date: '2026-11-02', kind: 'purchase', what: 'Film', gold: -15, level: null, offer: 'film' });
 	});
 
 	it('gives what this device remembers before the server answers, and sells nothing with it', async () => {
@@ -68,7 +68,7 @@ describe('LoadShop: the gold, the rewards and the purchases (H3 S11)', () => {
 		const { load, server } = setup({ offers: [anOffer('walk')] });
 		server.failure = new GameServerError('offline');
 
-		expect(await load.execute()).toEqual({ status: { kind: 'offline' }, gold: null, rewards: null, offers: [anOffer('walk')], offersUnreadable: [], purchases: [] });
+		expect(await load.execute()).toEqual({ status: { kind: 'offline' }, gold: null, rewards: null, offers: [anOffer('walk')], offersUnreadable: [], purchases: null });
 	});
 
 	it('cannot sell when only the purse fails: an offer may be bought already', async () => {
