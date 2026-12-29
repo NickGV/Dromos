@@ -20,16 +20,16 @@ export interface WriteRequest {
 }
 
 /** The failure each error type of the contract is. */
-const FAILURES: Readonly<Record<string, GameServerFailure>> = {
-	unauthorized: 'unauthorized',
-	forbidden: 'forbidden',
-	rate_limited: 'rate-limited',
-	not_found: 'not-found',
-	conflict: 'conflict',
-	validation: 'not-valid',
-	unavailable: 'unavailable',
-	internal: 'unavailable',
-};
+const FAILURES: ReadonlyMap<unknown, GameServerFailure> = new Map([
+	['unauthorized', 'unauthorized'],
+	['forbidden', 'forbidden'],
+	['rate_limited', 'rate-limited'],
+	['not_found', 'not-found'],
+	['conflict', 'conflict'],
+	['validation', 'not-valid'],
+	['unavailable', 'unavailable'],
+	['internal', 'unavailable'],
+]);
 
 /**
  * Client of `dromos-api` over an injected `HttpFunction` (H3 S3). Every request reads the settings again,
@@ -71,7 +71,7 @@ export class ServerClient {
 		} catch {
 			throw new GameServerError('offline');
 		}
-		if (response.status < 200 || response.status >= 300) throw failureOf(response);
+		if (response.status < 200 || response.status >= 300) throw failureOf(response, secret);
 		try {
 			return read(response.json);
 		} catch {
@@ -87,15 +87,17 @@ function isHeaderSafe(value: string): boolean {
 
 /**
  * The error of the contract when the answer has one. Without it something else answered, such as a gateway
- * or another site at that address: its 404 must never read as a task that was deleted.
+ * or another site at that address: its 404 must never read as a task that was deleted. A text that holds
+ * the key is left out.
  */
-function failureOf({ status, json, headers }: HttpResponse): GameServerError {
+function failureOf({ status, json, headers }: HttpResponse, secret: string): GameServerError {
 	const { type, reason, fields } = errorOf(json);
-	const kind = (typeof type === 'string' ? FAILURES[type] : undefined) ?? failureOfStatus(status);
+	const kind = FAILURES.get(type) ?? failureOfStatus(status);
+	const isSafe = (text: unknown): text is string => typeof text === 'string' && !text.includes(secret);
 	return new GameServerError(kind, {
 		retryAfterSeconds: kind === 'rate-limited' ? retryAfterSeconds(headers) : null,
-		reason: typeof reason === 'string' ? reason : null,
-		fields: Array.isArray(fields) ? fields.filter((field) => typeof field === 'string') : [],
+		reason: isSafe(reason) ? reason : null,
+		fields: Array.isArray(fields) ? fields.filter(isSafe) : [],
 	});
 }
 

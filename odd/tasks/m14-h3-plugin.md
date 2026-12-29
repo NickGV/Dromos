@@ -30,7 +30,7 @@ Branch `feat/h3-plugin` from `develop`, in the worktree `../dromos-worktrees/m14
 
 | Task | Specs | What | Route | Status |
 |---|---|---|---|---|
-| T3.1 | S2, S3 | Settings, connection check, client and typed failures | inline; then an independent verifier (Risk item 2: a secret) | written (L4), verification pending |
+| T3.1 | S2, S3 | Settings, connection check, client and typed failures | inline; then an independent verifier (Risk item 2: a secret) | done: `8c054ce`, verified, its two findings corrected in the commit of L5 |
 | T3.2 | S4, S5 | The state of the server, asked once and kept on the device | inline | pending |
 | T3.3 | S1, S6-S9 | The screens read the server; unlocks, rules and title go to it; Habitica out of the reads | inline, in slices on one branch; then an independent verifier (Risk item 3) | pending |
 | T3.4 | S1, S10, S11 | Creating, linking and buying on the server; the code of Habitica is deleted | inline | pending |
@@ -57,3 +57,4 @@ T3.3 and T3.4 leave `develop` without a working game between them only on the br
   - A 404 or a 403 without the error of the contract is `unexpected`, not `not-found`: another site at that address must never read as a deleted task (S9). A 500 is `unavailable`: the same request can be sent again.
   - The performance report shows neither the host of the server nor the names of skills, rewards and keys in a path.
   - Existing behavior touched: the timed HTTP function and the settings store, both with their tests of before unchanged except for the new fields.
+- **L5 (2026-12-29), T3.1 verified.** S2 and S3 hold on about 30 spellings of an address, on answers that are not of the contract and on a `data.json` of 0.37.0. Two findings, both with a server that answers something odd, corrected after a failing test: an error type named like a property every object has gave a failure without a text, and a reason or a field that repeated the key kept it in the error. Known and accepted: `requestUrl` follows redirects by itself, so the address typed has to be one the user trusts.

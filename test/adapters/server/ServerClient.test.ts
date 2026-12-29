@@ -90,6 +90,8 @@ describe('ServerClient: failures (H3 S3)', () => {
 		[respond(403, null), 'unexpected'],
 		[respond(302, null), 'unexpected'],
 		[refusal(418, { type: 'teapot' }), 'unexpected'],
+		[refusal(404, { type: 'toString' }), 'unexpected'],
+		[refusal(404, { type: '__proto__' }), 'unexpected'],
 		[new Error('net::ERR_INTERNET_DISCONNECTED'), 'offline'],
 	] as const)('%o is %s', async (outcome, kind) => {
 		expect((await failureOf(clientWith(outcome).client.get('/me', asIs))).kind).toBe(kind);
@@ -165,7 +167,7 @@ describe('ServerClient: the key (H3 S2)', () => {
 	});
 
 	it('never says it in a failure, whatever the network or the server answered', async () => {
-		for (const outcome of [new Error(`failed with ${KEY}`), refusal(409, { type: 'conflict', reason: 'x' }), refusal(401, { type: 'unauthorized' }), respond(500, KEY)]) {
+		for (const outcome of [new Error(`failed with ${KEY}`), refusal(409, { type: 'conflict', reason: KEY }), refusal(400, { type: 'validation', fields: ['title', `field ${KEY}`] }), refusal(401, { type: 'unauthorized' }), respond(500, KEY)]) {
 			const failure = await failureOf(clientWith(outcome).client.get('/me', asIs));
 
 			expect(`${failure.message} ${String(failure.stack)} ${JSON.stringify(failure)} ${String((failure as Error & { cause?: unknown }).cause)}`).not.toContain(KEY);
