@@ -3,7 +3,7 @@ import { blankDraft, draftOf, draftProblem, type DraftKind, type EditOutcome, ty
 import type { ServerTask } from '../../ports';
 import { useT } from '../i18n';
 import { QuestCard } from '../organisms/QuestCard';
-import { editMessage, savedText } from '../presenters/questCardView';
+import { editMessage, savedText, sentText } from '../presenters/questCardView';
 
 const PROBLEMS = { 'no-title': 'questCard.noTitle', 'no-days': 'questCard.noDays', 'no-direction': 'questCard.noDirection' } as const;
 
@@ -39,7 +39,7 @@ export function QuestCardForm({ editTask, quest, skills, today, onDone, onUnsave
 		setMessage(null);
 		const outcome = await write();
 		const failure = editMessage(outcome, t);
-		if (failure === null) return onDone(done);
+		if (failure === null) return onDone(sentText(done, outcome, t));
 		if (!mounted.current) return onUnsaved(failure);
 		setBusy(null);
 		setAsking(false);
@@ -70,7 +70,7 @@ export function QuestCardForm({ editTask, quest, skills, today, onDone, onUnsave
 			onChange={setDraft}
 			onSave={save}
 			onAsk={setAsking}
-			onDelete={() => void (task && run('delete', () => editTask.remove(task.id), t('questCard.deleted', { title: task.title })))}
+			onDelete={() => void (task && run('delete', () => editTask.remove(task), t('questCard.deleted', { title: task.title })))}
 		/>
 	);
 }

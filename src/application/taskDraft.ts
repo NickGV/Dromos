@@ -41,24 +41,17 @@ export function draftProblem(kind: DraftKind, { title, weekdays, up, down }: Tas
 	return kind === 'daily' && weekdays.length === 0 ? 'no-days' : null;
 }
 
-export function newTaskOf(id: string, kind: DraftKind, draft: TaskDraft): NewServerTask {
+/** `newId` names each subtask, so it can be ticked before the server has heard of it. */
+export function newTaskOf(id: string, kind: DraftKind, draft: TaskDraft, newId: () => string): NewServerTask {
 	const said = { id, title: draft.title.trim(), notes: draft.notes };
 	if (kind === 'habit') return { ...said, kind, tags: [], up: draft.up, down: draft.down };
-	const sent = { ...said, tags: draft.skills.map(skillTag), difficulty: draft.difficulty, checklist: linesOf(draft).map(({ title }) => title) };
+	const sent = { ...said, tags: draft.skills.map(skillTag), difficulty: draft.difficulty, checklist: itemsOf(linesOf(draft), newId) };
 	if (kind === 'daily') return { ...sent, kind, weekdays: inOrder(draft.weekdays) };
 	return { ...sent, kind, ...(draft.dueOn === null ? {} : { dueOn: draft.dueOn }) };
 }
 
-/** The whole draft, to put over a task that was just created. */
-export function everyFieldOf(kind: DraftKind, draft: TaskDraft): TaskChanges {
-	const { id: _id, kind: _kind, ...sent } = newTaskOf('', kind, draft);
-	if (!('checklist' in sent)) return sent;
-	const day = kind === 'daily' ? { weekdays: inOrder(draft.weekdays) } : { dueOn: draft.dueOn };
-	return { ...sent, ...day, checklist: sent.checklist.map((title) => ({ title })) };
-}
-
 /** The fields the draft changes in the task; empty when it changes none. What another device changed meanwhile in the rest stays. */
-export function changesOf(task: ServerTask, draft: TaskDraft): TaskChanges {
+export function changesOf(task: ServerTask, draft: TaskDraft, newId: () => string): TaskChanges {
 	const before = draftOf(task);
 	const title = draft.title.trim();
 	const said = { ...(title === before.title ? {} : { title }), ...(draft.notes === before.notes ? {} : { notes: draft.notes }) };
@@ -71,12 +64,16 @@ export function changesOf(task: ServerTask, draft: TaskDraft): TaskChanges {
 		...(isSame([...draft.skills].sort(), [...before.skills].sort()) ? {} : { tags: [...task.tags.filter((tag) => !ofSkills.has(tag)), ...draft.skills.map(skillTag)] }),
 		...(task.kind === 'todo' && draft.dueOn !== before.dueOn ? { dueOn: draft.dueOn } : {}),
 		...(task.kind === 'daily' && !isSame(inOrder(draft.weekdays), inOrder(before.weekdays)) ? { weekdays: inOrder(draft.weekdays) } : {}),
-		...(isSame(checklist, before.checklist) ? {} : { checklist: checklist.map(({ id, title: text }) => (id === null ? { title: text } : { id, title: text })) }),
+		...(isSame(checklist, before.checklist) ? {} : { checklist: itemsOf(checklist, newId) }),
 	};
 }
 
 function linesOf({ checklist }: TaskDraft): TaskDraft['checklist'] {
 	return checklist.map(({ id, title }) => ({ id, title: title.trim() })).filter(({ title }) => title !== '');
+}
+
+function itemsOf(lines: TaskDraft['checklist'], newId: () => string): { readonly id: string; readonly title: string }[] {
+	return lines.map(({ id, title }) => ({ id: id ?? newId(), title }));
 }
 
 function inOrder(weekdays: readonly number[]): number[] {

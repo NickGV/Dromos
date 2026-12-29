@@ -24,7 +24,7 @@ export * from './MarkResourceFinished';
 export * from './RequestBriefing';
 export * from './EditTask';
 export * from './taskDraft';
-export * from './PendingPlays';
+export * from './TaskOutbox';
 export * from './PlayTask';
 export * from './QuestState';
 export * from './ReadReflection';

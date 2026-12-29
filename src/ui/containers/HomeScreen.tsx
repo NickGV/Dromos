@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import type { BriefingState, CharacterState, ChooseTitle, EditTask, GameEvent, GameSnapshot, HomeSnapshot, LoadAvatar, LoadHome, LoadSceneArt, LoadTitles, LoadWeekReport, PlayTask, QuestSnapshot, RequestBriefing, StageStanding, SyncGame, SyncQuests, TitlesReading } from '../../application';
 import { addDays, type WeekReport } from '../../domain';
 import type { Language, Translator } from '../../i18n';
-import type { Clock, DeviceStore, PaintingReporter, TaskPlay, WorkReporter } from '../../ports';
+import type { Clock, DeviceStore, PaintingReporter, RefusedWrite, TaskPlay, WorkReporter } from '../../ports';
 import type { IconRender } from '../atoms/Icon';
 import { LevelRibbon } from '../atoms/LevelRibbon';
 import type { MarkdownRender } from '../atoms/MarkdownBlock';
@@ -36,7 +36,7 @@ import { ceremonyView, gameNotices } from '../presenters/levelUpView';
 import { FIRST_AVATAR, type AvatarView } from '../presenters/avatar';
 import { avatarView } from '../presenters/avatarView';
 import { plaqueSkillsView } from '../presenters/plaqueSkillsView';
-import { playMessage, type PlayMessage } from '../presenters/playMessage';
+import { playMessage, refusedMessage, type PlayMessage } from '../presenters/playMessage';
 import { questListView, questPanelView, type QuestFilter } from '../presenters/questListView';
 import { toggled } from '../presenters/toggled';
 import { heldProgress, visitCardView, type VisitDelta } from '../presenters/sinceVisitView';
@@ -71,6 +71,10 @@ export interface HomeScreenDeps {
 	readonly playTask: Pick<PlayTask, 'execute' | 'isBusy' | 'isAhead'>;
 	/** What the card of a quest reads and writes (H3 S12). Never rejects. */
 	readonly editTask: Pick<EditTask, 'find' | 'create' | 'save' | 'remove'>;
+	/** What the server refused of what waited on this device, to be told once (H3 S13). */
+	readonly takeRefused: () => readonly RefusedWrite[];
+	/** Calls `then` each time the device is online again. Returns the unsubscribe function. */
+	readonly whenOnline: (then: () => void) => () => void;
 	/** A new random id, for a quest that is about to be written. */
 	readonly newId: () => string;
 	/** The game sync: the progress, the unlocks and what is new. Never rejects. */
@@ -383,6 +387,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 		const titlesRead = readTitles();
 		// Starting the sync first means this render already shows `syncing` next to the session's last quests.
 		setSyncKey((key) => key + 1);
+		const waited = deps.questSnapshot().waiting > 0;
 		const pending = deps.syncQuests.execute();
 		const gamePending = deps.syncGame.execute(() => {
 			if (mounted.current) setGame(deps.gameSnapshot());
@@ -395,6 +400,9 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 		if (mounted.current) {
 			setQuests(synced);
 			if (opening !== null) setArrival(opening);
+			const refused = refusedMessage(deps.takeRefused(), deps.translator());
+			// Once everything is out, a line that says "not sent yet" is not true any more.
+			if (refused || (waited && synced.waiting === 0)) setQuestLine(refused);
 		}
 		await gamePending;
 		// The state as it is now: a closed banner may have changed it since the sync ended.
@@ -425,15 +433,30 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 			setTouchedQuest(what.taskId);
 			setQuests(deps.questSnapshot());
 			const outcome = await pending;
-			if (!mounted.current) return;
+			const message = playMessage(outcome, deps.translator());
+			if (!mounted.current) {
+				if (outcome.kind === 'refused' && message) deps.notify(message.text);
+				return;
+			}
 			setQuests(deps.questSnapshot());
-			setQuestLine(playMessage(outcome, deps.translator()));
+			setQuestLine(message);
 			setScoring((current) => (current === what.taskId ? null : current));
 			if (deps.playTask.isBusy()) return;
+			// While it waits for a reason the banner says already, there is nothing new to read.
+			if (outcome.kind === 'waiting' && !deps.playTask.isAhead() && deps.questSnapshot().status.kind === outcome.status.kind) return;
 			await refresh();
 			// A sync that was already on its way may have brought the game of before.
-			if (mounted.current && !deps.playTask.isBusy() && deps.playTask.isAhead()) await refresh();
+			if (mounted.current && outcome.kind !== 'waiting' && !deps.playTask.isBusy() && deps.playTask.isAhead()) await refresh();
 		},
+		[deps, refresh],
+	);
+
+	// What was done without a connection goes out as soon as there is one.
+	useEffect(
+		() =>
+			deps.whenOnline(() => {
+				if (deps.questSnapshot().waiting > 0) void refresh();
+			}),
 		[deps, refresh],
 	);
 
@@ -467,6 +490,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 				filter: questFilter,
 				touched: touchedQuest,
 				habits: quests.habits,
+				waiting: quests.waiting,
 				scoring,
 				yesterday: questListView(quests.yesterday, addDays(today, -1), t, game.questPrices),
 			}),
@@ -483,6 +507,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 		const opener = frame.current?.ownerDocument.activeElement;
 		const say = (text: string): void => {
 			if (mounted.current) setQuestLine({ text, undo: null });
+			else deps.notify(text);
 		};
 		questCard.current = deps.openCard({
 			label: t(task ? 'questCard.edit' : 'questCard.new'),

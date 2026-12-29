@@ -2,12 +2,16 @@ import type { DraftKind, EditOutcome, TaskDraft } from '../../application';
 import { weekdayOf } from '../../domain';
 import type { Translator } from '../../i18n';
 import { dayMonth } from './dates';
-import { failureText } from './playMessage';
+import { refusalText } from './playMessage';
 
-/** Why the card could not save or delete, or `null` when it did. */
+/** Why the card could not save or delete, or `null` when it did, also when it is still to be sent. */
 export function editMessage(outcome: EditOutcome, t: Translator): string | null {
-	if (outcome.kind === 'saved') return null;
-	return t('questCard.notSaved', { reason: outcome.kind === 'gone' ? t('quests.play.gone') : failureText(outcome.status, t) });
+	return outcome.kind === 'refused' ? t('questCard.notSaved', { reason: refusalText(outcome.reason, t) }) : null;
+}
+
+/** What was done, and that the server does not know it yet when it does not. */
+export function sentText(text: string, outcome: EditOutcome, t: Translator): string {
+	return outcome.kind === 'waiting' ? `${text} · ${t('quests.play.unsent')}` : text;
 }
 
 /** That a quest was saved, and when it will show if that is not today. */

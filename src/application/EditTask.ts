@@ -1,61 +1,50 @@
-import { GameServerError, type GameServer, type ServerTask } from '../ports';
-import type { ServedGame } from './ServedGame';
-import { statusForFailure, type FailedStatus } from './statusForFailure';
-import { changesOf, everyFieldOf, newTaskOf, type DraftKind, type TaskDraft } from './taskDraft';
+import type { ServerTask, TaskWrite, WriteRefusal } from '../ports';
+import type { SyncQuests } from './SyncQuests';
+import { changesOf, newTaskOf, type DraftKind, type TaskDraft } from './taskDraft';
+import type { TaskOutbox } from './TaskOutbox';
 
 /** What came of saving or deleting a task from its card. */
 export type EditOutcome =
 	| { readonly kind: 'saved' }
-	/** Somebody deleted it meanwhile. */
-	| { readonly kind: 'gone' }
-	/** The server did not say that it was done. */
-	| { readonly kind: 'failed'; readonly status: FailedStatus };
+	/** It is saved on this device and goes to the server later (H3 S13). */
+	| { readonly kind: 'waiting' }
+	| { readonly kind: 'refused'; readonly reason: WriteRefusal };
 
 export interface EditTaskDeps {
-	readonly server: Pick<GameServer, 'createTask' | 'editTask' | 'deleteTask'>;
-	readonly game: Pick<ServedGame, 'task' | 'changed'>;
+	readonly outbox: Pick<TaskOutbox, 'send' | 'task'>;
+	readonly quests: Pick<SyncQuests, 'redraw'>;
+	/** A new random id, for a subtask. */
+	readonly newId: () => string;
 }
 
 /** Creates, changes and deletes quests and habits, those of the notes too (H3 S12). Never rejects. */
 export class EditTask {
 	constructor(private readonly deps: EditTaskDeps) {}
 
-	/** The task as this device knows it, for its card; `null` when it does not. */
+	/** The task as this device shows it, for its card; `null` when there is none. */
 	find(id: string): ServerTask | null {
-		return this.deps.game.task(id);
+		return this.deps.outbox.task(id);
 	}
 
-	/** `id` is chosen when the card opens, so saving it again after an answer that was lost makes one task. */
 	create(id: string, kind: DraftKind, draft: TaskDraft): Promise<EditOutcome> {
-		return this.write(async () => {
-			try {
-				await this.deps.server.createTask(newTaskOf(id, kind, draft));
-			} catch (error) {
-				if (!(error instanceof GameServerError && error.reason === 'id_taken')) throw error;
-				// Nobody else has this id: it is the same task, which arrived before and was not heard of, as it was then.
-				await this.deps.server.editTask(id, everyFieldOf(kind, draft));
-			}
-		});
+		const task = newTaskOf(id, kind, draft, this.deps.newId);
+		return this.write({ kind: 'create', task }, task.title);
 	}
 
 	async save(task: ServerTask, draft: TaskDraft): Promise<EditOutcome> {
-		const changes = changesOf(task, draft);
-		return Object.keys(changes).length === 0 ? { kind: 'saved' } : this.write(() => this.deps.server.editTask(task.id, changes));
+		const changes = changesOf(task, draft, this.deps.newId);
+		return Object.keys(changes).length === 0 ? { kind: 'saved' } : this.write({ kind: 'edit', taskId: task.id, changes }, task.title);
 	}
 
-	async remove(id: string): Promise<EditOutcome> {
-		const outcome = await this.write(() => this.deps.server.deleteTask(id));
-		return outcome.kind === 'gone' ? { kind: 'saved' } : outcome;
+	remove({ id, title }: Pick<ServerTask, 'id' | 'title'>): Promise<EditOutcome> {
+		return this.write({ kind: 'delete', taskId: id }, title);
 	}
 
-	private async write(send: () => Promise<void>): Promise<EditOutcome> {
-		try {
-			await send();
-			return { kind: 'saved' };
-		} catch (error) {
-			return error instanceof GameServerError && error.kind === 'not-found' ? { kind: 'gone' } : { kind: 'failed', status: statusForFailure(error) };
-		} finally {
-			this.deps.game.changed();
-		}
+	private async write(write: TaskWrite, title: string): Promise<EditOutcome> {
+		const { outbox, quests } = this.deps;
+		const outcome = await outbox.send(write, title);
+		quests.redraw();
+		if (outcome.kind === 'refused') return { kind: 'refused', reason: outcome.reason };
+		return { kind: outcome.kind === 'done' ? 'saved' : 'waiting' };
 	}
 }

@@ -4,7 +4,7 @@ import { blankDraft, type TaskDraft } from '../../../src/application';
 import { createTranslator } from '../../../src/i18n';
 import { I18nProvider } from '../../../src/ui/i18n';
 import { QuestCard, type QuestCardProps } from '../../../src/ui/organisms/QuestCard';
-import { editMessage, savedText } from '../../../src/ui/presenters/questCardView';
+import { editMessage, savedText, sentText } from '../../../src/ui/presenters/questCardView';
 
 const en = createTranslator('en');
 const es = createTranslator('es');
@@ -71,8 +71,14 @@ describe('QuestCard (H3 S12)', () => {
 
 describe('editMessage and savedText (H3 S12)', () => {
 	it('say why it was not saved', () => {
-		expect(editMessage({ kind: 'gone' }, en)).toBe('Not saved: it is not on your server any more');
-		expect(editMessage({ kind: 'failed', status: { kind: 'offline' } }, es)).toBe('No se guardó: tu servidor no respondió, vuelve a intentarlo');
+		expect(editMessage({ kind: 'refused', reason: 'gone' }, en)).toBe('Not saved: it is not on your server any more');
+		expect(editMessage({ kind: 'refused', reason: 'not-valid' }, es)).toBe('No se guardó: tu servidor no lo acepta');
+		expect(editMessage({ kind: 'waiting' }, es)).toBeNull();
+	});
+
+	it('say that what was saved is still to be sent (H3 S13)', () => {
+		expect(sentText('Run: saved', { kind: 'waiting' }, en)).toBe('Run: saved · not sent yet');
+		expect(sentText('Run: saved', { kind: 'saved' }, en)).toBe('Run: saved');
 	});
 
 	it('say where a quest that is not of today went', () => {

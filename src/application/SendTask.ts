@@ -100,7 +100,7 @@ export class SendTask {
 }
 
 function newTask(id: string, { title, notes, skills, checklist, repeat }: TaskToSend): NewServerTask {
-	const sent = { id, title, notes, tags: skills.map(skillTag), checklist };
+	const sent = { id, title, notes, tags: skills.map(skillTag), checklist: checklist.map((text) => ({ title: text })) };
 	// The week of the server begins on Sunday, 0; the one of the notes, on Monday.
 	return repeat === null ? { ...sent, kind: 'todo' } : { ...sent, kind: 'daily', weekdays: repeat.map((day) => (WEEKDAYS.indexOf(day) + 1) % 7) };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayOutcome } from '../../src/application';
 import { createTranslator } from '../../src/i18n';
-import { playMessage } from '../../src/ui/presenters/playMessage';
+import { playMessage, refusedMessage } from '../../src/ui/presenters/playMessage';
 
 const en = createTranslator('en');
 const es = createTranslator('es');
@@ -29,6 +29,17 @@ describe('playMessage: what came of a play (H3 S12)', () => {
 		expect(playMessage(played({ play: { ...down, kind: 'up' }, title: 'Water', xp: 0, gold: 1, streak: 0 }), es)).toEqual({ text: 'Water: anotado · +1 de oro', undo: null });
 	});
 
+	it('says that it is still to be sent, and offers to take it back all the same (H3 S13)', () => {
+		const waiting: PlayOutcome = { kind: 'waiting', status: { kind: 'offline' }, play: complete, title: 'Read' };
+		expect(playMessage(waiting, en)).toEqual({ text: 'Read: done · not sent yet', undo: { label: 'Undo', ariaLabel: 'Undo: Read', play: undo } });
+		expect(playMessage({ ...waiting, play: undo }, es)).toEqual({ text: 'Read: deshecha · sin enviar todavía', undo: null });
+	});
+
+	it('tells together what was refused later', () => {
+		expect(refusedMessage([{ title: 'Read', reason: 'day-closed' }, { title: 'Call', reason: 'gone' }], en)).toEqual({ text: 'Read: that day cannot be changed any more. Call: it is not on your server any more', undo: null });
+		expect(refusedMessage([], en)).toBeNull();
+	});
+
 	it('says nothing of a subtask ticked', () => {
 		expect(playMessage(played({ play: { kind: 'tick', taskId: 'd1', itemId: 'a' }, xp: 0, gold: 0, streak: 0 }), en)).toBeNull();
 	});
@@ -37,10 +48,9 @@ describe('playMessage: what came of a play (H3 S12)', () => {
 		[{ kind: 'refused', reason: 'gone' } as const, 'Read: it is not on your server any more', 'Read: ya no está en tu servidor'],
 		[{ kind: 'refused', reason: 'day-closed' } as const, 'Read: that day cannot be changed any more', 'Read: ese día ya no se puede cambiar'],
 		[{ kind: 'refused', reason: 'direction' } as const, 'Read: it is not scored that way any more', 'Read: ya no se puntúa en ese sentido'],
-		[{ kind: 'failed', status: { kind: 'offline' } } as const, 'Read: your server did not answer, try again', 'Read: tu servidor no respondió, vuelve a intentarlo'],
-		[{ kind: 'failed', status: { kind: 'unauthorized' } } as const, 'Read: the server refused it, check the key in the Dromos settings', 'Read: el servidor lo rechazó, revisa la clave en los ajustes de Dromos'],
-		[{ kind: 'failed', status: { kind: 'rate-limited', retryAfterSeconds: 20 } } as const, 'Read: too many requests to the server, wait 20 seconds and try again', 'Read: demasiadas solicitudes al servidor, espera 20 segundos y vuelve a intentarlo'],
-		[{ kind: 'failed', status: { kind: 'error' } } as const, 'Read: the server could not do it, try again', 'Read: el servidor no pudo hacerlo, vuelve a intentarlo'],
+		[{ kind: 'refused', reason: 'forbidden' } as const, 'Read: the server refused it, check the key in the Dromos settings', 'Read: el servidor lo rechazó, revisa la clave en los ajustes de Dromos'],
+		[{ kind: 'refused', reason: 'no-server' } as const, 'Read: set your server in the Dromos settings', 'Read: configura tu servidor en los ajustes de Dromos'],
+		[{ kind: 'refused', reason: 'not-valid' } as const, 'Read: your server does not accept it', 'Read: tu servidor no lo acepta'],
 	])('says why it was not done: %o', (outcome, english, spanish) => {
 		expect(playMessage({ ...outcome, play: complete, title: 'Read' }, en)).toEqual({ text: english, undo: null });
 		expect(playMessage({ ...outcome, play: complete, title: 'Read' }, es)?.text).toBe(spanish);

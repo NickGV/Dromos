@@ -1,16 +1,16 @@
 import type { Clock, ServerState } from '../ports';
-import type { PendingPlays } from './PendingPlays';
 import type { DayQuests, QuestSnapshot, QuestState } from './QuestState';
 import type { ServedGame } from './ServedGame';
 import { habitsOf, questsOfYesterday, questsOn, stateOn } from './servedQuests';
 import { statusForFailure } from './statusForFailure';
+import type { TaskOutbox } from './TaskOutbox';
 
 export interface SyncQuestsDeps {
 	readonly game: Pick<ServedGame, 'last' | 'state'>;
 	readonly clock: Clock;
 	readonly state: QuestState;
-	/** What was done here and the server may not have told yet (S12). */
-	readonly plays: Pick<PendingPlays, 'over'>;
+	/** What was done here and the server may not have told yet (S12, S13). */
+	readonly outbox: Pick<TaskOutbox, 'over' | 'waiting'>;
 	/** True when the address, the user and the key of the server are set. */
 	readonly isConfigured: () => boolean;
 }
@@ -42,8 +42,9 @@ export class SyncQuests {
 	}
 
 	private questsOf(state: ServerState): DayQuests {
-		const now = this.deps.plays.over(stateOn(state, this.deps.clock.today()));
-		return { quests: questsOn(now), yesterday: questsOfYesterday(now), habits: habitsOf(now) };
+		const { outbox, clock } = this.deps;
+		const now = outbox.over(stateOn(state, clock.today()));
+		return { quests: questsOn(now), yesterday: questsOfYesterday(now), habits: habitsOf(now), waiting: outbox.waiting() };
 	}
 
 	private async run(): Promise<QuestSnapshot> {
@@ -58,6 +59,8 @@ export class SyncQuests {
 		try {
 			state.recordSuccess(this.questsOf(await game.state()), clock.now());
 		} catch (error) {
+			// Something of what waited may be out all the same.
+			this.redraw();
 			state.setStatus(statusForFailure(error));
 		}
 		return state.snapshot();

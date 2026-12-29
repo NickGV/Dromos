@@ -177,7 +177,7 @@ describe('DromosServer.createTask (H3 S10)', () => {
 	const TASK = { id: '00000000-0000-4000-8000-000000000001', title: 'Stretch', notes: 'link', tags: ['skill/atleta'] };
 
 	it.each([
-		[{ ...TASK, kind: 'todo', checklist: ['One', 'Two'] } as const, { ...TASK, kind: 'todo', checklist: [{ title: 'One' }, { title: 'Two' }] }],
+		[{ ...TASK, kind: 'todo', checklist: [{ title: 'One' }, { title: 'Two' }] } as const, { ...TASK, kind: 'todo', checklist: [{ title: 'One' }, { title: 'Two' }] }],
 		[{ ...TASK, kind: 'daily', checklist: [], weekdays: [1, 0] } as const, { ...TASK, kind: 'daily', checklist: [], weekdays: [1, 0] }],
 	])('sends the task as the contract names it, and once more with the same key when its answer is lost', async (task, body) => {
 		const { server, sent } = serverTaking(new Error('net::ERR_CONNECTION_RESET'), respond(200, { id: TASK.id }));
@@ -189,7 +189,7 @@ describe('DromosServer.createTask (H3 S10)', () => {
 	});
 });
 
-describe('DromosServer.play (H3 S12)', () => {
+describe('DromosServer.send (H3 S12, S13)', () => {
 	const ID = '00000000-0000-4000-8000-000000000001';
 	const ITEM = '00000000-0000-4000-8000-000000000002';
 	const PLAYED = { xp: 10, gold: 2, balance: 40, level: 3, levelsReached: [], streak: 4 };
@@ -202,7 +202,7 @@ describe('DromosServer.play (H3 S12)', () => {
 	])('sends %o with the key it is given, and says what it moved and the version it left', async (play, path, body, answer, moved) => {
 		const { server, sent } = serverTaking(new Error('net::ERR_CONNECTION_RESET'), respond(200, answer, { 'X-State-Version': '21' }));
 
-		expect(await server.play(play, 'the-key')).toEqual({ version: 21, ...moved });
+		expect(await server.send(play, 'the-key')).toEqual({ version: 21, ...moved });
 
 		const request = { url: `https://game.example.org/v1${path}`, key: 'the-key', body };
 		expect(sent).toEqual([request, request]);
@@ -215,7 +215,7 @@ describe('DromosServer.play (H3 S12)', () => {
 	])('does not take %o with the headers %o for an answer', async (answer, headers) => {
 		const { server } = serverTaking(respond(200, answer, headers));
 
-		await expect(server.play({ kind: 'complete', taskId: ID, day: '2026-12-02' }, 'k')).rejects.toMatchObject({ kind: 'unexpected' });
+		await expect(server.send({ kind: 'complete', taskId: ID, day: '2026-12-02' }, 'k')).rejects.toMatchObject({ kind: 'unexpected' });
 	});
 });
 
@@ -225,14 +225,14 @@ describe('DromosServer: habits (H3 S12)', () => {
 	it('scores one for or against, about a day', async () => {
 		const { server, sent } = serverTaking(respond(200, { gold: -5, balance: 7 }, { 'x-state-version': '9' }));
 
-		expect(await server.play({ kind: 'down', taskId: ID, day: '2026-11-10' }, 'key')).toEqual({ version: 9, xp: 0, gold: -5, streak: 0 });
+		expect(await server.send({ kind: 'down', taskId: ID, day: '2026-11-10' }, 'key')).toEqual({ version: 9, xp: 0, gold: -5, streak: 0 });
 		expect(sent).toEqual([{ url: `https://game.example.org/v1/tasks/${ID}/score`, key: 'key', body: { direction: 'down', day: '2026-11-10' } }]);
 	});
 
 	it('creates one, which has no checklist', async () => {
-		const { server, sent } = serverTaking(respond(200, { id: ID }));
+		const { server, sent } = serverTaking(respond(200, { id: ID }, { 'x-state-version': '9' }));
 
-		await server.createTask({ id: ID, kind: 'habit', title: 'Water', notes: '', tags: [], up: true, down: false });
+		expect(await server.send({ kind: 'create', task: { id: ID, kind: 'habit', title: 'Water', notes: '', tags: [], up: true, down: false } }, 'key')).toEqual({ version: 9, xp: 0, gold: 0, streak: 0 });
 
 		expect(sent[0]?.body).toEqual({ id: ID, kind: 'habit', title: 'Water', notes: '', tags: [], up: true, down: false });
 	});
@@ -242,18 +242,18 @@ describe('DromosServer: change and delete a task (H3 S12)', () => {
 	const ID = '00000000-0000-4000-8000-000000000001';
 
 	it('sends only the fields to change, and once more with the same key when the answer is lost', async () => {
-		const { server, sent } = serverTaking(new Error('net::ERR_CONNECTION_RESET'), respond(200, { id: ID }));
+		const { server, sent } = serverTaking(new Error('net::ERR_CONNECTION_RESET'), respond(200, { id: ID }, { 'x-state-version': '9' }));
 
-		await server.editTask(ID, { dueOn: null, checklist: [{ id: 'a', title: 'One' }, { title: 'New' }] });
+		await server.send({ kind: 'edit', taskId: ID, changes: { dueOn: null, checklist: [{ id: 'a', title: 'One' }, { title: 'New' }] } }, 'key-1');
 
 		const request = { url: `https://game.example.org/v1/tasks/${ID}`, key: 'key-1', body: { dueOn: null, checklist: [{ id: 'a', title: 'One' }, { title: 'New' }] } };
 		expect(sent).toEqual([request, request]);
 	});
 
 	it('deletes it', async () => {
-		const { server, sent } = serverTaking(respond(200, { id: ID }));
+		const { server, sent } = serverTaking(respond(200, { id: ID }, { 'x-state-version': '9' }));
 
-		await server.deleteTask(ID);
+		await server.send({ kind: 'delete', taskId: ID }, 'key-1');
 
 		expect(sent).toEqual([{ url: `https://game.example.org/v1/tasks/${ID}`, key: 'key-1', body: undefined }]);
 	});
@@ -262,8 +262,8 @@ describe('DromosServer: change and delete a task (H3 S12)', () => {
 describe('DromosServer: a 200 that is not an answer of the server (H3 S3)', () => {
 	it.each([
 		['a task', (server: DromosServer) => server.createTask({ id: '00000000-0000-4000-8000-000000000001', kind: 'todo', title: 'Stretch', notes: '', tags: [], checklist: [] })],
-		['a change', (server: DromosServer) => server.editTask('00000000-0000-4000-8000-000000000001', { title: 'Run' })],
-		['a deletion', (server: DromosServer) => server.deleteTask('00000000-0000-4000-8000-000000000001')],
+		['a change', (server: DromosServer) => server.send({ kind: 'edit', taskId: '00000000-0000-4000-8000-000000000001', changes: { title: 'Run' } }, 'k')],
+		['a deletion', (server: DromosServer) => server.send({ kind: 'delete', taskId: '00000000-0000-4000-8000-000000000001' }, 'k')],
 		['a skill', (server: DromosServer) => server.putSkill({ id: 'escriba', stat: 'sabiduria', unlockedOn: null })],
 		['a title', (server: DromosServer) => server.putTitle('The Patient')],
 	])('is not taken for %s that was written', async (_what, write) => {

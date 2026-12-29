@@ -32,6 +32,8 @@ export interface DayQuests {
 	readonly quests: readonly Quest[];
 	readonly yesterday: readonly Quest[];
 	readonly habits: readonly HabitToScore[];
+	/** How many changes made on this device wait for the server (H3 S13). */
+	readonly waiting: number;
 }
 
 /** Immutable view of the session's quests; every change produces a new object. */
@@ -41,12 +43,14 @@ export interface QuestSnapshot {
 	/** The dailies of yesterday that were left undone and can still be marked (H3 S12). */
 	readonly yesterday: readonly Quest[];
 	readonly habits: readonly HabitToScore[];
+	/** How many changes made on this device wait for the server (H3 S13). */
+	readonly waiting: number;
 	/** When the server gave them, or `null` before the first one. */
 	readonly lastSyncedAt: Date | null;
 	readonly status: SyncStatus;
 }
 
-const INITIAL: QuestSnapshot = { quests: null, yesterday: [], habits: [], lastSyncedAt: null, status: { kind: 'idle' } };
+const INITIAL: QuestSnapshot = { quests: null, yesterday: [], habits: [], waiting: 0, lastSyncedAt: null, status: { kind: 'idle' } };
 
 /** The quests of the session. What lasts longer is the game this device remembers (`GameMemory`). */
 export class QuestState {
@@ -57,13 +61,13 @@ export class QuestState {
 	}
 
 	/** Stores a fresh quest list and marks it `synced`. */
-	recordSuccess({ quests, yesterday, habits }: DayQuests, syncedAt: Date): void {
-		this.current = { quests, yesterday, habits, lastSyncedAt: syncedAt, status: { kind: 'synced' } };
+	recordSuccess({ quests, yesterday, habits, waiting }: DayQuests, syncedAt: Date): void {
+		this.current = { quests, yesterday, habits, waiting, lastSyncedAt: syncedAt, status: { kind: 'synced' } };
 	}
 
 	/** Shows what the device remembers, whatever the status says. */
 	restore(day: DayQuests | null, syncedAt: Date | null): void {
-		this.current = { ...this.current, quests: day && day.quests, yesterday: day?.yesterday ?? [], habits: day?.habits ?? [], lastSyncedAt: syncedAt };
+		this.current = { ...this.current, quests: day && day.quests, yesterday: day?.yesterday ?? [], habits: day?.habits ?? [], waiting: day?.waiting ?? 0, lastSyncedAt: syncedAt };
 	}
 
 	/** Changes only the status; the last quests and sync time stay untouched. */

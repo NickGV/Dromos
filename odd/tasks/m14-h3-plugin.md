@@ -35,7 +35,7 @@ Branch `feat/h3-plugin` from `develop`, in the worktree `../dromos-worktrees/m14
 | T3.3 | S1, S6-S9, S11 | The screens read the server; unlocks, rules and title go to it; the Shop reads and buys; Habitica out of the reads | inline, in slices on one branch; then an independent verifier (Risk item 3), together with T3.4 | written: `cbf7dbf`, `31783f5`, `4ea97e9`, `f165a57`, `ea1552b`, `fbd1eb7`; verified with T3.4 (L9) |
 | T3.4 | S1, S10 | Creating and linking on the server; the code of Habitica is deleted | inline | written: `d9b5ee0`, `cc7e5ab`; verified (L9) |
 | T3.5 | S12 | Actions on tasks: design on the phone, then the list | inline, in slices on `feat/h3-actions` | done: `3f396f0`, `43755c7`, `4c47205`, `167bbdc`, `095e9b2` (L10, L11) |
-| T3.6 | S13 | The queue without a connection | inline; then an independent verifier (Risk item 4) | pending |
+| T3.6 | S13 | The queue without a connection | inline, on `feat/h3-offline`; then an independent verifier (Risk item 4) | written (L13), to be verified |
 | T3.7 | S14 | The copy in the vault | to decide; Risk item 1 | pending |
 | T3.8 | S15, S16 | Texts, documents, fixtures and version 2.0.0 | inline | pending |
 
@@ -96,3 +96,17 @@ T3.3 and T3.4 leave `develop` without a working game between them only on the br
   - A new level is told by the ceremony that was already there: the game is read again when the last play has its answer.
   - Rewards are not here. Whether they are made and deleted in the Shop was asked to the user and is still open.
   - Checks: 2850 tests, types clean, lint with its 4 known warnings, build. In Chrome at 390px over the server in memory: write, change, reschedule, delete, score, a double tap, light and dark; nothing under 42px to touch and no page errors. Not tried in Obsidian itself yet.
+- **L12 (2026-12-29), T3.6 begun: how the queue works.** S13 says "actions on tasks", so everything of S12 waits: completing, undoing, ticking, scoring, and also writing, changing and deleting. Decided here, not said by the user:
+  - A write is kept on the device before it is sent and leaves it only when the server has answered. The device's store is the only copy: every step reads it again, so a plugin that was reloaded in the middle neither loses a write nor writes over the ones of the new one. Sent twice, the same key makes it one.
+  - One goes at a time, in order. A failure that says nothing of the write (no connection, a wrong key, too many requests, a server that cannot answer) stops the queue there and the rest wait. A refusal (gone, day closed, not allowed, not valid) drops that one, is told, and the next goes on. What was refused with nobody looking is kept until the home screen tells it.
+  - They go out before every question for the state, whichever screen asks it, and when the device is back online with the home screen open.
+  - Each belongs to its account: with another one in the settings it is neither shown nor sent, and waits for its own.
+  - The server takes a to-do only as of today. One done before midnight and sent after it would be refused and the work lost, so it goes again as done the day it arrives. A daily keeps its day: that is what "the day is closed" is for.
+  - A new subtask has its id from the device, so it can be ticked before the server knows it.
+  - Known and accepted: a write that makes the server fail every time (a fault of the server, not a refusal) would hold the ones behind it until the server is mended.
+- **L13 (2026-12-29), T3.6 written.** Risk: item 4 (what is sent, kept and shown at the same time). The tests of the queue were written before it and could only fail for its absence; the cases found later were seen to fail first.
+  - `TaskOutbox` sends, `DeviceWriteQueue` keeps, and `withWrites` lays what waits over the state. `PendingPlays` is gone: what was done and the state does not hold yet is laid over it in the same place. The server port has one door for all of it, `send`, in the place of three.
+  - The line under the list says "not sent yet", still with "Undo", and another says how many changes wait. Once they are out the first one goes away. A change that is refused with the home screen closed is told by a notice, or when the screen opens again.
+  - Found while writing it. A device whose storage is full went on reading the old value it still held: what was removed from the queue would have come back. It gives the last value for as long as Obsidian is open. And when the queue went out but the game could not be read after it, the list went on showing the old one: it is drawn again.
+  - Not in the queue: what is sent from a note (S10), which asks for a connection as before because the note needs the answer, and buying.
+  - In Chrome at 390px, with the real queue over the storage of the page: done and written without a connection, closed, opened again without one, back online, and refused later. No page errors.

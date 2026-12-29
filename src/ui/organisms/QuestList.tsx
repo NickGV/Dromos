@@ -107,6 +107,7 @@ export function QuestList({ view, onToggleMore, onToggleSubtasks, onFilter, onPl
 					</button>
 				) : null}
 			</div>
+			{view.waiting ? <p className="dromos-quest-waiting">{view.waiting}</p> : null}
 		</section>
 	);
 }

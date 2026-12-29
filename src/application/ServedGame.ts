@@ -12,6 +12,8 @@ export interface ServedGameDeps {
 	readonly account: () => string;
 	/** Milliseconds from any fixed origin. */
 	readonly now: () => number;
+	/** Sends what waits on this device, so the answer counts it (S13); `null` when nothing does. Never rejects. */
+	readonly flush: () => Promise<void> | null;
 }
 
 interface AskedState {
@@ -39,14 +41,13 @@ export class ServedGame {
 		return this.deps.memory.recall(this.deps.account());
 	}
 
-	/** The task or the habit with that id in the last game; `null` when it has none. */
-	task(id: string): ServerTask | null {
-		const state = this.last()?.state;
-		return state?.tasks.find((task) => task.id === id) ?? state?.habits.find((habit) => habit.id === id) ?? null;
+	/** The game now, with what this device had to say told first. Asked once while the answer is on its way, and for a moment after it. */
+	state(): Promise<ServerState> {
+		const sending = this.deps.flush();
+		return sending ? sending.then(() => this.askState()) : this.askState();
 	}
 
-	/** The game now. Asked once while the answer is on its way, and for a moment after it. */
-	state(): Promise<ServerState> {
+	private askState(): Promise<ServerState> {
 		const { account, now, server, memory, clock } = this.deps;
 		const owner = account();
 		const asked = this.askedState;

@@ -6,6 +6,7 @@ const DIFFICULTIES = ['trivial', 'easy', 'medium', 'hard'] as const satisfies re
 
 const maybeDay = nullable(dayFrom);
 const maybeText = nullable(textFrom);
+export const difficultyFrom = oneOf(DIFFICULTIES);
 const byDifficulty = recordOf(DIFFICULTIES, numberFrom);
 
 /** The answer of `GET /v1/state`. Throws when it is not one; a field this version does not know is left out. */
@@ -106,7 +107,7 @@ function playedTaskFrom(json: unknown): ServerTodo | ServerDaily {
 	const kind = oneOf(['todo', 'daily'])(task.kind);
 	const played = {
 		...baseFrom(task),
-		difficulty: oneOf(DIFFICULTIES)(task.difficulty),
+		difficulty: difficultyFrom(task.difficulty),
 		skills: listFrom(task.skills, textFrom),
 		checklist: listFrom(task.checklist, (value) => {
 			const item = recordFrom(value);
@@ -143,7 +144,7 @@ function baseFrom(task: Readonly<Record<string, unknown>>) {
 	};
 }
 
-function weekdayFrom(value: unknown): number {
+export function weekdayFrom(value: unknown): number {
 	const weekday = wholeFrom(value);
 	if (weekday < 0 || weekday > 6) throw new Error('expected a weekday');
 	return weekday;

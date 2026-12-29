@@ -95,7 +95,7 @@ describe('LinkHabitToArea (ADR-017)', () => {
 
 		await link.execute(PATH, 'Leer 10 minutos');
 
-		expect(server.created[0]).toMatchObject({ weekdays: [6, 0], checklist: ['Elegir libro'] });
+		expect(server.created[0]).toMatchObject({ weekdays: [6, 0], checklist: [{ title: 'Elegir libro' }] });
 	});
 });
 

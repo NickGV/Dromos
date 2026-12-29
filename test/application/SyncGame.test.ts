@@ -35,7 +35,7 @@ function setup(options: Options = {}) {
 	const reopen = () => {
 		const state = new GameState();
 		const sync = new SyncGame({
-			game: served.reopen(),
+			game: served.reopen().game,
 			server: served.server,
 			skills,
 			campaigns: new InMemoryCampaignRepository([], options.completed ?? []),

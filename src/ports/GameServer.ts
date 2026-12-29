@@ -1,4 +1,4 @@
-import type { NewServerTask, ServerGoldMoved, ServerLedgerRow, ServerPlayed, ServerPurchase, ServerPurse, ServerRules, ServerSkill, ServerState, ServerTask, TaskChanges, TaskPlay } from './ServerState';
+import type { NewServerTask, ServerGoldMoved, ServerLedgerRow, ServerPlayed, ServerPurchase, ServerPurse, ServerRules, ServerSkill, ServerState, ServerTask, TaskWrite } from './ServerState';
 
 /** What a key can do: see everything, play (complete, score, buy), change what there is, manage the keys. */
 export const SERVER_PERMISSIONS = ['read', 'play', 'edit', 'admin'] as const;
@@ -43,15 +43,12 @@ export interface GameServer {
 	putTitle(title: string): Promise<void>;
 	/** Creates a task, once however many times it has to be sent. A `conflict` with the reason `id_taken` is one that has its id. */
 	createTask(task: NewServerTask): Promise<void>;
-	/** Changes some fields of a task. `not-found` is one that is not there. */
-	editTask(id: string, changes: TaskChanges): Promise<void>;
-	/** Deletes a task; what it earned stays. */
-	deleteTask(id: string): Promise<void>;
 	/**
-	 * Completes a task, ticks one of its subtasks, or takes either back. The same `key` is the same play: sent again it
-	 * is done once. A `conflict` is a day that cannot be changed any more; `not-found`, a task that is not there.
+	 * Does something with a task, or makes, changes or deletes one. The same `key` is the same write: sent again it is
+	 * done once and answers the same. A `conflict` is one the game does not allow, and `not-found` one of a task that is
+	 * not there.
 	 */
-	play(play: TaskPlay, key: string): Promise<ServerPlayed>;
+	send(write: TaskWrite, key: string): Promise<ServerPlayed>;
 	/**
 	 * Buys something for gold, once however many times it has to be sent. A `conflict` says why it was not sold:
 	 * `not_enough_gold` or `offer_already_bought`; `not-found` is a reward that is not there any more.

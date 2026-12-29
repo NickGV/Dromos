@@ -18,7 +18,7 @@ function setup({ offers = [], entries = [], offersBought = [] }: { offers?: Offe
 	const settings = Object.assign(served.settings, { configured: true });
 	const note = new InMemoryOfferRepository(offers);
 	/** Obsidian opened again on this device. */
-	const reopen = () => new LoadShop({ game: served.reopen(), offers: note, clock: served.clock, isConfigured: () => settings.configured });
+	const reopen = () => new LoadShop({ game: served.reopen().game, offers: note, clock: served.clock, isConfigured: () => settings.configured });
 	return { ...served, settings, note, load: reopen(), reopen };
 }
 
