@@ -21,7 +21,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 | Task | Who | What | Status |
 |---|---|---|---|
 | T6.1 | Nick | See what the import would do with the real account, without writing (commands in `README.md` of `dromos-api`, "Importing from Habitica") | pending |
-| T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | in progress: pushed (L2) |
+| T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | in progress: pushed (L2); both secrets and one green backup (L3) |
 | T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated without losing its data | pending |
 | T6.4 | with Nick | The rehearsal, below | pending, after T6.1 and T6.2 |
 | T6.5 | with Nick | The cutover, below | pending, after T6.3 and T6.4, and after Dromos 1.0.0 closes M13 (assumption: 2.0.0 comes after it) |
@@ -50,3 +50,4 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 
 - **L1 (2026-12-29), written.** Gathered from the master document, the operating guide of `dromos-api`, `HANDOFF.md` of Kairos and what H3, H4 and H5 left for this milestone. Nothing of it has been done.
 - **L2 (2026-12-29), pushed.** Nick: "ok ya tienes permisos  sube dromos-api y kairos tambien porfavor". `main` of `dromos-api` (`a95aae8`) and `develop` of Kairos (`4d736db`) are on GitHub, both private; `main` of Kairos did not move. Checked before: no secret in the commits, every commit by NickGV, and Vercel is not linked to GitHub, so a push deploys nothing. The daily backup ends in red until its two secrets exist. Dromos was not asked for and is not pushed.
+- **L3 (2026-12-29), the first backup.** Nick created the two secrets. The first run (52611549073) saved the database, encrypted it, restored it into an empty one and found its 13 tables as they were saved. It holds only test data so far. Still to be seen by Nick, for S5: that the passphrase kept outside GitHub opens a copy.
