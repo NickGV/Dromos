@@ -30,6 +30,7 @@ export * from './ReadReflection';
 export * from './ReadTakeaway';
 export * from './SyncCampaigns';
 export * from './SyncGame';
+export * from './ServedGame';
 export * from './StartReading';
 export * from './SyncQuests';
 export * from './sendAndLink';
