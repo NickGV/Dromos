@@ -29,7 +29,7 @@ export interface ShopScreenProps {
  * The Shop as a stall of the era (M10 S1, S2, S4, S6): its header card, "Shop", then the stall, the
  * merchant behind his counter with the gold on a coin plaque hung at its corner, and on the counter
  * below it a note when the shop cannot sell (offline, without credentials) or is being read, then the
- * tabs: the user's Habitica rewards, Esdras's offers and the last purchases. A tab of wares holds a
+ * tabs: the user's rewards, Esdras's offers and the last purchases. A tab of wares holds a
  * grid of tiles, each the ware's drawing, name and price, locked with the gold it lacks when the gold
  * cannot reach it, and the detail panel of the chosen one: drawn large, with its notes or Esdras's
  * why and last day, its price, the gold left after it, and Buy, which names what it buys and its
@@ -225,7 +225,6 @@ function purchasesPanel(view: PurchasesView, shown: boolean, idPrefix: string) {
 						))}
 					</ul>
 				) : null}
-				{view.unreadable ? <p className="dromos-shop-unreadable">{view.unreadable}</p> : null}
 			</div>
 		</div>
 	);

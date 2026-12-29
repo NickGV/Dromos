@@ -130,6 +130,17 @@ export interface ServerPurse {
 	readonly entries: readonly ServerPurseEntry[];
 }
 
+/** What is bought: one of the rewards, or an offer of Esdras's, which the server hears of when it is sold. */
+export type ServerPurchase = { readonly rewardId: string } | { readonly what: string; readonly price: number; readonly offer: string };
+
+/** What a write did to the gold. */
+export interface ServerGoldMoved {
+	/** Negative when it was spent or taken back. */
+	readonly gold: number;
+	/** The gold left. */
+	readonly balance: number;
+}
+
 /** One row of the ledger: a completion, one taken back, or the bonus of a streak. */
 export interface ServerLedgerRow {
 	readonly day: string;

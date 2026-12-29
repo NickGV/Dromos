@@ -1,6 +1,6 @@
-import { SERVER_PERMISSIONS, type GameServer, type ServerKey, type ServerLedgerRow, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../ports';
+import { GameServerError, SERVER_PERMISSIONS, type GameServer, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../ports';
 import { listFrom, recordFrom, textFrom } from './answers';
-import { ledgerFrom, purseFrom, stateFrom, tasksFrom } from './gameAnswers';
+import { goldMovedFrom, ledgerFrom, purseFrom, stateFrom, tasksFrom } from './gameAnswers';
 import type { ServerClient } from './ServerClient';
 
 /** `GameServer` over the HTTP contract of `dromos-api`. */
@@ -45,6 +45,18 @@ export class DromosServer implements GameServer {
 
 	putTitle(title: string): Promise<void> {
 		return this.put('/title', { title });
+	}
+
+	/** It may arrive and its answer be lost: sent again with the same key, the server buys it once and answers the same. */
+	async buy(purchase: ServerPurchase): Promise<ServerGoldMoved> {
+		const key = this.newKey();
+		const send = (): Promise<ServerGoldMoved> => this.client.write('POST', '/purchases', goldMovedFrom, { key, body: purchase });
+		try {
+			return await send();
+		} catch (error) {
+			if (error instanceof GameServerError && (error.kind === 'offline' || error.kind === 'unavailable')) return send();
+			throw error;
+		}
 	}
 
 	/** What the write leaves is read in the next state, so its answer is not. */

@@ -1,5 +1,5 @@
 import { STAT_IDS, type CurveConfig, type Difficulty } from '../../domain';
-import type { ServerCharacter, ServerDaily, ServerHabit, ServerLedgerRow, ServerPurse, ServerPurseEntry, ServerReward, ServerRules, ServerSkill, ServerState, ServerTask, ServerTodo } from '../../ports';
+import type { ServerCharacter, ServerDaily, ServerGoldMoved, ServerHabit, ServerLedgerRow, ServerPurse, ServerPurseEntry, ServerReward, ServerRules, ServerSkill, ServerState, ServerTask, ServerTodo } from '../../ports';
 import { dayFrom, flagFrom, listFrom, nullable, numberFrom, oneOf, recordFrom, recordOf, textFrom, wholeFrom } from './answers';
 
 const DIFFICULTIES = ['trivial', 'easy', 'medium', 'hard'] as const satisfies readonly Difficulty[];
@@ -50,6 +50,12 @@ export function ledgerRowFrom(json: unknown): ServerLedgerRow {
 export function purseFrom(json: unknown): ServerPurse {
 	const purse = recordFrom(json);
 	return { offersBought: listFrom(purse.offersBought, textFrom), entries: listFrom(purse.entries, purseEntryFrom) };
+}
+
+/** The answer of a write that moves gold. */
+export function goldMovedFrom(json: unknown): ServerGoldMoved {
+	const { gold, balance } = recordFrom(json);
+	return { gold: wholeFrom(gold), balance: wholeFrom(balance) };
 }
 
 function purseEntryFrom(json: unknown): ServerPurseEntry {

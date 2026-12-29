@@ -2,8 +2,6 @@ import type { Plugin } from 'obsidian';
 import { createTranslator } from '../i18n';
 import {
 	HabiticaClient,
-	HabiticaGoldAccount,
-	HabiticaRewardCatalog,
 	HabiticaTagCatalog,
 	HabiticaTaskCreator,
 	type HabiticaCredentials,
@@ -19,7 +17,6 @@ import {
 	LedgerDevice,
 	ledgerFolderPath,
 	notePathIn,
-	purseNotePath,
 	shopNotePath,
 	titlesNotePath,
 	VaultAppNoteRepository,
@@ -30,13 +27,12 @@ import {
 	VaultLedgerRepository,
 	VaultOfferRepository,
 	VaultPaintingSource,
-	VaultPurseRepository,
 	VaultResourceRepository,
 	VaultRulesRepository,
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyOffer, BuyReward, CampaignState, CheckServer, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, ServedGame, StartReading, SyncCampaigns, SyncGame, SyncQuests, ToldLevels } from '../application';
+import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyWare, CampaignState, CheckServer, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, ServedGame, StartReading, SyncCampaigns, SyncGame, SyncQuests, ToldLevels } from '../application';
 import type { Settings } from '../ports';
 import { VIEW_TYPE_DROMOS, type ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
@@ -76,10 +72,6 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 		userId: settings.habiticaUserId.trim(),
 		apiToken: settings.habiticaApiToken.trim(),
 	});
-	const hasCredentials = (): boolean => {
-		const { userId, apiToken } = credentials();
-		return userId !== '' && apiToken !== '';
-	};
 
 	const settingsListeners = new Set<() => void>();
 	const clock = new SystemClock();
@@ -146,11 +138,6 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 		const file = plugin.app.vault.getFileByPath(path);
 		if (file) void plugin.app.workspace.getLeaf('tab').openFile(file);
 	};
-	// The Shop (M10, ADR-019): Habitica's gold and the user's own rewards, read on open and on Sync.
-	const goldAccount = new HabiticaGoldAccount(habitica);
-	const rewardCatalog = new HabiticaRewardCatalog(habitica);
-	// The purse (M10 S3): every purchase and level bonus, written once Habitica confirms it.
-	const purse = new VaultPurseRepository(plugin.app, notePathIn(vaultFolder, purseNotePath), () => clock.today());
 	// Esdras's offers (M10 S2): Shop.md, which only Esdras writes; Dromos reads it with the shop.
 	const offers = new VaultOfferRepository(plugin.app, notePathIn(vaultFolder, shopNotePath));
 	// The titles Esdras grants (ADR-020): Titles.md, which only Esdras writes; Dromos reads it on open and after each sync.
@@ -297,9 +284,8 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			},
 			// The Shop (M10 S1, S4): a purchase is confirmed in a card first, and its outcome is a toast.
 			shop: {
-				loadShop: timedMethod(new LoadShop({ gold: goldAccount, rewards: rewardCatalog, tags: sendDeps.tags, purse, offers, store: deviceStore, clock, hasCredentials }), 'execute', 'loadShop', perfLog, now),
-				buyReward: new BuyReward({ rewards: rewardCatalog, gold: goldAccount, purse, clock, hasCredentials }),
-				buyOffer: new BuyOffer({ rewards: rewardCatalog, gold: goldAccount, purse, store: deviceStore, clock, hasCredentials }),
+				loadShop: timedMethod(new LoadShop({ game, offers, clock, isConfigured: isServerConfigured }), 'execute', 'loadShop', perfLog, now),
+				buyWare: new BuyWare({ server, game, clock }),
 				openCard: createOpenCardModal(plugin.app),
 				notify: showNotice,
 				sceneArt,

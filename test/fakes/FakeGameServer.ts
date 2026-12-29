@@ -1,10 +1,10 @@
-import type { GameServer, ServerKey, ServerLedgerRow, ServerPurse, ServerRules, ServerSkill, ServerState, ServerTask } from '../../src/ports';
+import { GameServerError, type GameServer, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../src/ports';
 
 /** A game server that answers what the test says, and records what it was asked and told. */
 export class FakeGameServer implements GameServer {
 	readonly asked: string[] = [];
 	/** The writes, in order. */
-	readonly told: { readonly what: 'skill' | 'rules' | 'title'; readonly value: unknown }[] = [];
+	readonly told: { readonly what: 'skill' | 'rules' | 'title' | 'purchase'; readonly value: unknown }[] = [];
 	/** Rejects the next questions while it is set. */
 	failure: Error | null = null;
 	/** Tasks that are not in the state: done before today, or deleted. */
@@ -58,6 +58,24 @@ export class FakeGameServer implements GameServer {
 
 	putTitle(title: string): Promise<void> {
 		return this.tell('title', title, () => ({ character: { ...this.game.character, title } }));
+	}
+
+	/** Sells as the server does: an offer once, and nothing the gold does not pay. */
+	async buy(purchase: ServerPurchase): Promise<ServerGoldMoved> {
+		await this.answer('purchase', null);
+		const { rewards, gold, today } = this.game;
+		const reward = 'rewardId' in purchase ? rewards.find(({ id }) => id === purchase.rewardId) : null;
+		if (reward === undefined) throw new GameServerError('not-found');
+		const { what, price, offer } = 'rewardId' in purchase ? { what: reward?.name ?? '', price: reward?.price ?? 0, offer: null } : purchase;
+		if (offer !== null && this.gold.offersBought.includes(offer)) throw new GameServerError('conflict', { reason: 'offer_already_bought' });
+		if (price > gold) throw new GameServerError('conflict', { reason: 'not_enough_gold' });
+		this.told.push({ what: 'purchase', value: purchase });
+		this.game = { ...this.game, gold: gold - price, version: this.game.version + 1 };
+		this.gold = {
+			offersBought: [...this.gold.offersBought, ...(offer === null ? [] : [offer])],
+			entries: [...this.gold.entries, { day: today, kind: 'purchase', what, gold: -price, level: null, offer, taskId: null, taskDay: null }],
+		};
+		return { gold: -price, balance: gold - price };
 	}
 
 	private async tell(what: 'skill' | 'rules' | 'title', value: unknown, change: () => Partial<ServerState>): Promise<void> {

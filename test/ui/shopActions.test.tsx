@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ShopSnapshot } from '../../src/application';
 import type { CardModalOptions } from '../../src/ui/containers/LibraryPanel';
 import { askToConfirm, buyAfterConfirming, shopAfter } from '../../src/ui/containers/shopActions';
+import { aReward } from '../fakes/rewards';
 
 /** Opens a fake card: records what it was opened with and whether it was closed. */
 function fakeCard() {
@@ -107,30 +108,29 @@ describe('buyAfterConfirming (M10 S1)', () => {
 });
 
 describe('shopAfter: the shop once a purchase settles (M10 S1-S3)', () => {
-	const COFFEE = { id: 'r-coffee', name: 'Coffee out', notes: null, price: 20, alias: null, tags: [] };
+	const COFFEE = aReward('r-coffee', 'Coffee out', 20);
 	const BOOK_WEEK = { id: 'book-week', offer: 'A book of the week', price: 40, why: null, until: null };
-	const shop: ShopSnapshot = { status: { kind: 'ready' }, gold: 124, rewards: [COFFEE], purchases: [], purseUnreadable: [], offers: [BOOK_WEEK], offersUnreadable: [] };
-	const offerRow = { date: '2026-11-11', kind: 'purchase', what: 'A book of the week', gold: -40, level: null, offer: 'book-week' } as const;
+	const row = (what: string, gold: number, offer: string | null = null) => ({ date: '2026-11-11', kind: 'purchase', what, gold, level: null, offer }) as const;
+	const shop: ShopSnapshot = { status: { kind: 'ready' }, gold: 124, rewards: [COFFEE], purchases: [], offers: [BOOK_WEEK], offersUnreadable: [] };
 
-	it('shows the gold Habitica returned, the purchase first in the purse, and takes a bought offer away', () => {
-		const after = shopAfter(shop, { kind: 'bought', item: { name: 'A book of the week', price: 40 }, gold: 84, recorded: true, entry: offerRow });
+	it('shows the gold left, the purchase first, and takes a bought offer away', () => {
+		const entry = row('A book of the week', -40, 'book-week');
 
-		expect(after).toEqual({ ...shop, gold: 84, purchases: [offerRow], offers: [] });
+		expect(shopAfter(shop, { kind: 'bought', item: { name: 'A book of the week', price: 40 }, gold: 84, entry })).toEqual({ ...shop, gold: 84, purchases: [entry], offers: [] });
 	});
 
-	it('keeps the purse as it was when the row could not be written, but still takes the offer away', () => {
-		const after = shopAfter(shop, { kind: 'bought', item: { name: 'A book of the week', price: 40 }, gold: 84, recorded: false, entry: offerRow });
+	it('keeps the offers after buying a reward, and only the last five purchases', () => {
+		const before = ['a', 'b', 'c', 'd', 'e'].map((what) => row(what, -1));
+		const after = shopAfter({ ...shop, purchases: before }, { kind: 'bought', item: COFFEE, gold: 104, entry: row('Coffee out', -20) });
 
-		expect(after).toEqual({ ...shop, gold: 84, offers: [] });
+		expect(after.offers).toEqual([BOOK_WEEK]);
+		expect(after.purchases.map(({ what }) => what)).toEqual(['Coffee out', 'a', 'b', 'c', 'd']);
 	});
 
-	it('shows the gold a refusal read, and changes nothing after a failure', () => {
+	it('shows the gold a refusal read, and changes nothing after any other outcome', () => {
 		expect(shopAfter(shop, { kind: 'too-dear', item: COFFEE, gold: 12 })).toEqual({ ...shop, gold: 12 });
 		expect(shopAfter(shop, { kind: 'failed', item: COFFEE, status: { kind: 'offline' } })).toBe(shop);
-	});
-
-	it('asks for a new read when it cannot tell the gold or the offer is gone', () => {
-		expect(shopAfter(shop, { kind: 'bought', item: COFFEE, gold: null, recorded: true, entry: { ...offerRow, what: 'Coffee out', gold: -20, offer: null } })).toBeNull();
-		expect(shopAfter(shop, { kind: 'already-bought', item: { name: 'A book of the week', price: 40 } })).toBeNull();
+		expect(shopAfter(shop, { kind: 'already-bought', item: { name: 'A book of the week', price: 40 } })).toBe(shop);
+		expect(shopAfter(shop, { kind: 'gone', item: COFFEE })).toBe(shop);
 	});
 });

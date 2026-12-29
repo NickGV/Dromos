@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { HttpFunction, HttpResponse } from '../../../src/adapters/http/http';
 import { DromosServer } from '../../../src/adapters/server/DromosServer';
 import { stateFrom } from '../../../src/adapters/server/gameAnswers';
 import { ServerClient } from '../../../src/adapters/server/ServerClient';
@@ -101,5 +102,60 @@ describe('DromosServer: what the plugin tells (H3 S7)', () => {
 				gold: { todo: { trivial: 1, easy: 2, medium: 3, hard: 5 }, daily: { trivial: 1, easy: 1, medium: 2, hard: 3 }, streak_bonus: 5, habit: { up: 1, down: 5 } },
 			},
 		});
+	});
+});
+
+describe('DromosServer.buy (H3 S11)', () => {
+	const PURCHASES = 'https://game.example.org/v1/purchases';
+	const OFFER = { what: 'A long walk', price: 30, offer: 'walk' };
+	/** A server that gives these answers to the purchases, one after another. */
+	function selling(...answers: (HttpResponse | Error)[]) {
+		const sent: { readonly url: string; readonly key: string | undefined; readonly body: unknown }[] = [];
+		const http: HttpFunction = ({ url, headers, body }) => {
+			sent.push({ url, key: headers?.['idempotency-key'], body: JSON.parse(body ?? '') as unknown });
+			const answer = answers[sent.length - 1] ?? new Error('not scripted');
+			return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+		};
+		let keys = 0;
+		const server = new DromosServer(new ServerClient(http, () => ({ address: 'https://game.example.org', userId: 'u', key: 'k' })), () => `key-${(keys += 1)}`);
+		return { server, sent };
+	}
+	const SOLD = respond(200, { gold: -30, balance: 12 });
+
+	it('sends the purchase and answers with the gold it moved and the gold left', async () => {
+		const { server, sent } = selling(SOLD, SOLD);
+
+		expect(await server.buy(OFFER)).toEqual({ gold: -30, balance: 12 });
+		await server.buy({ rewardId: 'r-coffee' });
+
+		expect(sent).toEqual([
+			{ url: PURCHASES, key: 'key-1', body: OFFER },
+			{ url: PURCHASES, key: 'key-2', body: { rewardId: 'r-coffee' } },
+		]);
+	});
+
+	it.each([new Error('net::ERR_CONNECTION_RESET'), respond(503, {})])('sends it once more with the same key when nobody said whether it arrived', async (lost) => {
+		const { server, sent } = selling(lost, SOLD);
+
+		expect(await server.buy(OFFER)).toEqual({ gold: -30, balance: 12 });
+		expect(sent.map(({ key }) => key)).toEqual(['key-1', 'key-1']);
+	});
+
+	it('gives up after that', async () => {
+		const { server, sent } = selling(new Error('down'), new Error('down'), SOLD);
+
+		await expect(server.buy(OFFER)).rejects.toMatchObject({ kind: 'offline' });
+		expect(sent).toHaveLength(2);
+	});
+
+	it.each([
+		[respond(409, { error: { type: 'conflict', message: 'No', reason: 'not_enough_gold' } }), { kind: 'conflict', reason: 'not_enough_gold' }],
+		[respond(404, { error: { type: 'not_found', message: 'No' } }), { kind: 'not-found' }],
+		[respond(200, { gold: 'many' }), { kind: 'unexpected' }],
+	])('does not send again what the server refused or answered oddly', async (answer, failure) => {
+		const { server, sent } = selling(answer, SOLD);
+
+		await expect(server.buy(OFFER)).rejects.toMatchObject(failure);
+		expect(sent).toHaveLength(1);
 	});
 });

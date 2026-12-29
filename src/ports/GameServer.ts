@@ -1,4 +1,4 @@
-import type { ServerLedgerRow, ServerPurse, ServerRules, ServerSkill, ServerState, ServerTask } from './ServerState';
+import type { ServerGoldMoved, ServerLedgerRow, ServerPurchase, ServerPurse, ServerRules, ServerSkill, ServerState, ServerTask } from './ServerState';
 
 /** What a key can do: see everything, play (complete, score, buy), change what there is, manage the keys. */
 export const SERVER_PERMISSIONS = ['read', 'play', 'edit', 'admin'] as const;
@@ -41,4 +41,9 @@ export interface GameServer {
 	/** The rules that play from now on. */
 	putRules(rules: ServerRules): Promise<void>;
 	putTitle(title: string): Promise<void>;
+	/**
+	 * Buys something for gold, once however many times it has to be sent. A `conflict` says why it was not sold:
+	 * `not_enough_gold` or `offer_already_bought`; `not-found` is a reward that is not there any more.
+	 */
+	buy(purchase: ServerPurchase): Promise<ServerGoldMoved>;
 }

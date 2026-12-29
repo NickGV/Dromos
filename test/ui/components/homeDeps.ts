@@ -51,8 +51,7 @@ export function homeDeps(
 	};
 	const shop: ShopDeps = {
 		loadShop: { execute: never },
-		buyReward: { execute: never },
-		buyOffer: { execute: never },
+		buyWare: { execute: never },
 		openCard: () => ({ show: noop, close: noop }),
 		notify: noop,
 		sceneArt: { execute: () => NO_SCENE_ART },
