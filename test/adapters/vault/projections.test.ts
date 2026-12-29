@@ -213,6 +213,14 @@ describe('a note that holds more progress than what is to be written (H3 S14)', 
 		expect(isSkillAhead(undefined, LOCKED, null)).toBe(false);
 	});
 
+	it('is ahead with more in one stat, though its XP is less: the server lacks what fed it', () => {
+		const stats = { ...CHARACTER.stats, fuerza: 6 };
+
+		expect(isCharacterAhead({ total_xp: 300, stats }, CHARACTER, null)).toBe(true);
+		expect(isCharacterAhead({ total_xp: 300, stats }, CHARACTER, 300)).toBe(false);
+		expect(isCharacterAhead({ total_xp: 300, stats: CHARACTER.stats }, CHARACTER, null)).toBe(false);
+	});
+
 	it('an unlock is for ever: a skill unlocked in its note is never locked', () => {
 		expect(isSkillAhead({ unlocked: true, xp: 0 }, LOCKED, 0)).toBe(true);
 	});

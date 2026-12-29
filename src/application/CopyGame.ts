@@ -113,6 +113,9 @@ export class CopyGame {
 		if (saved === 'missing') return 'no-character';
 		if (saved === 'ahead') return 'behind';
 		written.character = xp;
+		const kept = this.kept();
+		// At once: Obsidian may be closed before the copy ends.
+		if (kept && isWanted()) this.keep({ ...kept, written });
 
 		let trouble: CopyTrouble | null = null;
 		const attempt = async (write: () => Promise<unknown>): Promise<void> => {

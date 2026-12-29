@@ -218,6 +218,28 @@ describe('CopyGame: a progress the server does not have (H3 S14)', () => {
 		expect([characters.xp, skills.projections.get('lector')?.xp]).toEqual([30, 30]);
 	});
 
+	it('remembers what it wrote in the character at once: Obsidian may be closed before the copy ends', async () => {
+		const { copy, notes, characters, server, open } = setup();
+		await copy.turnOn();
+		server.game = withXp(200);
+		let isWriting = (): void => undefined;
+		const writing = new Promise<void>((resolve) => (isWriting = resolve));
+		const add = notes.addRows.bind(notes);
+		notes.addRows = () => {
+			isWriting();
+			return new Promise(() => undefined);
+		};
+		void copy.execute();
+		await writing;
+
+		notes.addRows = add;
+		server.game = { ...withXp(190), version: 201 };
+		const later = open();
+		await later.execute();
+
+		expect([characters.xp, later.status()]).toEqual([190, { kind: 'on', copiedAt: NOW, trouble: null }]);
+	});
+
 	it('leaves a skill note that holds more than the server as it is, writes the rest and says so', async () => {
 		const { copy, characters, skills, notes, server } = setup();
 		await copy.turnOn();
