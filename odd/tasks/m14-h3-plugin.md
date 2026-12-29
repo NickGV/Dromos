@@ -34,7 +34,7 @@ Branch `feat/h3-plugin` from `develop`, in the worktree `../dromos-worktrees/m14
 | T3.2 | S4, S5 | The state of the server, asked once and kept on the device | inline | done: the commit of L6; no screen uses it until T3.3 |
 | T3.3 | S1, S6-S9, S11 | The screens read the server; unlocks, rules and title go to it; the Shop reads and buys; Habitica out of the reads | inline, in slices on one branch; then an independent verifier (Risk item 3), together with T3.4 | written: `cbf7dbf`, `31783f5`, `4ea97e9`, `f165a57`, `ea1552b`, `fbd1eb7`; verified with T3.4 (L9) |
 | T3.4 | S1, S10 | Creating and linking on the server; the code of Habitica is deleted | inline | written: `d9b5ee0`, `cc7e5ab`; verified (L9) |
-| T3.5 | S12 | Actions on tasks: design on the phone, then the list | inline | pending |
+| T3.5 | S12 | Actions on tasks: design on the phone, then the list | inline, in slices on `feat/h3-actions` | in progress: complete, undo, tick and yesterday (`3f396f0`, `43755c7`); the card (create, edit, reschedule, delete) and habits pending |
 | T3.6 | S13 | The queue without a connection | inline; then an independent verifier (Risk item 4) | pending |
 | T3.7 | S14 | The copy in the vault | to decide; Risk item 1 | pending |
 | T3.8 | S15, S16 | Texts, documents, fixtures and version 2.0.0 | inline | pending |
@@ -80,3 +80,10 @@ T3.3 and T3.4 leave `develop` without a working game between them only on the br
   - The Shop said "Nothing bought yet" on a device that has never known the purchases. It says that it does not know yet.
   - A part asked while the account changed in the settings could be kept as the other account's. It is not kept.
   - Known and accepted: the ledger and the purse are asked for the last 366 days and never further back (S6 says in parts); L6 has why.
+- **L10 (2026-12-29), T3.5 begun: the design, and its first half written.** Decided here, on the phone first, not said by the user:
+  - The circle of a row is the checkbox, 44px to touch, and the rest of the row does nothing yet. A subtask is a checkbox in its whole line. A to-do done today stays in the list, last, so it can be taken back.
+  - What came of it goes in a quiet line under the list ("Read: done · +10 XP · +2 gold · streak of 4 days"), where it moves no row, with "Undo". A folded list keeps the quest just touched in sight, or its check would never be seen.
+  - The dailies left from yesterday have a panel of their own above the list, only while there are any.
+  - What was done and the last state may not hold is laid over it by the version each play left (`PendingPlays`), so a sync that asked before and answers after takes nothing back. The queue of T3.6 builds on it.
+  - Next: the title opens a card to edit, reschedule and delete, the same card makes a new quest, and habits get a filter of their own with their + and -.
+  - Seen in Chrome at 390px with the real home screen over the server in memory: complete, take back, yesterday, tick.
