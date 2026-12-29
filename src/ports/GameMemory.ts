@@ -1,12 +1,20 @@
-import type { ServerLedgerRow, ServerState } from './ServerState';
+import type { ServerLedgerRow, ServerPurse, ServerState, ServerTask } from './ServerState';
+
+/** An answer and the version of the game it is of: while the game has not moved it need not be asked again. */
+export interface OfVersion {
+	readonly version: number;
+}
 
 /** What this device last heard from the server, to show it before the answer comes and without a connection. */
 export interface RememberedGame {
 	readonly state: ServerState;
 	/** When the server answered it. */
 	readonly readAt: Date;
-	/** The rows of the last ledger asked and the version of the game they are of; `null` before the first. */
-	readonly ledger: { readonly version: number; readonly rows: readonly ServerLedgerRow[] } | null;
+	/** The parts asked on their own, each `null` until it is. */
+	readonly ledger: (OfVersion & { readonly rows: readonly ServerLedgerRow[] }) | null;
+	readonly purse: (OfVersion & ServerPurse) | null;
+	/** The tasks the notes name that are not in the state, and the ids the server does not have. */
+	readonly linked: (OfVersion & { readonly tasks: readonly ServerTask[]; readonly unknown: readonly string[] }) | null;
 }
 
 /**

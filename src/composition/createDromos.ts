@@ -13,6 +13,7 @@ import {
 } from '../adapters/habitica';
 import { createObsidianHttp, timedHttp } from '../adapters/http';
 import { DromosServer, ServerClient, type ServerConnection } from '../adapters/server';
+import { newId } from '../adapters/newId';
 import type { ViewVisibility } from '../application/diagnostics/probeResults';
 import type { VaultReadProbe } from '../adapters/obsidian/performanceProbe';
 import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, currentDeviceKind, DromosSettingTab, renderIcon, repairDoneMessage, repairNothingMessage, RepairLedgerModal, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, observeLongAnimationFrames, PerformanceReportModal, PluginSettingsStore, runPerformanceProbes, sampleFrames, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
@@ -104,7 +105,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	// The user's own server (M14): for now only the settings tab talks to it, to check the connection.
 	const connection = (): ServerConnection => ({ address: settings.serverAddress, userId: settings.serverUserId, key: settings.serverKey });
 	const isServerConfigured = (): boolean => [settings.serverAddress, settings.serverUserId, settings.serverKey].every((value) => value.trim() !== '');
-	const checkServer = new CheckServer({ server: new DromosServer(new ServerClient(http, connection)), isConfigured: isServerConfigured });
+	const checkServer = new CheckServer({ server: new DromosServer(new ServerClient(http, connection), newId), isConfigured: isServerConfigured });
 	const source = new HabiticaTaskSource(habitica, clock);
 	const campaignState = new CampaignState();
 	const campaignRepository = new VaultCampaignRepository(plugin.app);

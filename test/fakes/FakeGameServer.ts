@@ -1,10 +1,15 @@
-import type { GameServer, ServerKey, ServerLedgerRow, ServerState } from '../../src/ports';
+import type { GameServer, ServerKey, ServerLedgerRow, ServerPurse, ServerRules, ServerSkill, ServerState, ServerTask } from '../../src/ports';
 
-/** A game server that answers what the test says, and records what it was asked. */
+/** A game server that answers what the test says, and records what it was asked and told. */
 export class FakeGameServer implements GameServer {
 	readonly asked: string[] = [];
+	/** The writes, in order. */
+	readonly told: { readonly what: 'skill' | 'rules' | 'title'; readonly value: unknown }[] = [];
 	/** Rejects the next questions while it is set. */
 	failure: Error | null = null;
+	/** Tasks that are not in the state: done before today, or deleted. */
+	otherTasks: readonly ServerTask[] = [];
+	gold: ServerPurse = { offersBought: [], entries: [] };
 
 	constructor(
 		public game: ServerState,
@@ -24,6 +29,41 @@ export class FakeGameServer implements GameServer {
 			`ledger ${from} ${to}`,
 			this.rows.filter(({ day }) => day >= from && day <= to),
 		);
+	}
+
+	purse(from: string, to: string): Promise<ServerPurse> {
+		return this.answer(`purse ${from} ${to}`, { ...this.gold, entries: this.gold.entries.filter(({ day }) => day >= from && day <= to) });
+	}
+
+	tasks(ids: readonly string[]): Promise<readonly ServerTask[]> {
+		return this.answer(
+			`tasks ${ids.join(' ')}`,
+			[...this.game.tasks, ...this.game.habits, ...this.otherTasks].filter(({ id }) => ids.includes(id)),
+		);
+	}
+
+	putSkill(skill: Pick<ServerSkill, 'id' | 'stat' | 'unlockedOn'>): Promise<void> {
+		return this.tell('skill', skill, () => {
+			const { skills } = this.game;
+			const before = skills.find(({ id }) => id === skill.id);
+			const level = skill.unlockedOn === null ? { level: 0, xpToNext: null, rankIndex: null } : { level: 1, xpToNext: 100, rankIndex: 0 };
+			const after: ServerSkill = { xp: 0, xpIntoLevel: 0, todosDone: 0, ...level, ...before, ...(before?.unlockedOn ? {} : level), ...skill };
+			return { skills: [...skills.filter(({ id }) => id !== skill.id), after] };
+		});
+	}
+
+	putRules(rules: ServerRules): Promise<void> {
+		return this.tell('rules', rules, () => ({ rules }));
+	}
+
+	putTitle(title: string): Promise<void> {
+		return this.tell('title', title, () => ({ character: { ...this.game.character, title } }));
+	}
+
+	private async tell(what: 'skill' | 'rules' | 'title', value: unknown, change: () => Partial<ServerState>): Promise<void> {
+		await this.answer(what, null);
+		this.told.push({ what, value });
+		this.game = { ...this.game, ...change(), version: this.game.version + 1 };
 	}
 
 	/** Answers with what the game was when it was asked, on a later turn as the network does. */

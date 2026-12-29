@@ -1,5 +1,5 @@
 import { STAT_IDS, type Difficulty } from '../../domain';
-import type { ServerCharacter, ServerCurve, ServerDaily, ServerHabit, ServerLedgerRow, ServerReward, ServerRules, ServerSkill, ServerState, ServerTodo } from '../../ports';
+import type { ServerCharacter, ServerCurve, ServerDaily, ServerHabit, ServerLedgerRow, ServerPurse, ServerPurseEntry, ServerReward, ServerRules, ServerSkill, ServerState, ServerTask, ServerTodo } from '../../ports';
 import { dayFrom, flagFrom, listFrom, nullable, numberFrom, oneOf, recordFrom, recordOf, textFrom, wholeFrom } from './answers';
 
 const DIFFICULTIES = ['trivial', 'easy', 'medium', 'hard'] as const satisfies readonly Difficulty[];
@@ -44,6 +44,35 @@ export function ledgerRowFrom(json: unknown): ServerLedgerRow {
 		n: wholeFrom(row.n),
 		imported: flagFrom(row.imported),
 	};
+}
+
+/** The answer of `GET /v1/purse`, without the balance, which the state says. */
+export function purseFrom(json: unknown): ServerPurse {
+	const purse = recordFrom(json);
+	return { offersBought: listFrom(purse.offersBought, textFrom), entries: listFrom(purse.entries, purseEntryFrom) };
+}
+
+function purseEntryFrom(json: unknown): ServerPurseEntry {
+	const entry = recordFrom(json);
+	return {
+		day: dayFrom(entry.day),
+		kind: oneOf(['purchase', 'bonus', 'task', 'streak', 'habit', 'opening'])(entry.kind),
+		what: textFrom(entry.what),
+		gold: wholeFrom(entry.gold),
+		level: nullable(wholeFrom)(entry.level),
+		offer: maybeText(entry.offer),
+		taskId: maybeText(entry.taskId),
+		taskDay: maybeDay(entry.taskDay),
+	};
+}
+
+/** The tasks of the answer of `GET /v1/tasks`. */
+export function tasksFrom(json: unknown): ServerTask[] {
+	return listFrom(recordFrom(json).tasks, taskFrom);
+}
+
+export function taskFrom(json: unknown): ServerTask {
+	return recordFrom(json).kind === 'habit' ? habitFrom(json) : playedTaskFrom(json);
 }
 
 function characterFrom(json: unknown): ServerCharacter {

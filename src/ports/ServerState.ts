@@ -123,6 +123,29 @@ export interface ServerState {
 	readonly rules: ServerRules;
 }
 
+/** One movement of the gold. */
+export interface ServerPurseEntry {
+	readonly day: string;
+	readonly kind: 'purchase' | 'bonus' | 'task' | 'streak' | 'habit' | 'opening';
+	readonly what: string;
+	/** Negative when it was spent or taken back. */
+	readonly gold: number;
+	/** The level a bonus paid. */
+	readonly level: number | null;
+	/** The id of the offer that was bought. */
+	readonly offer: string | null;
+	readonly taskId: string | null;
+	/** The day of the daily it pays for, or the one the score is about. */
+	readonly taskDay: string | null;
+}
+
+export interface ServerPurse {
+	/** The offers bought, of all time: each is sold once. */
+	readonly offersBought: readonly string[];
+	/** The entries of the days that were asked, in the order they were written. */
+	readonly entries: readonly ServerPurseEntry[];
+}
+
 /** One row of the ledger: a completion, one taken back, or the bonus of a streak. */
 export interface ServerLedgerRow {
 	readonly day: string;

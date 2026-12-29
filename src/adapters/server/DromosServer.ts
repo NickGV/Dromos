@@ -1,11 +1,15 @@
-import { SERVER_PERMISSIONS, type GameServer, type ServerKey, type ServerLedgerRow, type ServerState } from '../../ports';
+import { SERVER_PERMISSIONS, type GameServer, type ServerKey, type ServerLedgerRow, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../ports';
 import { listFrom, recordFrom, textFrom } from './answers';
-import { ledgerFrom, stateFrom } from './gameAnswers';
+import { ledgerFrom, purseFrom, stateFrom, tasksFrom } from './gameAnswers';
 import type { ServerClient } from './ServerClient';
 
 /** `GameServer` over the HTTP contract of `dromos-api`. */
 export class DromosServer implements GameServer {
-	constructor(private readonly client: ServerClient) {}
+	constructor(
+		private readonly client: ServerClient,
+		/** A new idempotency key. */
+		private readonly newKey: () => string,
+	) {}
 
 	whoAmI(): Promise<ServerKey> {
 		return this.client.get('/me', (json) => {
@@ -22,4 +26,41 @@ export class DromosServer implements GameServer {
 	ledger(from: string, to: string): Promise<readonly ServerLedgerRow[]> {
 		return this.client.get(`/ledger?from=${from}&to=${to}`, ledgerFrom);
 	}
+
+	purse(from: string, to: string): Promise<ServerPurse> {
+		return this.client.get(`/purse?from=${from}&to=${to}`, purseFrom);
+	}
+
+	tasks(ids: readonly string[]): Promise<readonly ServerTask[]> {
+		return this.client.get(`/tasks?ids=${ids.join(',')}`, tasksFrom);
+	}
+
+	putSkill({ id, stat, unlockedOn }: Pick<ServerSkill, 'id' | 'stat' | 'unlockedOn'>): Promise<void> {
+		return this.put(`/skills/${encodeURIComponent(id)}`, { stat, unlockedOn });
+	}
+
+	putRules(rules: ServerRules): Promise<void> {
+		return this.put('/rules', rulesBody(rules));
+	}
+
+	putTitle(title: string): Promise<void> {
+		return this.put('/title', { title });
+	}
+
+	/** What the write leaves is read in the next state, so its answer is not. */
+	private put(path: string, body: unknown): Promise<void> {
+		return this.client.write('PUT', path, () => undefined, { key: this.newKey(), body });
+	}
+}
+
+/** The rules named as in `Rules.md`, which is how the server takes them. */
+function rulesBody({ xp, characterCurve, skillCurve, rankLevels, goldPerLevel, gold }: ServerRules): unknown {
+	return {
+		xp: { todo: xp.todo, daily: xp.daily, streak_bonus: xp.streakBonus },
+		level_curve: characterCurve,
+		skill_curve: skillCurve,
+		rank_levels: rankLevels,
+		gold_per_level: goldPerLevel,
+		gold: { todo: gold.todo, daily: gold.daily, streak_bonus: gold.streakBonus, habit: gold.habit },
+	};
 }

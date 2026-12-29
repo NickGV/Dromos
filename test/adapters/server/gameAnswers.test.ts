@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ledgerFrom, stateFrom } from '../../../src/adapters/server/gameAnswers';
+import { ledgerFrom, purseFrom, stateFrom, tasksFrom } from '../../../src/adapters/server/gameAnswers';
 import { serverFixture } from '../../fixtures/server';
 
 /** Sets the value at `path` of a copy of the answer; `undefined` takes the field away. */
-async function changed(name: 'state' | 'ledger', path: string, value: unknown): Promise<unknown> {
+async function changed(name: 'state' | 'ledger' | 'purse' | 'tasks', path: string, value: unknown): Promise<unknown> {
 	const answer = await serverFixture(name);
 	const keys = path.split('.');
 	const last = keys.pop() ?? '';
@@ -87,5 +87,35 @@ describe('ledgerFrom (H3 S6)', () => {
 		const answer = await changed('ledger', path, value);
 
 		expect(() => ledgerFrom(answer)).toThrow();
+	});
+});
+
+describe('purseFrom and tasksFrom (H3 S9, S11)', () => {
+	it.each([
+		['offersBought', undefined],
+		['entries.0.gold', 1.5],
+		['entries.0.kind', 'gift'],
+		['entries.0.taskDay', undefined],
+	])('does not take a purse whose %s is %j', async (path, value) => {
+		const answer = await changed('purse', path, value);
+
+		expect(() => purseFrom(answer)).toThrow();
+	});
+
+	it('gives a task of any kind, whatever its state', async () => {
+		const { habits } = (await serverFixture('state')) as { habits: unknown[] };
+		const { tasks } = (await serverFixture('tasks')) as { tasks: unknown[] };
+
+		expect(tasksFrom({ tasks: [...tasks, ...habits] })).toEqual([...tasks, ...habits]);
+	});
+
+	it.each([
+		['tasks', undefined],
+		['tasks.0.kind', 'reward'],
+		['tasks.0.deletedOn', undefined],
+	])('does not take tasks whose %s is %j', async (path, value) => {
+		const answer = await changed('tasks', path, value);
+
+		expect(() => tasksFrom(answer)).toThrow();
 	});
 });

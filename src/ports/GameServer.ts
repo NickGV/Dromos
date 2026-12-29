@@ -1,11 +1,14 @@
-import type { ServerLedgerRow, ServerState } from './ServerState';
+import type { ServerLedgerRow, ServerPurse, ServerRules, ServerSkill, ServerState, ServerTask } from './ServerState';
 
 /** What a key can do: see everything, play (complete, score, buy), change what there is, manage the keys. */
 export const SERVER_PERMISSIONS = ['read', 'play', 'edit', 'admin'] as const;
 export type ServerPermission = (typeof SERVER_PERMISSIONS)[number];
 
-/** How many days one request of the ledger can cover. */
-export const LEDGER_MAX_DAYS = 366;
+/** How many days one request of the ledger or the purse can cover. */
+export const RANGE_MAX_DAYS = 366;
+
+/** How many tasks one request can ask for. */
+export const TASKS_MAX_IDS = 100;
 
 /** The key Dromos sends, as the server knows it. */
 export interface ServerKey {
@@ -20,6 +23,15 @@ export interface GameServer {
 	whoAmI(): Promise<ServerKey>;
 	/** The game as it is now. The server first closes the days that have passed. */
 	state(): Promise<ServerState>;
-	/** The rows of the ledger from one day to another, both included, oldest first. At most {@link LEDGER_MAX_DAYS} days. */
+	/** The rows of the ledger from one day to another, both included, oldest first. At most {@link RANGE_MAX_DAYS} days. */
 	ledger(from: string, to: string): Promise<readonly ServerLedgerRow[]>;
+	/** The gold between two days, as `ledger`, and every offer bought. */
+	purse(from: string, to: string): Promise<ServerPurse>;
+	/** The tasks with these ids, whatever their state; one the server does not have is left out. At most {@link TASKS_MAX_IDS}. */
+	tasks(ids: readonly string[]): Promise<readonly ServerTask[]>;
+	/** Tells the stat of a skill and the day it was unlocked, `null` while it is locked. Its XP counts from the day after. */
+	putSkill(skill: Pick<ServerSkill, 'id' | 'stat' | 'unlockedOn'>): Promise<void>;
+	/** The rules that play from now on. */
+	putRules(rules: ServerRules): Promise<void>;
+	putTitle(title: string): Promise<void>;
 }

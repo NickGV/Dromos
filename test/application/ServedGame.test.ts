@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ledgerFrom, stateFrom } from '../../src/adapters/server/gameAnswers';
+import { ledgerFrom, purseFrom, stateFrom, tasksFrom } from '../../src/adapters/server/gameAnswers';
 import { ServedGame } from '../../src/application/ServedGame';
-import { GameServerError, type ServerLedgerRow, type ServerState } from '../../src/ports';
+import { GameServerError, type ServerLedgerRow, type ServerState, type ServerTask } from '../../src/ports';
 import { FakeGameServer } from '../fakes/FakeGameServer';
 import { FixedClock } from '../fakes/FixedClock';
 import { InMemoryGameMemory } from '../fakes/InMemoryGameMemory';
@@ -85,7 +85,7 @@ describe('ServedGame.last (H3 S5)', () => {
 		await open().ledger();
 		const asked = server.asked.length;
 
-		expect(open().last()).toEqual({ state, readAt: NOW, ledger: { version: 20, rows } });
+		expect(open().last()).toEqual({ state, readAt: NOW, ledger: { version: 20, rows }, purse: null, linked: null });
 		expect(server.asked).toHaveLength(asked);
 	});
 
@@ -137,5 +137,93 @@ describe('ServedGame.ledger (H3 S6)', () => {
 		await expect(game.ledger()).rejects.toBe(server.failure);
 
 		expect(game.last()).toMatchObject({ state: { version: 21 }, ledger: { version: 20 } });
+	});
+});
+
+describe('ServedGame.purse (H3 S11)', () => {
+	it('asks for the last 366 days, once per version of the game', async () => {
+		server.gold = purseFrom(await serverFixture('purse'));
+		const game = open();
+
+		const [purse] = await Promise.all([game.purse(), game.purse()]);
+		expect(await open().purse()).toMatchObject(server.gold);
+		game.changed();
+		server.game = { ...state, version: 21 };
+		await game.purse();
+
+		expect(purse).toEqual(server.gold);
+		expect(server.asked.filter((question) => question !== 'state')).toEqual(['purse 2025-12-02 2026-12-02', 'purse 2025-12-02 2026-12-02']);
+	});
+});
+
+describe('ServedGame.tasks (H3 S9)', () => {
+	const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+	const DELETED = 'aaaaaaaa-1111-4111-8111-111111111111';
+	const asked = () => server.asked.filter((question) => question.startsWith('tasks'));
+	let deleted: ServerTask;
+
+	beforeEach(async () => {
+		deleted = tasksFrom(await serverFixture('tasks'))[0] as ServerTask;
+		server.otherTasks = [deleted];
+	});
+
+	it('answers those of the state without a request', async () => {
+		const tasks = await open().tasks([id(1), id(3)]);
+
+		expect([...tasks.values()]).toEqual([state.tasks[0], state.tasks[2]]);
+		expect(asked()).toEqual([]);
+	});
+
+	it('asks for the rest, and remembers also the ones the server does not have', async () => {
+		const first = await open().tasks([id(1), DELETED, id(99), DELETED]);
+		const again = await open().tasks([id(99), DELETED]);
+
+		expect([...first]).toEqual([
+			[id(1), state.tasks[0]],
+			[DELETED, deleted],
+			[id(99), null],
+		]);
+		expect([...again]).toEqual([
+			[id(99), null],
+			[DELETED, deleted],
+		]);
+		expect(asked()).toEqual([`tasks ${DELETED} ${id(99)}`]);
+	});
+
+	it('asks again when the game has changed', async () => {
+		const game = open();
+		await game.tasks([DELETED]);
+		game.changed();
+		server.game = { ...state, version: 21 };
+		await game.tasks([DELETED]);
+
+		expect(asked()).toHaveLength(2);
+	});
+
+	it('asks for a hundred at a time', async () => {
+		const ids = Array.from({ length: 101 }, (_, index) => id(1000 + index));
+
+		expect((await open().tasks(ids)).size).toBe(101);
+		expect(asked().map((question) => question.split(' ').length - 1)).toEqual([100, 1]);
+	});
+
+	it('keeps the answers of two questions made at once', async () => {
+		const game = open();
+		await Promise.all([game.tasks([DELETED]), game.tasks([id(99)])]);
+
+		expect(game.lastTasks().get(DELETED)).toEqual(deleted);
+		expect(game.lastTasks().get(id(99))).toBeNull();
+		expect(game.lastTasks().has(id(98))).toBe(false);
+	});
+
+	it('says what this device last heard, the state over an older answer', async () => {
+		const game = open();
+		await game.tasks([DELETED]);
+		elapsed = 6_000;
+		const back = { ...(state.tasks[0] as ServerTask), id: DELETED } as (typeof state.tasks)[number];
+		server.game = { ...state, version: 21, tasks: [back] };
+		await game.state();
+
+		expect(game.lastTasks().get(DELETED)).toBe(back);
 	});
 });
