@@ -14,6 +14,9 @@ jobs:
             attestations: write
         steps:
             - uses: actions/checkout@v6
+              with:
+                  # Full history: the branch check below needs the ancestry of the tagged commit.
+                  fetch-depth: 0
 
             - name: Use Node.js
               uses: actions/setup-node@v6
@@ -28,6 +31,17 @@ jobs:
                   version="$(node -p "require('./manifest.json').version")"
                   if [ "$tag" != "$version" ]; then
                       echo "::error::Tag $tag is not the version in manifest.json ($version). Nothing was published."
+                      exit 1
+                  fi
+
+            # `develop` holds unreleased work: a tag on a commit that is not on main must never publish.
+            - name: Check the tagged commit is on main
+              run: |
+                  tag="${GITHUB_REF#refs/tags/}"
+                  # The full ref: a tag named main must not stand in for the branch.
+                  git fetch --no-tags origin refs/heads/main
+                  if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
+                      echo "::error::Tag $tag points to a commit that is not on main. Nothing was published."
                       exit 1
                   fi
 
