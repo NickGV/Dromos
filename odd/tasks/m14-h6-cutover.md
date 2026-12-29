@@ -20,10 +20,10 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 
 | Task | Who | What | Status |
 |---|---|---|---|
-| T6.1 | Nick | See what the import would do with the real account, without writing (commands in `README.md` of `dromos-api`, "Importing from Habitica") | in progress: first dry run clean, one fault of the importer fixed (L6) |
+| T6.1 | Nick | See what the import would do with the real account, without writing (commands in `README.md` of `dromos-api`, "Importing from Habitica") | done: clean, with one fault of the importer fixed (L6, L7); Nick still says whether his own rewards are 4 |
 | T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | done (L2 to L5); still to be seen by Nick: that the kept passphrase opens a copy |
 | T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated without losing its data | pending |
-| T6.4 | with Nick | The rehearsal, below | pending, after T6.1 and T6.2 |
+| T6.4 | with Nick | The rehearsal, below | next: Nick writes the import in the test database (L7) |
 | T6.5 | with Nick | The cutover, below | pending, after T6.3 and T6.4, and after Dromos 1.0.0 closes M13 (assumption: 2.0.0 comes after it) |
 
 ## The rehearsal
@@ -61,3 +61,4 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
   - The limit by address is live: of 330 requests in 4 s, 35 were refused, and it answers again after a minute.
   - The local `.env.local` still holds the database of production until Nick runs `vercel env pull .env.local`: my rules do not let me write that file.
 - **L6 (2026-12-29), the first dry run (T6.1).** Nick ran the import against the test database, without writing: no problems, no warnings, and the same XP, level and rows as the notes. It brought 50 rewards, with the ones Kairos made for itself among them, against S11 of `m14-h3-plugin.md`: fixed in `dromos-api` (L20 of `h2-engine.md`). To repeat, and Nick checks the number of rewards.
+- **L7 (2026-12-29), the second dry run.** After the fix: 4 rewards and 46 of Kairos left out, the 50 of before; every other number the same, no problems and no warnings. The user it ran for exists only in the test database, so the rehearsal cannot write in production.
