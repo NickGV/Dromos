@@ -2,6 +2,15 @@ import { PluginSettingTab, Setting, type App, type Plugin } from 'obsidian';
 import { createTranslator, LANGUAGES, languageOrDefault } from '../../i18n';
 import { DEFAULT_SETTINGS, type Settings, type SettingsStore } from '../../ports';
 
+/** The switch of the copy in the vault (H3 S14). It is of this device, so it is not one of the {@link Settings}. */
+export interface VaultCopySwitch {
+	isOn(): boolean;
+	/** What it does and how the last copy went. */
+	describe(): string;
+	/** Turns it on or off; answers why it could not, `null` when it did. */
+	turn(on: boolean): Promise<string | null>;
+}
+
 /**
  * Settings tab (S3): the user's own server and its key, the Dromos vault folder, the stale threshold, opening
  * Dromos on startup and the interface language. Every change
@@ -23,6 +32,7 @@ export class DromosSettingTab extends PluginSettingTab {
 		private readonly onChange: (settings: Settings) => void,
 		/** Asks the server whether it accepts the saved settings, and answers with the text to show (H3 S2). */
 		private readonly checkServer: () => Promise<string>,
+		private readonly vaultCopy: VaultCopySwitch,
 	) {
 		super(app, plugin);
 	}
@@ -44,10 +54,13 @@ export class DromosSettingTab extends PluginSettingTab {
 		containerEl.empty();
 
 		let clearCheck = (): void => undefined;
+		let showCopy = (): void => undefined;
 		const updateServer = async (patch: Partial<Settings>): Promise<void> => {
 			// The last answer was about other settings.
 			clearCheck();
 			await update(patch);
+			// The copy is of one account.
+			showCopy();
 		};
 
 		new Setting(containerEl)
@@ -99,8 +112,28 @@ export class DromosSettingTab extends PluginSettingTab {
 				text
 					.setPlaceholder(DEFAULT_SETTINGS.vaultFolder)
 					.setValue(settings.vaultFolder)
-					.onChange((value) => void update({ vaultFolder: value })),
+					// The copy is of one folder.
+					.onChange((value) => void update({ vaultFolder: value }).then(() => showCopy())),
 			);
+
+		const copying = new Setting(containerEl).setName(t('settings.copy.name')).setDesc(this.vaultCopy.describe());
+		copying.descEl.setAttribute('aria-live', 'polite');
+		copying.addToggle((toggle) => {
+			showCopy = () => {
+				toggle.setValue(this.vaultCopy.isOn());
+				copying.setDesc(this.vaultCopy.describe());
+			};
+			toggle.setValue(this.vaultCopy.isOn()).onChange(async (value) => {
+				// The toggle put back where it was, not somebody's answer.
+				if (value === this.vaultCopy.isOn()) return;
+				toggle.setDisabled(true);
+				if (value) copying.setDesc(t('settings.copy.copying'));
+				const refusal = await this.vaultCopy.turn(value);
+				toggle.setDisabled(false);
+				showCopy();
+				if (refusal !== null) copying.setDesc(refusal);
+			});
+		});
 
 		new Setting(containerEl)
 			.setName(t('settings.stale.name'))

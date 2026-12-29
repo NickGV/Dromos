@@ -16,6 +16,8 @@ export interface SyncGameDeps {
 	readonly rules: RulesRepository;
 	readonly told: Pick<ToldLevels, 'read' | 'write'>;
 	readonly clock: Clock;
+	/** The copy in the notes: it begins once the game is on the screen, and nothing waits for it. */
+	readonly copy: { execute(): Promise<unknown> };
 	readonly state: GameState;
 	/** True when the address, the user and the key of the server are set. */
 	readonly isConfigured: () => boolean;
@@ -84,6 +86,7 @@ export class SyncGame {
 			return game.last()?.ledger?.rows ?? [];
 		});
 		state.recordSuccess(projectGame(notes, played, rows, clock.today()), clock.now());
+		void this.deps.copy.execute();
 		await this.announce(played);
 		if (failures.length > 0) state.setStatus(statusForFailure(failures[0]));
 	}

@@ -1,8 +1,8 @@
 import { normalizePath, type App } from 'obsidian';
-import type { SkillLoadResult, SkillProjection, SkillRepository } from '../../ports';
+import type { ProjectionSaveResult, SkillLoadResult, SkillProjection, SkillRepository } from '../../ports';
 import { waitForCache } from './cacheWait';
 import { skillNotePath, skillsFolderPath } from './folderPath';
-import { applySkillProjection, skillProjectionChanged } from './projections';
+import { applySkillProjection, isSkillAhead, skillProjectionChanged } from './projections';
 import { buildSkills } from './skillMapper';
 import { frontmatterOf, onCacheChanged } from './vaultFrontmatter';
 
@@ -30,18 +30,26 @@ export class VaultSkillRepository implements SkillRepository {
 		return buildSkills(notes);
 	}
 
-	async writeProjection(skillId: string, projection: SkillProjection): Promise<boolean> {
+	async writeProjection(skillId: string, projection: SkillProjection, written: number | null): Promise<ProjectionSaveResult> {
 		const file = this.app.vault.getFileByPath(normalizePath(skillNotePath(this.vaultFolder(), skillId)));
-		if (!file) return false;
-		if (!skillProjectionChanged(await frontmatterOf(this.app, file), projection)) return false;
+		if (!file) return 'missing';
+		const known = await frontmatterOf(this.app, file);
+		if (isSkillAhead(known, projection, written)) return 'ahead';
+		if (!skillProjectionChanged(known, projection)) return 'unchanged';
 
-		await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => applySkillProjection(frontmatter, projection));
+		let ahead = false;
+		await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
+			// The cache may be older than the note.
+			ahead = isSkillAhead(frontmatter, projection, written);
+			if (!ahead) applySkillProjection(frontmatter, projection);
+		});
+		if (ahead) return 'ahead';
 		await waitForCache(
 			onCacheChanged(this.app),
 			file.path,
 			() => !skillProjectionChanged(this.app.metadataCache.getFileCache(file)?.frontmatter, projection),
 			CACHE_WAIT_MS,
 		);
-		return true;
+		return 'saved';
 	}
 }

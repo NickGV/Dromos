@@ -16,6 +16,8 @@ export interface FoundTable {
 	readonly header: number;
 	/** The last line of the table: the run of `|` lines that starts at its header. */
 	readonly end: number;
+	/** The names of its header, in lowercase and in its order. */
+	readonly names: readonly string[];
 	readonly rows: readonly TableRow[];
 }
 
@@ -45,18 +47,31 @@ function tableAt(lines: readonly string[], header: number, names: readonly strin
 		if (isSeparator(cells)) continue;
 		rows.push({ line: end + 1, text, cells: cells.length === names.length ? Object.fromEntries(names.map((name, column) => [name, cells[column] ?? ''])) : null });
 	}
-	return { header, end, rows };
+	return { header, end, names, rows };
 }
 
 /**
- * `text` with `rows` (whole table lines) added under the last line of the table `found` names, or,
- * when the note has no such table, with `header` and the rows at its end. Nothing else changes.
+ * `text` with one line per row of `rows`, its cells by column, under the last line of the table `found` names
+ * and in the columns that table has; or, when the note has no such table, with `header` and the rows at its
+ * end. Nothing else changes.
  */
-export function appendTableRows(text: string, found: FoundTable | null, header: readonly string[], rows: readonly string[]): string {
+export function appendTableRows(text: string, found: FoundTable | null, header: readonly string[], rows: readonly Readonly<Record<string, string>>[]): string {
 	if (rows.length === 0) return text;
-	if (found === null) return `${text.replace(/\n*$/, '\n')}\n${headerLines(header)}\n${rows.join('\n')}\n`;
+	const added = rows.map((cells) => tableLine((found?.names ?? header).map((name) => cells[name] ?? ''))).join('\n');
+	if (found === null) return `${text.replace(/\n*$/, '\n')}\n${headerLines(header)}\n${added}\n`;
 	const lines = text.split('\n');
-	return `${lines.slice(0, found.end + 1).join('\n')}\n${rows.join('\n')}\n${lines.slice(found.end + 1).join('\n')}`;
+	return `${lines.slice(0, found.end + 1).join('\n')}\n${added}\n${lines.slice(found.end + 1).join('\n')}`;
+}
+
+/** The cells, by column, of the lines under the table `found` that have its shape: a blank line in the middle breaks a table in two. */
+export function rowsBelow(text: string, { end, names }: FoundTable): readonly Readonly<Record<string, string>>[] {
+	return text
+		.split('\n')
+		.slice(end + 1)
+		.filter((line) => line.trim().startsWith('|'))
+		.map(splitCells)
+		.filter((cells) => cells.length === names.length)
+		.map((cells) => Object.fromEntries(names.map((name, column) => [name, cells[column] ?? ''])));
 }
 
 /** The header and separator lines of a table with these columns. */

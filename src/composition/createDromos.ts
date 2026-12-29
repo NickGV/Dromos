@@ -8,7 +8,10 @@ import type { VaultReadProbe } from '../adapters/obsidian/performanceProbe';
 import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, DromosSettingTab, renderIcon, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, observeLongAnimationFrames, PerformanceReportModal, PluginSettingsStore, runPerformanceProbes, sampleFrames, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
 import {
 	artFolderPath,
+	ledgerFolderPath,
+	normalizeVaultFolder,
 	notePathIn,
+	purseNotePath,
 	shopNotePath,
 	titlesNotePath,
 	VaultAppNoteRepository,
@@ -16,6 +19,7 @@ import {
 	VaultBriefingRepository,
 	VaultCampaignRepository,
 	VaultCharacterRepository,
+	VaultGameCopy,
 	VaultOfferRepository,
 	VaultPaintingSource,
 	VaultResourceRepository,
@@ -23,7 +27,7 @@ import {
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyWare, CampaignState, CheckServer, ChooseTitle, EditTask, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PlayTask, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, SendTask, ServedGame, StartReading, SyncCampaigns, SyncGame, SyncQuests, TaskOutbox, ToldLevels } from '../application';
+import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyWare, CampaignState, CheckServer, ChooseTitle, CopyGame, EditTask, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PlayTask, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, SendTask, ServedGame, StartReading, SyncCampaigns, SyncGame, SyncQuests, TaskOutbox, ToldLevels } from '../application';
 import type { Settings } from '../ports';
 import { VIEW_TYPE_DROMOS, type ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
@@ -31,6 +35,7 @@ import { linkOutcomeView } from '../ui/presenters/linkOutcomeView';
 import { readingOutcomeView, readingTodo } from '../ui/presenters/readingView';
 import { resourceOutcomeView } from '../ui/presenters/resourceCardView';
 import { serverCheckText } from '../ui/presenters/serverCheckView';
+import { copyRefusalText, vaultCopyText } from '../ui/presenters/vaultCopyText';
 
 /** What the plugin registers, built once per plugin load. */
 export interface Dromos {
@@ -133,6 +138,16 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const appNotes = new VaultAppNoteRepository(plugin.app);
 	// Not wrapped by `timedMethod`, so the report's own probe never lands in the use-case timings it prints.
 	const loadAvatar = new LoadAvatar({ game, skills, campaigns: campaignRepository, books, rules, clock });
+	// The game in the notes, for who reads them and not the server; off until it is turned on in this device (H3 S14).
+	const copyGame = new CopyGame({
+		game,
+		notes: new VaultGameCopy(plugin.app, notePathIn(vaultFolder, ledgerFolderPath), notePathIn(vaultFolder, purseNotePath), () => clock.today()),
+		skills,
+		characters,
+		store: deviceStore,
+		clock,
+		owner: () => `${account()} ${normalizeVaultFolder(settings.vaultFolder)}`,
+	});
 	const syncGame = new SyncGame({
 		game,
 		server,
@@ -141,6 +156,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 		rules,
 		told: new ToldLevels(deviceStore, account),
 		clock,
+		copy: copyGame,
 		state: gameState,
 		isConfigured: isServerConfigured,
 	});
@@ -296,6 +312,15 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 				settingsListeners.forEach((listener) => listener());
 			},
 			async () => serverCheckText(await checkServer.execute(), createTranslator(settings.language)),
+			{
+				isOn: () => copyGame.status().kind === 'on',
+				describe: () => vaultCopyText(copyGame.status(), clock.now(), createTranslator(settings.language)),
+				turn: async (on) => {
+					if (!on) copyGame.turnOff();
+					const trouble = on ? await copyGame.turnOn() : null;
+					return trouble && copyRefusalText(trouble, createTranslator(settings.language));
+				},
+			},
 		),
 	};
 }

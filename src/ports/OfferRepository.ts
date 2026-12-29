@@ -1,5 +1,5 @@
 import type { Offer } from '../domain';
-import type { UnreadableNoteRow } from './PurseRepository';
+import type { UnreadableNoteRow } from './UnreadableNoteRow';
 
 export interface OfferLoadResult {
 	/** Every offer of the note that could be read, in its order, the first of a repeated `id` only. */

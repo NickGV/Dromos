@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { briefingNotePath, characterNotePath, ledgerFolderPath, ledgerNotePath, normalizeVaultFolder, purseNotePath, rulesNotePath, shopNotePath, skillNotePath, skillsFolderPath } from '../../../src/adapters/vault/folderPath';
+import { briefingNotePath, characterNotePath, ledgerFolderPath, normalizeVaultFolder, purseNotePath, rulesNotePath, shopNotePath, skillNotePath, skillsFolderPath } from '../../../src/adapters/vault/folderPath';
 
 describe('normalizeVaultFolder', () => {
 	it('keeps a clean folder as is', () => {
@@ -51,12 +51,10 @@ describe('skills and ledger paths', () => {
 		expect(skillsFolderPath(' Notas/Dromos/ ')).toBe('Notas/Dromos/Skills');
 		expect(skillNotePath('Dromos', 'lector')).toBe('Dromos/Skills/lector.md');
 		expect(ledgerFolderPath('Dromos/')).toBe('Dromos/Ledger');
-		expect(ledgerNotePath('Dromos', '2026-11')).toBe('Dromos/Ledger/2026-11.md');
 	});
 
 	it('falls back to the default folder', () => {
 		expect(skillNotePath('', 'lector')).toBe('Dromos/Skills/lector.md');
-		expect(ledgerNotePath('///', '2026-11')).toBe('Dromos/Ledger/2026-11.md');
 	});
 });
 

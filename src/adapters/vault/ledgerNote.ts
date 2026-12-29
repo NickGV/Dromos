@@ -1,4 +1,4 @@
-import type { LedgerRow, LedgerSource, XpKind } from '../../domain';
+import { uniqueRows, type LedgerRow, type LedgerSource, type XpKind } from '../../domain';
 import { oneOf } from './frontmatterFields';
 import { frontmatterEnd, splitCells, tableCell } from './markdownTable';
 
@@ -29,6 +29,9 @@ export interface LedgerNoteName {
 	readonly device: string | null;
 }
 
+/** What the name of the server's notes says in the place of the device: `YYYY-MM.server.md` (H3 S14). */
+export const SERVER_LEDGER = 'server';
+
 const NOTE_NAME = /^(\d{4}-\d{2})(?:\.([A-Za-z0-9_-]+))?\.md$/;
 
 /** The file name of a ledger note: `YYYY-MM.<device>.md`, or the old shared `YYYY-MM.md` without a device. */
@@ -40,21 +43,6 @@ export function ledgerNoteName(month: string, device: string | null): string {
 export function parseLedgerNoteName(fileName: string): LedgerNoteName | null {
 	const match = NOTE_NAME.exec(fileName);
 	return match ? { month: match[1] as string, device: match[2] ?? null } : null;
-}
-
-/**
- * The order the ledger is read in: by month, then the old shared note, then the devices by name, compared by
- * code unit so every device and locale agrees. It depends only on the names, never on who reads or how
- * Obsidian lists the files, so each device merges the same rows in the same order; the first copy of a
- * repeat (`uniqueRows`) is then the same everywhere, and the old shared note, written before the
- * devices had notes of their own, is read before them.
- */
-export function compareLedgerNotes(left: LedgerNoteName, right: LedgerNoteName): number {
-	return compareText(left.month, right.month) || compareText(left.device ?? '', right.device ?? '');
-}
-
-function compareText(left: string, right: string): number {
-	return left < right ? -1 : left > right ? 1 : 0;
 }
 
 /** `YYYY-MM` of a `YYYY-MM-DD` date: the ledger keeps one note per month. */
@@ -98,9 +86,23 @@ export function formatLedgerRow(row: LedgerRow): string {
 	return `| ${row.date} | ${tableCell(row.habiticaId)} | ${task} | ${row.kind} | ${tableCell(row.skill ?? '')} | ${row.xp} | ${row.source} | ${row.n} |`;
 }
 
-/** The note of one month: frontmatter and an empty table. */
-export function newLedgerNote(month: string, created: string): string {
-	return `---\ntype: dromos-ledger\ncreated: ${created}\nmonth: ${month}\n---\n\n# Ledger ${month}\n\n${HEADER}\n${SEPARATOR}\n`;
+/** The note of one month: frontmatter, what `about` says under the title, and an empty table. */
+export function newLedgerNote(month: string, created: string, about = ''): string {
+	return `---\ntype: dromos-ledger\ncreated: ${created}\nmonth: ${month}\n---\n\n# Ledger ${month}\n\n${about === '' ? '' : `${about}\n\n`}${HEADER}\n${SEPARATOR}\n`;
+}
+
+/** The server's note of one month. */
+export function newServerLedgerNote(month: string, created: string): string {
+	return newLedgerNote(month, created, 'A copy of the game on your server. Dromos adds rows to it and reads none back.');
+}
+
+/**
+ * The note with the `rows` its table lacks, by what tells a row from another (`uniqueRows`) and not by its text: a renamed
+ * task is not a new row. One that could not be read back is left out, or it would be missing again each time.
+ */
+export function withMissingRows(text: string, rows: readonly LedgerRow[]): string {
+	const written = parseLedgerNote(text).rows;
+	return appendLedgerRows(text, uniqueRows([...written, ...rows]).filter((row) => !written.includes(row) && rowFrom(cells(formatLedgerRow(row))) !== null));
 }
 
 /**
