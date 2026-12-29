@@ -36,8 +36,8 @@ Branch `feat/h3-plugin` from `develop`, in the worktree `../dromos-worktrees/m14
 | T3.4 | S1, S10 | Creating and linking on the server; the code of Habitica is deleted | inline | written: `d9b5ee0`, `cc7e5ab`; verified (L9) |
 | T3.5 | S12 | Actions on tasks: design on the phone, then the list | inline, in slices on `feat/h3-actions` | done: `3f396f0`, `43755c7`, `4c47205`, `167bbdc`, `095e9b2` (L10, L11) |
 | T3.6 | S13 | The queue without a connection | inline, on `feat/h3-offline`; then an independent verifier (Risk item 4) | done: `2930aba`, `76162a8`, `eae6435` and the commit of L15; verified (L14, L15) |
-| T3.7 | S14 | The copy in the vault | inline, on `feat/h3-vault-copy`; then an independent verifier (Risk item 1) | written (L16), corrected (L17); recheck pending |
-| T3.8 | S15, S16 | Texts, documents, fixtures and version 2.0.0 | inline, on `feat/h3-docs` | written (L18); to be merged after T3.7 |
+| T3.7 | S14 | The copy in the vault | inline, on `feat/h3-vault-copy`; then an independent verifier (Risk item 1) | done: `646c3e7`, `f68af1c`, `fa65b66`, `8b57542`; verified (L17, L19) |
+| T3.8 | S15, S16 | Texts, documents, fixtures and version 2.0.0 | inline, on `feat/h3-docs` | done: `df34596`, `7a663f1` (L18) |
 
 T3.3 and T3.4 leave `develop` without a working game between them only on the branch: they are merged together.
 
@@ -136,3 +136,9 @@ T3.3 and T3.4 leave `develop` without a working game between them only on the br
   - Known and accepted: in a note of the server whose table got one more column, its rows are written once more; a purchase made with an older version after the import, equal in day, name and price to one of the server, makes the server's count as written; when the copy moves to another device just after something was undone, it waits until the XP is reached again.
 - **L18 (2026-12-29), T3.8 written.** `docs/server.md` is the guide of the server, with every request and when it is made; `docs/habitica.md` keeps its address and is now the guide to move from Habitica. `README.md`, the FAQ, the installation, the note formats and `CLAUDE.md` no longer describe Habitica nor the two commands that went away, and every link between them was checked. `CHANGELOG.md` has 2.0.0 as unreleased, and `manifest.json`, `package.json` and `versions.json` say 2.0.0, with no tag. The interface had no mention of Habitica left since T3.4.
   - The documents are for the version that is on `develop`. `main` keeps its own, so 1.0.0 can still be released from there; the two will meet in the version files when `develop` is merged.
+- **L19 (2026-12-29), T3.7 checked again, and H3 closed.** The same verifier played the correction: the three blockers hold and it found no new one. Two of its minors are corrected in `8b57542`, each after a failing test, with no further check: the stats of `Character.md` are compared as well as the XP, and what was written in it is remembered at once, since Obsidian can be closed before the copy ends. Known and accepted, besides L17:
+  - What the copy wrote is remembered for one folder: after trying another one and undoing something meanwhile, the copy waits until the XP is reached again.
+  - With the folder changed in the middle of a copy, the ledger notes of the months left can be written in the new one.
+  - The verifier played the rules of the notes with fake repositories: the two adapters over the real vault are read, not played. They are to be seen working in the first copy on a real device, in H6.
+  - Open, to be asked to the user: whether `Purse.md` should also hold the gold of tasks, streaks, habits and the opening, which its contract does not name (S14).
+
