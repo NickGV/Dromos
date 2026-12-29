@@ -1,4 +1,4 @@
-import { GameServerError, SERVER_PERMISSIONS, type GameServer, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../ports';
+import { GameServerError, SERVER_PERMISSIONS, type GameServer, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../ports';
 import { listFrom, recordFrom, textFrom } from './answers';
 import { goldMovedFrom, ledgerFrom, purseFrom, stateFrom, tasksFrom } from './gameAnswers';
 import type { ServerClient } from './ServerClient';
@@ -47,10 +47,18 @@ export class DromosServer implements GameServer {
 		return this.put('/title', { title });
 	}
 
-	/** It may arrive and its answer be lost: sent again with the same key, the server buys it once and answers the same. */
-	async buy(purchase: ServerPurchase): Promise<ServerGoldMoved> {
+	createTask({ checklist, ...task }: NewServerTask): Promise<void> {
+		return this.post('/tasks', { ...task, checklist: checklist.map((title) => ({ title })) }, () => undefined);
+	}
+
+	buy(purchase: ServerPurchase): Promise<ServerGoldMoved> {
+		return this.post('/purchases', purchase, goldMovedFrom);
+	}
+
+	/** It may arrive and its answer be lost: sent again with the same key, the server does it once and answers the same. */
+	private async post<T>(path: string, body: unknown, read: (json: unknown) => T): Promise<T> {
 		const key = this.newKey();
-		const send = (): Promise<ServerGoldMoved> => this.client.write('POST', '/purchases', goldMovedFrom, { key, body: purchase });
+		const send = (): Promise<T> => this.client.write('POST', path, read, { key, body });
 		try {
 			return await send();
 		} catch (error) {

@@ -10,14 +10,14 @@ const habit = (canSend: boolean): HabitRowView => ({ title: 'Code 30 minutes', s
 describe('an unsent task or habit says so once', () => {
 	it('shows only the send button when the task can be sent', () => {
 		const html = renderToStaticMarkup(<CampaignTaskRow row={{ title: 'Login screen', completed: false, chip: { label: 'Pending', tone: 'pending' }, canSend: true, canResend: false }} sending={false} onSend={noop} />);
-		expect(html).toContain('Send to Habitica');
+		expect(html).toContain('Send to your quests');
 		expect(html).not.toContain('Not linked');
 	});
 
 	it('keeps the Not linked chip when it cannot be sent, as while Habitica is not set up', () => {
 		const html = renderToStaticMarkup(<CampaignTaskRow row={{ title: 'Login screen', completed: false, chip: { label: 'Not linked', tone: 'unsent' }, canSend: false, canResend: false }} sending={false} onSend={noop} />);
 		expect(html).toContain('Not linked');
-		expect(html).not.toContain('Send to Habitica');
+		expect(html).not.toContain('Send to your quests');
 	});
 
 	it('does the same for a habit', () => {
@@ -46,12 +46,12 @@ describe('a daily row: its days, its checklist and a delete in Habitica (ADR-021
 		expect(renderToStaticMarkup(<HabitRow row={daily()} sending={false} onSend={noop} />)).toContain('role="progressbar"');
 	});
 
-	it('chips a daily deleted in Habitica and offers "Send again" in place of "Send to Habitica"', () => {
+	it('chips a daily deleted in Habitica and offers "Send again" in place of "Send to your quests"', () => {
 		const html = renderToStaticMarkup(<HabitRow row={daily({ state: 'deleted', canResend: true })} sending={false} onSend={noop} />);
 
 		expect(html).toContain('Deleted on your server');
 		expect(html).toContain('Send again');
-		expect(html).not.toContain('Send to Habitica');
+		expect(html).not.toContain('Send to your quests');
 	});
 
 	it('chips a deleted daily with no button when it cannot be sent again', () => {
@@ -66,7 +66,7 @@ describe('a daily row: its days, its checklist and a delete in Habitica (ADR-021
 		const html = renderToStaticMarkup(<CampaignTaskRow row={row} sending={false} onSend={noop} />);
 
 		expect(html).toContain('Send again');
-		expect(html).not.toContain('Send to Habitica');
+		expect(html).not.toContain('Send to your quests');
 	});
 
 	it('says "Sending…" while it is sent again, as a first send does', () => {

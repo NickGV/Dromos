@@ -105,25 +105,26 @@ describe('DromosServer: what the plugin tells (H3 S7)', () => {
 	});
 });
 
+/** A server that gives these answers to what is written, one after another. */
+function serverTaking(...answers: (HttpResponse | Error)[]) {
+	const sent: { readonly url: string; readonly key: string | undefined; readonly body: unknown }[] = [];
+	const http: HttpFunction = ({ url, headers, body }) => {
+		sent.push({ url, key: headers?.['idempotency-key'], body: JSON.parse(body ?? '') as unknown });
+		const answer = answers[sent.length - 1] ?? new Error('not scripted');
+		return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+	};
+	let keys = 0;
+	const server = new DromosServer(new ServerClient(http, () => ({ address: 'https://game.example.org', userId: 'u', key: 'k' })), () => `key-${(keys += 1)}`);
+	return { server, sent };
+}
+
 describe('DromosServer.buy (H3 S11)', () => {
 	const PURCHASES = 'https://game.example.org/v1/purchases';
 	const OFFER = { what: 'A long walk', price: 30, offer: 'walk' };
-	/** A server that gives these answers to the purchases, one after another. */
-	function selling(...answers: (HttpResponse | Error)[]) {
-		const sent: { readonly url: string; readonly key: string | undefined; readonly body: unknown }[] = [];
-		const http: HttpFunction = ({ url, headers, body }) => {
-			sent.push({ url, key: headers?.['idempotency-key'], body: JSON.parse(body ?? '') as unknown });
-			const answer = answers[sent.length - 1] ?? new Error('not scripted');
-			return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
-		};
-		let keys = 0;
-		const server = new DromosServer(new ServerClient(http, () => ({ address: 'https://game.example.org', userId: 'u', key: 'k' })), () => `key-${(keys += 1)}`);
-		return { server, sent };
-	}
 	const SOLD = respond(200, { gold: -30, balance: 12 });
 
 	it('sends the purchase and answers with the gold it moved and the gold left', async () => {
-		const { server, sent } = selling(SOLD, SOLD);
+		const { server, sent } = serverTaking(SOLD, SOLD);
 
 		expect(await server.buy(OFFER)).toEqual({ gold: -30, balance: 12 });
 		await server.buy({ rewardId: 'r-coffee' });
@@ -135,14 +136,14 @@ describe('DromosServer.buy (H3 S11)', () => {
 	});
 
 	it.each([new Error('net::ERR_CONNECTION_RESET'), respond(503, {})])('sends it once more with the same key when nobody said whether it arrived', async (lost) => {
-		const { server, sent } = selling(lost, SOLD);
+		const { server, sent } = serverTaking(lost, SOLD);
 
 		expect(await server.buy(OFFER)).toEqual({ gold: -30, balance: 12 });
 		expect(sent.map(({ key }) => key)).toEqual(['key-1', 'key-1']);
 	});
 
 	it('gives up after that', async () => {
-		const { server, sent } = selling(new Error('down'), new Error('down'), SOLD);
+		const { server, sent } = serverTaking(new Error('down'), new Error('down'), SOLD);
 
 		await expect(server.buy(OFFER)).rejects.toMatchObject({ kind: 'offline' });
 		expect(sent).toHaveLength(2);
@@ -153,9 +154,25 @@ describe('DromosServer.buy (H3 S11)', () => {
 		[respond(404, { error: { type: 'not_found', message: 'No' } }), { kind: 'not-found' }],
 		[respond(200, { gold: 'many' }), { kind: 'unexpected' }],
 	])('does not send again what the server refused or answered oddly', async (answer, failure) => {
-		const { server, sent } = selling(answer, SOLD);
+		const { server, sent } = serverTaking(answer, SOLD);
 
 		await expect(server.buy(OFFER)).rejects.toMatchObject(failure);
 		expect(sent).toHaveLength(1);
+	});
+});
+
+describe('DromosServer.createTask (H3 S10)', () => {
+	const TASK = { id: '00000000-0000-4000-8000-000000000001', title: 'Stretch', notes: 'link', tags: ['skill/atleta'] };
+
+	it.each([
+		[{ ...TASK, kind: 'todo', checklist: ['One', 'Two'] } as const, { ...TASK, kind: 'todo', checklist: [{ title: 'One' }, { title: 'Two' }] }],
+		[{ ...TASK, kind: 'daily', checklist: [], weekdays: [1, 0] } as const, { ...TASK, kind: 'daily', checklist: [], weekdays: [1, 0] }],
+	])('sends the task as the contract names it, and once more with the same key when its answer is lost', async (task, body) => {
+		const { server, sent } = serverTaking(new Error('net::ERR_CONNECTION_RESET'), respond(200, { id: TASK.id }));
+
+		await server.createTask(task);
+
+		const request = { url: 'https://game.example.org/v1/tasks', key: 'key-1', body };
+		expect(sent).toEqual([request, request]);
 	});
 });

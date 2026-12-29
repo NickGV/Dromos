@@ -23,7 +23,7 @@ const flags = (value: CampaignSnapshot, canLink: boolean) =>
 	campaignScreenView(campaignListView(value, { today: '2026-11-22', defaultStaleAfterDays: 14, canLink, t: en }), null, en).campaign?.groups.flatMap((group) => group.tasks.map((row) => [row.title, row.canSend, row.canLink ?? false]));
 
 describe('where "Link existing" shows (link-existing-todo S3)', () => {
-	it('sits beside "Send to Habitica" on a project task with no id, once the to-do list is loaded', () => {
+	it('sits beside "Send to your quests" on a project task with no id, once the to-do list is loaded', () => {
 		expect(flags(snapshot(), true)).toEqual([
 			['Mejoras', true, true],
 			['Informe', false, false],
@@ -49,7 +49,7 @@ describe('linkExistingOutcomeView (link-existing-todo S6)', () => {
 		expect(linkExistingOutcomeView({ kind: 'linked', habiticaId: ID }, 'Mejoras para Cheshbon', es)).toEqual({ tone: 'success', message: 'Vinculada a «Mejoras para Cheshbon».' });
 	});
 
-	it('explains every other outcome without saying anything was sent to or created in Habitica', () => {
+	it('explains every other outcome without saying anything was sent or created', () => {
 		const kinds = ['already-linked', 'taken', 'not-found', 'not-a-project', 'write-failed'] as const;
 		const messages = kinds.map((kind) => linkExistingOutcomeView({ kind }, 'X', en));
 

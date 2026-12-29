@@ -9,7 +9,7 @@ export interface PickerLabels {
 /**
  * The picker of "Vincular existente" (link-existing-todo S3): Obsidian's own search list, which filters
  * as you type and works with the keyboard and on the phone. It only shows the to-dos it is given; it
- * reads nothing from Habitica. Resolves with the chosen one, or `null` when it closes without a choice.
+ * asks the server nothing. Resolves with the chosen one, or `null` when it closes without a choice.
  */
 class TodoPickerModal<T extends { readonly title: string }> extends FuzzySuggestModal<T> {
 	private chosen = false;

@@ -6,11 +6,7 @@ export function obsidianNoteUri(vaultName: string, path: string): string {
 	return `obsidian://open?vault=${encodeURIComponent(vaultName)}&file=${encodeURIComponent(path).replace(/\(/g, '%28').replace(/\)/g, '%29')}`;
 }
 
-/**
- * The link to a note in the notes of a Habitica task: a Markdown link with `text`, because Habitica
- * makes only web and mail addresses clickable on their own, on the web and on Android alike, so a
- * bare `obsidian://` address stays plain text there.
- */
+/** The link to a note in the notes of a task: a Markdown link with `text`, which a bare `obsidian://` address is not. */
 export function obsidianNoteLink(text: string, vaultName: string, path: string): string {
 	return `[${text.replace(/[[\]\\]/g, '\\$&')}](${obsidianNoteUri(vaultName, path)})`;
 }

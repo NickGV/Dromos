@@ -3,15 +3,15 @@ import { createTranslator, LANGUAGES, languageOrDefault } from '../../i18n';
 import { DEFAULT_SETTINGS, type Settings, type SettingsStore } from '../../ports';
 
 /**
- * Settings tab (S3): Habitica credentials, the user's own server and its key, the Dromos vault folder, the stale threshold, opening
+ * Settings tab (S3): the user's own server and its key, the Dromos vault folder, the stale threshold, opening
  * Dromos on startup and the interface language. Every change
- * is saved through the `SettingsStore` and then reported to `onChange`. The inputs of the
- * token and of the key are masked and their values are never logged.
+ * is saved through the `SettingsStore` and then reported to `onChange`. The input of the
+ * key is masked and its value is never logged.
  *
  * The lint warning `obsidianmd/settings-tab/prefer-setting-definitions` stays on purpose (issue #9):
  * `getSettingDefinitions()` arrived in Obsidian 1.13.0, and the installed typings are 1.12.3. With
  * `minAppVersion` at 1.7.2, `display()` would still be needed, so every setting would be written twice,
- * and the declarative token field (`secret`) keeps the token in `app.secretStorage`, while ADR-007 keeps it
+ * and the declarative field for a secret (`secret`) keeps it in `app.secretStorage`, while ADR-007 keeps it
  * in `data.json`. All it would give is Dromos's settings in Obsidian's settings search on 1.13 or later.
  */
 export class DromosSettingTab extends PluginSettingTab {
@@ -42,23 +42,6 @@ export class DromosSettingTab extends PluginSettingTab {
 		const t = createTranslator(settings.language);
 		const { containerEl } = this;
 		containerEl.empty();
-
-		new Setting(containerEl)
-			.setName(t('settings.userId.name'))
-			.setDesc(t('settings.userId.desc'))
-			.addText((text) => {
-				plainCode(text.inputEl);
-				text.setValue(settings.habiticaUserId).onChange((value) => void update({ habiticaUserId: value }));
-			});
-
-		new Setting(containerEl)
-			.setName(t('settings.token.name'))
-			.setDesc(t('settings.token.desc'))
-			.addText((text) => {
-				text.inputEl.type = 'password';
-				plainCode(text.inputEl);
-				text.setValue(settings.habiticaApiToken).onChange((value) => void update({ habiticaApiToken: value }));
-			});
 
 		let clearCheck = (): void => undefined;
 		const updateServer = async (patch: Partial<Settings>): Promise<void> => {

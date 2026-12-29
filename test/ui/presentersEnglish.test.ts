@@ -144,19 +144,19 @@ describe('English: campaigns', () => {
 	});
 });
 
-describe('English: send to Habitica', () => {
+describe('English: send to your quests', () => {
 	const messages = (outcome: LinkOutcome) => linkOutcomeView(outcome, t).message;
 
 	it('words every outcome', () => {
-		expect(messages({ kind: 'linked', habiticaId: 'x' })).toBe('Task sent to Habitica.');
-		expect(messages({ kind: 'already-linked' })).toBe('That task is already in Habitica.');
+		expect(messages({ kind: 'linked', habiticaId: 'x' })).toBe('Task sent to your quests.');
+		expect(messages({ kind: 'already-linked' })).toBe('That task is already in your quests.');
 		expect(messages({ kind: 'not-found' })).toBe('The task was not found in the note. Sync and try again.');
-		expect(messages({ kind: 'not-a-project' })).toBe('Only project tasks are sent to Habitica.');
-		expect(messages({ kind: 'habitica-failed', error: 'Offline' })).toBe('Offline: the task could not be sent.');
-		expect(messages({ kind: 'habitica-failed', error: 'Unauthorized' })).toBe('Invalid token: the task could not be sent.');
-		expect(messages({ kind: 'habitica-failed', error: 'RateLimited' })).toBe('Too many requests to Habitica. Try again in a moment.');
-		expect(messages({ kind: 'habitica-failed', error: 'Unknown' })).toBe('The task could not be sent to Habitica.');
+		expect(messages({ kind: 'not-a-project' })).toBe('Only project tasks are sent to your quests.');
+		expect(messages({ kind: 'failed', status: { kind: 'offline' } })).toBe('Your server did not answer. Try again.');
+		expect(messages({ kind: 'failed', status: { kind: 'unauthorized' } })).toBe('The server refused the task: check the key in the Dromos settings.');
+		expect(messages({ kind: 'failed', status: { kind: 'rate-limited', retryAfterSeconds: 9 } })).toBe('Too many requests to the server. Try again in a moment.');
+		expect(messages({ kind: 'failed', status: { kind: 'error' } })).toBe('The server could not create the task.');
 		expect(messages({ kind: 'duplicate', habiticaId: 'abc' })).toContain('Id: abc');
-		expect(messages({ kind: 'write-failed', habiticaId: 'abc' })).toBe('The task was created in Habitica but its id could not be saved in the note. Id: abc');
+		expect(messages({ kind: 'write-failed', habiticaId: 'abc' })).toBe('The task is in your quests, but its id could not be saved in the note. Id: abc');
 	});
 });

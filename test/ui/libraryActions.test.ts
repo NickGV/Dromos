@@ -142,10 +142,10 @@ describe('reflectionLoader: the text of the open card (M7 S5)', () => {
 	});
 });
 
-describe('runHabitSend: "Send to Habitica" beside the desk (ADR-017, S2)', () => {
+describe('runHabitSend: "Send to your quests" beside the desk (ADR-017, S2)', () => {
 	const reloaded: CampaignSnapshot = { campaigns: [], areas: [], issues: [], lastSyncedAt: null, status: { kind: 'synced' } };
 
-	it('sends the habit, then re-reads the vault with no Habitica request and answers with the new snapshot', async () => {
+	it('sends the habit, then re-reads the vault with no request and answers with the new snapshot', async () => {
 		const calls: string[] = [];
 		const snapshot = await runHabitSend(
 			(areaPath, title) => {

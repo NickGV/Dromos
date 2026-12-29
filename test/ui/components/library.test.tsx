@@ -194,7 +194,7 @@ describe('BookCard: the card in the modal (M7 S5)', () => {
 		const html = card(mere({ status: 'planning', started: null }));
 
 		expect(buttonTexts(html)).toEqual(['Empezar a leer', 'Abrir la nota']);
-		expect(html).toMatch(/<button type="button" class="dromos-btn is-primary" aria-describedby="([^"]+)">Empezar a leer<\/button><p class="dromos-book-card-hint" id="\1">Crea la tarea de lectura en Habitica<\/p>/);
+		expect(html).toMatch(/<button type="button" class="dromos-btn is-primary" aria-describedby="([^"]+)">Empezar a leer<\/button><p class="dromos-book-card-hint" id="\1">Crea la tarea de lectura en tus quests<\/p>/);
 	});
 
 	it('offers "Terminar" on a book being read', () => {
@@ -244,7 +244,7 @@ describe('BookCard: the card in the modal (M7 S5)', () => {
 	it('speaks English', () => {
 		const html = card(mere({ status: 'planning', started: null }), { start: true, finish: true }, null, en);
 		expect(buttonTexts(html)).toEqual(['Start reading', 'Open the note']);
-		expect(html).toContain('Creates the reading to-do in Habitica');
+		expect(html).toContain('Creates the reading to-do in your quests');
 	});
 });
 
@@ -328,9 +328,9 @@ describe('LibraryRoom: the habits beside the desk (ADR-017, S2)', () => {
 		expect(html.match(/<li class="dromos-habit is-/g)).toHaveLength(2);
 	});
 
-	it('offers "Enviar a Habitica" only on the habit never sent, and says "Enviando…" while it goes', () => {
-		expect(buttonTexts(roomWithHabits())).toContain('Enviar a Habitica');
-		expect(buttonTexts(roomWithHabits()).filter((text) => text === 'Enviar a Habitica')).toHaveLength(1);
+	it('offers "Enviar a tus quests" only on the habit never sent, and says "Enviando…" while it goes', () => {
+		expect(buttonTexts(roomWithHabits())).toContain('Enviar a tus quests');
+		expect(buttonTexts(roomWithHabits()).filter((text) => text === 'Enviar a tus quests')).toHaveLength(1);
 		expect(roomWithHabits(es, { areaPath: BIBLIOTHEKE, title: 'Releer notas' })).toContain('Enviando…');
 		expect(roomWithHabits(en)).toContain('>Dailies</h3>');
 	});

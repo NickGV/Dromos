@@ -142,7 +142,7 @@ describe('HomeScreen shows compact campaign cards on home, and the campaign scre
 		expect(html).toContain('<section class="dromos-section dromos-campaigns" aria-label="Campaigns">');
 		expect(html).toContain('aria-label="Open campaign Kairos"');
 		expect(html).not.toContain('dromos-task-group');
-		expect(html).not.toContain('Send to Habitica');
+		expect(html).not.toContain('Send to your quests');
 	});
 
 	// game-ui S8: campaignScreen.test.tsx checks the screen itself.

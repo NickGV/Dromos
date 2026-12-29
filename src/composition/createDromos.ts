@@ -1,11 +1,5 @@
 import type { Plugin } from 'obsidian';
 import { createTranslator } from '../i18n';
-import {
-	HabiticaClient,
-	HabiticaTagCatalog,
-	HabiticaTaskCreator,
-	type HabiticaCredentials,
-} from '../adapters/habitica';
 import { createObsidianHttp, timedHttp } from '../adapters/http';
 import { DeviceGameMemory, DromosServer, gameAccount, ServerClient, type ServerConnection } from '../adapters/server';
 import { newId } from '../adapters/newId';
@@ -32,7 +26,7 @@ import {
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyWare, CampaignState, CheckServer, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, ServedGame, StartReading, SyncCampaigns, SyncGame, SyncQuests, ToldLevels } from '../application';
+import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyWare, CampaignState, CheckServer, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, SendTask, ServedGame, StartReading, SyncCampaigns, SyncGame, SyncQuests, ToldLevels } from '../application';
 import type { Settings } from '../ports';
 import { VIEW_TYPE_DROMOS, type ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
@@ -62,17 +56,12 @@ const FRAME_SAMPLE_MS = 5000;
  * Composition root: loads the settings and wires the adapters into the use cases.
  * One `QuestState` and one `CampaignState` live for the whole plugin session (D1, D3). The settings tab
  * only replaces the live settings: nothing syncs from there, because it fires on
- * every keystroke and Habitica allows 30 requests per minute; new values apply on
+ * every keystroke; new values apply on
  * the next open or "Sincronizar".
  */
 export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const store = new PluginSettingsStore(plugin);
 	let settings = await store.load();
-	const credentials = (): HabiticaCredentials => ({
-		userId: settings.habiticaUserId.trim(),
-		apiToken: settings.habiticaApiToken.trim(),
-	});
-
 	const settingsListeners = new Set<() => void>();
 	const clock = new SystemClock();
 	const state = new QuestState();
@@ -84,7 +73,6 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const now = (): number => performance.now();
 	const perfLog = new PerfLog({ now, clock, store: deviceStore });
 	const http = timedHttp(createObsidianHttp(), perfLog, now);
-	const habitica = new HabiticaClient(http, credentials);
 	// The user's own server (M14): one read of the game for every screen, remembered on this device.
 	const connection = (): ServerConnection => ({ address: settings.serverAddress, userId: settings.serverUserId, key: settings.serverKey });
 	const isServerConfigured = (): boolean => [settings.serverAddress, settings.serverUserId, settings.serverKey].every((value) => value.trim() !== '');
@@ -109,9 +97,8 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	});
 	const sendDeps = {
 		repository: campaignRepository,
-		creator: new HabiticaTaskCreator(habitica),
-		tags: new HabiticaTagCatalog(habitica),
-		// Sent to the user's own Habitica account inside the task's notes, as a Markdown link Habitica makes clickable.
+		send: new SendTask({ server, game, newId }),
+		// Sent to the user's own server inside the task's notes, as a Markdown link.
 		noteLink: (path: string) => obsidianNoteLink(createTranslator(settings.language)('link.openInObsidian'), plugin.app.vault.getName(), path),
 		// "Enviar de nuevo" replaces only an id the server said it does not have (ADR-021).
 		deleted: (habiticaId: string) => syncCampaigns.isDeleted(habiticaId),
@@ -121,8 +108,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const resources = new VaultResourceRepository(plugin.app);
 	const startReading = new StartReading({
 		repository: books,
-		creator: sendDeps.creator,
-		tags: sendDeps.tags,
+		send: sendDeps.send,
 		clock,
 		readingTodo: (book) => readingTodo(book, createTranslator(settings.language), sendDeps.noteLink),
 	});
@@ -165,7 +151,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	// The view's own copy of the campaigns sync is timed; `sendDeps` keeps the original for `isDeleted` and `openTodos`.
 	const timedSyncCampaigns = timedMethod(syncCampaigns, 'execute', 'syncCampaigns', perfLog, now);
 	const viewLifecycle = createViewLifecycle(perfLog, plugin.manifest.id, () => plugin.app.workspace.layoutReady);
-	// The report's vault reads (S3) reuse the repositories above, each once; none of them touches Habitica.
+	// The report's vault reads (S3) reuse the repositories above, each once; none of them asks the server.
 	const vaultReads: readonly VaultReadProbe[] = [
 		{ name: 'markdown files', run: () => Promise.resolve({ count: plugin.app.vault.getMarkdownFiles().length }) },
 		{
@@ -260,7 +246,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 				openNote,
 				clock,
 			},
-			// "Empezar a leer", "Terminar" (M7 S3, S4), a resource's "Marcar como leído" (M8 S6) and a habit's "Enviar a Habitica" (ADR-017) or "Enviar de nuevo" (ADR-021) toast their outcome; the screen reads again after.
+			// "Empezar a leer", "Terminar" (M7 S3, S4), a resource's "Marcar como leído" (M8 S6) and a habit's "Enviar" (ADR-017) or "Enviar de nuevo" (ADR-021) toast their outcome; the screen reads again after.
 			library: {
 				loadLibrary: timedMethod(new LoadLibrary({ books, resources }), 'execute', 'loadLibrary', perfLog, now),
 				sceneArt,

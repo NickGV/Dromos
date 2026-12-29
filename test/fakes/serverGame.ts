@@ -1,4 +1,4 @@
-import { ServedGame } from '../../src/application';
+import { SendTask, ServedGame } from '../../src/application';
 import { DEFAULT_RULES } from '../../src/domain';
 import type { ServerCharacter, ServerDaily, ServerLedgerRow, ServerSkill, ServerState, ServerTodo } from '../../src/ports';
 import { FakeGameServer } from './FakeGameServer';
@@ -73,4 +73,13 @@ export function aServedGame(state: ServerState = aServerState()) {
 	let elapsed = 0;
 	const reopen = () => new ServedGame({ server, memory, clock, account: () => settings.account, now: () => (elapsed += 10_000) });
 	return { server, memory, clock, settings, game: reopen(), reopen };
+}
+
+/** What sends the tasks of the notes to a server in memory. Their ids are `taskId(1)`, `taskId(2)`… */
+export function aTaskSender() {
+	const server = new FakeGameServer(aServerState());
+	const changes = { count: 0 };
+	let ids = 0;
+	const send = new SendTask({ server, game: { changed: () => void (changes.count += 1) }, newId: () => taskId((ids += 1)) });
+	return { server, changes, send };
 }

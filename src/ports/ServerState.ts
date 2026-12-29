@@ -51,6 +51,20 @@ export interface ServerHabit extends ServerTaskBase {
 
 export type ServerTask = ServerTodo | ServerDaily | ServerHabit;
 
+interface NewServerTaskBase {
+	/** Chosen here: the server refuses a second task with it. */
+	readonly id: string;
+	readonly title: string;
+	readonly notes: string;
+	/** Names; the server makes the ones it does not have. */
+	readonly tags: readonly string[];
+	/** The texts of its items, in order. */
+	readonly checklist: readonly string[];
+}
+
+/** A task to create. */
+export type NewServerTask = (NewServerTaskBase & { readonly kind: 'todo' }) | (NewServerTaskBase & { readonly kind: 'daily'; readonly weekdays: ServerDaily['weekdays'] });
+
 export interface ServerCharacter {
 	readonly xp: number;
 	readonly level: number;

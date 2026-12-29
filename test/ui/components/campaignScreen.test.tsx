@@ -102,8 +102,8 @@ describe('CampaignTaskRow (game-ui S8)', () => {
 		expect(open).toContain('<span class="dromos-task-chip is-next">Next</span>');
 	});
 
-	it('shows "Send to Habitica" only when the task can be sent', () => {
-		expect(renderToStaticMarkup(<CampaignTaskRow row={row({ canSend: true })} sending={false} onSend={noop} />)).toContain('Send to Habitica');
+	it('shows "Send to your quests" only when the task can be sent', () => {
+		expect(renderToStaticMarkup(<CampaignTaskRow row={row({ canSend: true })} sending={false} onSend={noop} />)).toContain('Send to your quests');
 		expect(renderToStaticMarkup(<CampaignTaskRow row={row({ canSend: false })} sending={false} onSend={noop} />)).not.toContain('<button');
 	});
 
@@ -119,17 +119,17 @@ describe('CampaignTaskRow (game-ui S8)', () => {
 describe('SendButton', () => {
 	it('sends on click while idle, with the send icon beside its label', () => {
 		const sent: string[] = [];
-		const html = renderToStaticMarkup(<SendButton sending={false} onSend={noop} label="Send to Habitica" sendingLabel="Sending…" />);
+		const html = renderToStaticMarkup(<SendButton sending={false} onSend={noop} label="Send to your quests" sendingLabel="Sending…" />);
 
-		clickOf(SendButton({ sending: false, onSend: () => sent.push('sent'), label: 'Send to Habitica', sendingLabel: 'Sending…' }))();
+		clickOf(SendButton({ sending: false, onSend: () => sent.push('sent'), label: 'Send to your quests', sendingLabel: 'Sending…' }))();
 
 		expect(sent).toEqual(['sent']);
 		expect(html).toMatch(/^<button type="button" class="dromos-send-button" aria-disabled="false" aria-busy="false"><svg class="dromos-send-icon"[^>]*aria-hidden="true"/);
-		expect(html).toMatch(/<\/svg>Send to Habitica<\/button>$/);
+		expect(html).toMatch(/<\/svg>Send to your quests<\/button>$/);
 	});
 
 	it('ignores clicks while it sends', () => {
-		expect(() => clickOf(SendButton({ sending: true, onSend: noop, label: 'Send to Habitica', sendingLabel: 'Sending…' }))).toThrow('the button has no onClick');
+		expect(() => clickOf(SendButton({ sending: true, onSend: noop, label: 'Send to your quests', sendingLabel: 'Sending…' }))).toThrow('the button has no onClick');
 	});
 });
 
@@ -193,10 +193,10 @@ describe('CampaignScreen (game-ui S8)', () => {
 	it('shows the result of the last send and every problem of the campaign', () => {
 		const withProblem = screenOf({ ...snapshot, issues: [{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Timer', kind: 'habitica-task-missing' }] });
 		const html = renderToStaticMarkup(
-			<CampaignScreen view={withProblem} sending={null} message={{ tone: 'success', message: 'Task sent to Habitica.' }} onSelect={noop} onOpenNote={noop} onSend={noop} onSendHabit={noop} />,
+			<CampaignScreen view={withProblem} sending={null} message={{ tone: 'success', message: 'Task sent to your quests.' }} onSelect={noop} onOpenNote={noop} onSend={noop} onSendHabit={noop} />,
 		);
 
-		expect(html).toMatch(/<p class="dromos-campaign-message is-success" role="status" aria-live="polite">Task sent to Habitica.<\/p>/);
+		expect(html).toMatch(/<p class="dromos-campaign-message is-success" role="status" aria-live="polite">Task sent to your quests.<\/p>/);
 		expect(html).toContain('<p class="dromos-campaign-warning" role="status">&quot;Timer&quot; was not found on your server.</p>');
 	});
 

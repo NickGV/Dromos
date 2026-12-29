@@ -31,5 +31,5 @@ export * from './ServedGame';
 export * from './StartReading';
 export * from './ToldLevels';
 export * from './SyncQuests';
-export * from './sendAndLink';
+export * from './SendTask';
 export * from './statusForFailure';

@@ -53,10 +53,10 @@ describe('bookCardView: the book card (M7 S5)', () => {
 	it('offers "Empezar a leer" for a pending book, with the line that says it creates the to-do', () => {
 		const { actions } = bookCardView(mere({ status: 'planning', started: null }), TODAY, es, BOTH);
 
-		expect(actions.start).toEqual({ label: 'Empezar a leer', hint: 'Crea la tarea de lectura en Habitica', busyLabel: 'Empezando…' });
+		expect(actions.start).toEqual({ label: 'Empezar a leer', hint: 'Crea la tarea de lectura en tus quests', busyLabel: 'Empezando…' });
 		expect(actions.finish).toBeNull();
 		expect(actions.openNote.primary).toBe(false);
-		expect(bookCardView(mere({ status: 'planning' }), TODAY, en, BOTH).actions.start).toEqual({ label: 'Start reading', hint: 'Creates the reading to-do in Habitica', busyLabel: 'Starting…' });
+		expect(bookCardView(mere({ status: 'planning' }), TODAY, en, BOTH).actions.start).toEqual({ label: 'Start reading', hint: 'Creates the reading to-do in your quests', busyLabel: 'Starting…' });
 	});
 
 	it('shows no state button when the actions are not wired, only "Abrir la nota"', () => {

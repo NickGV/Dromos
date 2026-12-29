@@ -1,5 +1,5 @@
 import type { AreaRepository } from '../ports';
-import type { LinkOutcome } from './sendAndLink';
+import type { LinkOutcome } from './SendTask';
 import { resendHabit, sendHabit, type SendHabitDeps } from './sendHabit';
 
 export interface LinkHabitToAreaDeps extends SendHabitDeps {
@@ -7,9 +7,9 @@ export interface LinkHabitToAreaDeps extends SendHabitDeps {
 }
 
 /**
- * "Enviar a Habitica" for a habit of an area (ADR-017): the same daily, tags, notes and write as a
+ * "Enviar" for a habit of an area (ADR-017): the same daily, tags, notes and write as a
  * campaign habit's, on an `archeion` note. Idempotent: a habit that already has an id is never
- * created again, but by `resend` once Habitica confirmed it deleted (ADR-021). Its outcomes are a
+ * created again, but by `resend` once the server said it was deleted (ADR-021). Its outcomes are a
  * campaign habit's, but never `not-a-project`. Never rejects.
  */
 export class LinkHabitToArea {

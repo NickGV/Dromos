@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { LinkOutcome } from '../../src/application';
 import { createTranslator } from '../../src/i18n';
 import { linkOutcomeView } from '../../src/ui/presenters/linkOutcomeView';
 
@@ -9,11 +8,11 @@ const t = createTranslator('es');
 
 describe('linkOutcomeView', () => {
 	it('confirms a sent task', () => {
-		expect(linkOutcomeView({ kind: 'linked', habiticaId: ID }, t)).toEqual({ tone: 'success', message: 'Tarea enviada a Habitica.' });
+		expect(linkOutcomeView({ kind: 'linked', habiticaId: ID }, t)).toEqual({ tone: 'success', message: 'Tarea enviada a tus quests.' });
 	});
 
-	it('says when the task was already in Habitica or is gone from the note', () => {
-		expect(linkOutcomeView({ kind: 'already-linked' }, t)).toEqual({ tone: 'neutral', message: 'Esa tarea ya está en Habitica.' });
+	it('says when the task was already sent or is gone from the note', () => {
+		expect(linkOutcomeView({ kind: 'already-linked' }, t)).toEqual({ tone: 'neutral', message: 'Esa tarea ya está en tus quests.' });
 		expect(linkOutcomeView({ kind: 'not-found' }, t)).toEqual({
 			tone: 'warning',
 			message: 'No se encontró la tarea en la nota. Sincroniza e inténtalo de nuevo.',
@@ -21,13 +20,13 @@ describe('linkOutcomeView', () => {
 		expect(linkOutcomeView({ kind: 'not-a-project' }, t).tone).toBe('warning');
 	});
 
-	it('explains each Habitica failure', () => {
-		const message = (error: Extract<LinkOutcome, { kind: 'habitica-failed' }>['error']) => linkOutcomeView({ kind: 'habitica-failed', error }, t);
+	it('explains each failure of the server', () => {
+		const message = (kind: 'offline' | 'unauthorized' | 'error') => linkOutcomeView({ kind: 'failed', status: { kind } }, t);
 
-		expect(message('Offline')).toEqual({ tone: 'warning', message: 'Sin conexión: no se pudo enviar la tarea.' });
-		expect(message('Unauthorized')).toEqual({ tone: 'error', message: 'Token inválido: no se pudo enviar la tarea.' });
-		expect(message('RateLimited')).toEqual({ tone: 'warning', message: 'Demasiadas solicitudes a Habitica. Inténtalo en un momento.' });
-		expect(message('Unknown')).toEqual({ tone: 'error', message: 'No se pudo enviar la tarea a Habitica.' });
+		expect(message('offline')).toEqual({ tone: 'warning', message: 'Tu servidor no respondió. Inténtalo de nuevo.' });
+		expect(message('unauthorized')).toEqual({ tone: 'error', message: 'El servidor rechazó la tarea: revisa la clave en los ajustes de Dromos.' });
+		expect(linkOutcomeView({ kind: 'failed', status: { kind: 'rate-limited', retryAfterSeconds: null } }, t)).toEqual({ tone: 'warning', message: 'Demasiadas solicitudes al servidor. Inténtalo en un momento.' });
+		expect(message('error')).toEqual({ tone: 'error', message: 'El servidor no pudo crear la tarea.' });
 	});
 
 	it('warns about a duplicate to-do and gives its id so it can be deleted', () => {
@@ -35,10 +34,10 @@ describe('linkOutcomeView', () => {
 
 		expect(view.tone).toBe('warning');
 		expect(view.message).toContain(ID);
-		expect(view.message).toContain('duplicad');
+		expect(view.message).toContain('se creó otra');
 	});
 
-	it('gives the id when the task exists in Habitica but could not be written into the note', () => {
+	it('gives the id when the task exists but could not be written into the note', () => {
 		const view = linkOutcomeView({ kind: 'write-failed', habiticaId: ID }, t);
 
 		expect(view.tone).toBe('error');
@@ -59,9 +58,9 @@ describe('linkOutcomeView: "Enviar de nuevo" refused because the note changed (A
 	it('gives the id of the new copy when the note changed while it was being sent', () => {
 		const view = linkOutcomeView({ kind: 'changed', habiticaId: ID }, t);
 
-		expect(view).toEqual({ tone: 'warning', message: `La nota cambió durante el envío, así que su id no se reemplazó. Borra la copia nueva en Habitica. Id: ${ID}` });
+		expect(view).toEqual({ tone: 'warning', message: `La nota cambió durante el envío, así que su id no se reemplazó. Borra la copia nueva de tus quests. Id: ${ID}` });
 		expect(linkOutcomeView({ kind: 'changed', habiticaId: ID }, createTranslator('en')).message).toBe(
-			`The note changed while sending, so its id was not replaced. Delete the new copy in Habitica. Id: ${ID}`,
+			`The note changed while sending, so its id was not replaced. Delete the new copy from your quests. Id: ${ID}`,
 		);
 	});
 });
