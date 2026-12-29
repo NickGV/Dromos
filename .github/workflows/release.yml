@@ -38,7 +38,8 @@ jobs:
             - name: Check the tagged commit is on main
               run: |
                   tag="${GITHUB_REF#refs/tags/}"
-                  git fetch --no-tags origin main
+                  # The full ref: a tag named main must not stand in for the branch.
+                  git fetch --no-tags origin refs/heads/main
                   if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
                       echo "::error::Tag $tag points to a commit that is not on main. Nothing was published."
                       exit 1
