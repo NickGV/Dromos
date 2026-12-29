@@ -69,7 +69,7 @@ Operation and safety:
 | T0.2 | S12 | Gold scale: simulation over the real ledger, then the user's choice | inline | done (L9) |
 | T0.3 | S13 | Gold in Kairos: map what it does today, then the user's amounts | read-only explorer (mapping trigger), then a user decision | done: map (L10), amounts (L20) |
 | T0.4 | S4 | Hosting probe on Vercel + Neon: cold start and latency from Colombia | inline. It is T1.2 of `dromos-api` | done: measured with the database asleep and awake (L18, L21); hosting confirmed |
-| T0.5 | S16-S18 | API v1 contract draft (OpenAPI) in `dromos-api` | inline | pending |
+| T0.5 | S16-S18 | API v1 contract draft (OpenAPI) in `dromos-api` | inline, as T2.5 of `dromos-api` | done: generated from the routes and served at `/v1/openapi.json` (L22) |
 | T0.6 | S24 | Branch check in `release.yml`; verify what BRAT reads | inline, then an independent verifier (Risk item 5: release) | done: commits `391930f` and `68693a3` (L12, L14); BRAT checked (L13); merged into `develop` (L15) |
 | T0.7 | S8, S19 | Vault notes | Esdras, when the user asks | pending |
 | H1 | S3, S4, S6, S23 | `dromos-api`: repository, deploy, keys, a backup really restored | own ODD document there: `odd/tasks/h1-server-base.md` | in progress: T1.1 done (L16) |
