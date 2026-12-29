@@ -12,7 +12,7 @@ describe('questListView', () => {
 		expect(questListView(null, TODAY, t)).toEqual({
 			dailies: [],
 			todos: [],
-			emptyText: 'Las quests aparecerán después de sincronizar con Habitica.',
+			emptyText: 'Las quests aparecerán después de sincronizar con tu servidor.',
 		});
 	});
 
@@ -104,7 +104,7 @@ describe('questListView', () => {
 			todos: [{ id: 'late', title: 'Quest late', completed: false, due: { tone: 'overdue', label: 'Vencida' }, xp: null, skills: [] }],
 			emptyText: null,
 		});
-		expect(questListView(null, TODAY, t, new Map([['d1', { xp: 5, skills: [] }]]))).toEqual({ dailies: [], todos: [], emptyText: 'Las quests aparecerán después de sincronizar con Habitica.' });
+		expect(questListView(null, TODAY, t, new Map([['d1', { xp: 5, skills: [] }]]))).toEqual({ dailies: [], todos: [], emptyText: 'Las quests aparecerán después de sincronizar con tu servidor.' });
 	});
 });
 
@@ -151,7 +151,7 @@ describe('questPanelView: the header line counts dailies only (game-ui S6)', () 
 
 	it('has no header line without dailies, and none while the list is empty', () => {
 		expect(panel([aQuest('t1', { type: 'todo', dueDate: null })])).toMatchObject({ doneText: null, gainText: null });
-		expect(questPanelView(questListView(null, TODAY, en), en)).toEqual({ doneText: null, gainText: null, dayComplete: false, rows: [], emptyText: 'Quests will appear after syncing with Habitica.' });
+		expect(questPanelView(questListView(null, TODAY, en), en)).toEqual({ doneText: null, gainText: null, dayComplete: false, rows: [], emptyText: 'Quests will appear after syncing with your server.' });
 	});
 
 	it('says it in Spanish', () => {

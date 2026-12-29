@@ -10,7 +10,7 @@ export interface SpanEntry {
 	readonly ok: boolean;
 }
 
-/** One Habitica request: never its headers, body or credentials. */
+/** One request to the server: never its headers, body or credentials. */
 export interface RequestEntry {
 	readonly at: string;
 	readonly method: string;

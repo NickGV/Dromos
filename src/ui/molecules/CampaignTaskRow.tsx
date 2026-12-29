@@ -7,11 +7,11 @@ import { SubtaskList, SubtasksToggle } from './Subtasks';
 
 export interface CampaignTaskRowProps {
 	readonly row: CampaignTaskView;
-	/** True while this task is being sent to Habitica. */
+	/** True while this task is being sent to the server. */
 	readonly sending: boolean;
 	/** True while this task is being linked to an open to-do (link-existing-todo S3). */
 	readonly linking?: boolean;
-	/** "Send to Habitica", or "Send again" on a task Habitica confirmed deleted: the parent knows which from the row. */
+	/** "Send to your quests", or "Send again" on a task the server confirmed deleted: the parent knows which from the row. */
 	readonly onSend: () => void;
 	/** "Link existing": opens the picker of open to-dos for this task. */
 	readonly onLink?: () => void;
@@ -21,8 +21,8 @@ export interface CampaignTaskRowProps {
 
 /**
  * One task of a campaign (game-ui S8): the hand-drawn circle, checked and struck through once
- * done, its title, its state chip and, when it can go to Habitica, the send button, which reads
- * "Send again" on a task Habitica confirmed deleted (ADR-021), followed by "Link existing" when the
+ * done, its title, its state chip and, when it can go to the server, the send button, which reads
+ * "Send again" on a task the server confirmed deleted (ADR-021), followed by "Link existing" when the
  * task can be linked to an open to-do (link-existing-todo S3). While either runs, both ignore clicks.
  * The circle is a status, not a button: Dromos does not complete tasks.
  */

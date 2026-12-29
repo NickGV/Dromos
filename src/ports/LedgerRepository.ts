@@ -30,12 +30,4 @@ export interface LedgerRepository {
 	 * repeats of an earlier row in the note it writes, keeping the first copy (ledger-repeats).
 	 */
 	append(rows: readonly LedgerRow[]): Promise<void>;
-
-	/**
-	 * Removes these unreadable lines, which the user confirmed, and answers how many it removed. Each is found
-	 * by its text and checked again as the note is written: it goes only while it is still unreadable and the
-	 * ledger, as it is then, still holds a readable twin for every row in it (`planLedgerRepair`). It never
-	 * touches a readable row, the frontmatter or the prose.
-	 */
-	removeUnreadable(lines: readonly UnreadableLedgerEvent[]): Promise<number>;
 }

@@ -1,0 +1,59 @@
+{
+	"rows": [
+		{
+			"day": "2026-12-01",
+			"taskId": "00000000-0000-4000-8000-000000000001",
+			"title": "Write for an hour",
+			"kind": "daily",
+			"skill": "escriba",
+			"xp": 8,
+			"source": "complete",
+			"n": 1,
+			"imported": false
+		},
+		{
+			"day": "2026-12-02",
+			"taskId": "00000000-0000-4000-8000-000000000001",
+			"title": "Write for an hour",
+			"kind": "daily",
+			"skill": "escriba",
+			"xp": 8,
+			"source": "complete",
+			"n": 1,
+			"imported": false
+		},
+		{
+			"day": "2026-12-02",
+			"taskId": "00000000-0000-4000-8000-000000000004",
+			"title": "Buy ink",
+			"kind": "todo",
+			"skill": null,
+			"xp": 5,
+			"source": "complete",
+			"n": 1,
+			"imported": false
+		},
+		{
+			"day": "2026-12-02",
+			"taskId": "00000000-0000-4000-8000-000000000003",
+			"title": "Send the draft",
+			"kind": "todo",
+			"skill": "escriba",
+			"xp": 25,
+			"source": "complete",
+			"n": 1,
+			"imported": false
+		},
+		{
+			"day": "2026-12-02",
+			"taskId": "00000000-0000-4000-8000-000000000003",
+			"title": "Send the draft",
+			"kind": "todo",
+			"skill": "escriba",
+			"xp": -25,
+			"source": "revert",
+			"n": 1,
+			"imported": false
+		}
+	]
+}

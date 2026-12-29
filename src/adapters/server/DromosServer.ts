@@ -1,0 +1,93 @@
+import { GameServerError, SERVER_PERMISSIONS, type GameServer, type GameServerFailure, type NewServerTask, type ServerGoldMoved, type ServerKey, type ServerLedgerRow, type ServerPurchase, type ServerPurse, type ServerRules, type ServerSkill, type ServerState, type ServerTask } from '../../ports';
+import { listFrom, recordFrom, textFrom } from './answers';
+import { goldMovedFrom, ledgerFrom, purseFrom, stateFrom, tasksFrom } from './gameAnswers';
+import type { ServerClient } from './ServerClient';
+
+/** `GameServer` over the HTTP contract of `dromos-api`. */
+export class DromosServer implements GameServer {
+	constructor(
+		private readonly client: ServerClient,
+		/** A new idempotency key. */
+		private readonly newKey: () => string,
+	) {}
+
+	whoAmI(): Promise<ServerKey> {
+		return this.client.get('/me', (json) => {
+			const key = recordFrom(recordFrom(json).key);
+			const granted = listFrom(key.permissions, textFrom);
+			return { name: textFrom(key.name), permissions: SERVER_PERMISSIONS.filter((permission) => granted.includes(permission)) };
+		});
+	}
+
+	state(): Promise<ServerState> {
+		return this.client.get('/state', stateFrom);
+	}
+
+	ledger(from: string, to: string): Promise<readonly ServerLedgerRow[]> {
+		return this.client.get(`/ledger?from=${from}&to=${to}`, ledgerFrom);
+	}
+
+	purse(from: string, to: string): Promise<ServerPurse> {
+		return this.client.get(`/purse?from=${from}&to=${to}`, purseFrom);
+	}
+
+	tasks(ids: readonly string[]): Promise<readonly ServerTask[]> {
+		return this.client.get(`/tasks?ids=${ids.join(',')}`, tasksFrom);
+	}
+
+	putSkill({ id, stat, unlockedOn }: Pick<ServerSkill, 'id' | 'stat' | 'unlockedOn'>): Promise<void> {
+		return this.put(`/skills/${encodeURIComponent(id)}`, { stat, unlockedOn });
+	}
+
+	putRules(rules: ServerRules): Promise<void> {
+		return this.put('/rules', rulesBody(rules));
+	}
+
+	putTitle(title: string): Promise<void> {
+		return this.put('/title', { title });
+	}
+
+	createTask({ checklist, ...task }: NewServerTask): Promise<void> {
+		return this.post('/tasks', { ...task, checklist: checklist.map((title) => ({ title })) }, (json) => void textFrom(recordFrom(json).id));
+	}
+
+	buy(purchase: ServerPurchase): Promise<ServerGoldMoved> {
+		return this.post('/purchases', purchase, goldMovedFrom);
+	}
+
+	/** It may arrive and its answer be lost: sent again with the same key, the server does it once and answers the same. */
+	private async post<T>(path: string, body: unknown, read: (json: unknown) => T): Promise<T> {
+		const key = this.newKey();
+		const send = (): Promise<T> => this.client.write('POST', path, read, { key, body });
+		try {
+			return await send();
+		} catch (error) {
+			if (!isOneOf(error, 'offline', 'unavailable')) throw error;
+			return send().catch((second: unknown) => {
+				// Turned away at the door: that says nothing about the first one, which may have been done.
+				throw isOneOf(second, 'rate-limited', 'unauthorized') ? error : second;
+			});
+		}
+	}
+
+	/** What the write leaves is read in the next state; here it is enough that the server answered. */
+	private put(path: string, body: unknown): Promise<void> {
+		return this.client.write('PUT', path, (json) => void recordFrom(json), { key: this.newKey(), body });
+	}
+}
+
+function isOneOf(error: unknown, ...kinds: readonly GameServerFailure[]): boolean {
+	return error instanceof GameServerError && kinds.includes(error.kind);
+}
+
+/** The rules named as in `Rules.md`, which is how the server takes them. */
+function rulesBody({ xp, characterCurve, skillCurve, rankLevels, goldPerLevel, gold }: ServerRules): unknown {
+	return {
+		xp: { todo: xp.todo, daily: xp.daily, streak_bonus: xp.streakBonus },
+		level_curve: characterCurve,
+		skill_curve: skillCurve,
+		rank_levels: rankLevels,
+		gold_per_level: goldPerLevel,
+		gold: { todo: gold.todo, daily: gold.daily, streak_bonus: gold.streakBonus, habit: gold.habit },
+	};
+}

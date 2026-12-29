@@ -1,20 +1,23 @@
-import { TaskSourceError } from '../ports';
+import { GameServerError } from '../ports';
 import type { SyncStatus } from './QuestState';
 
-/** The statuses a failed Habitica request maps to. */
+/** The statuses a failed request maps to. */
 export type FailedStatus = Extract<SyncStatus, { readonly kind: 'offline' | 'unauthorized' | 'rate-limited' | 'error' }>;
 
-/** Maps a failed fetch to the status the banner shows; anything untyped is `error`. */
+/** Maps a failed request to the status the banner shows; anything untyped is `error`. */
 export function statusForFailure(error: unknown): FailedStatus {
-	if (!(error instanceof TaskSourceError)) return { kind: 'error' };
+	if (!(error instanceof GameServerError)) return { kind: 'error' };
 	switch (error.kind) {
-		case 'Offline':
+		case 'offline':
 			return { kind: 'offline' };
-		case 'Unauthorized':
+		// The three are mended in the settings.
+		case 'bad-address':
+		case 'unauthorized':
+		case 'forbidden':
 			return { kind: 'unauthorized' };
-		case 'RateLimited':
+		case 'rate-limited':
 			return { kind: 'rate-limited', retryAfterSeconds: error.retryAfterSeconds };
-		case 'Unknown':
+		default:
 			return { kind: 'error' };
 	}
 }

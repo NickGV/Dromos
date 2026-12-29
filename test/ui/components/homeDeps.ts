@@ -14,7 +14,7 @@ const never = <T>(): Promise<T> => new Promise<T>(noop);
 const clock = { today: () => '2026-11-03', now: () => new Date('2026-11-03T14:00:00Z') };
 
 export const IDLE_QUESTS: QuestSnapshot = { quests: null, lastSyncedAt: null, status: { kind: 'idle' } };
-export const IDLE_GAME: GameSnapshot = { status: { kind: 'idle' }, lastSyncedAt: null, character: null, skills: null, events: [], invalidSkills: [], unreadable: [], invalidRules: null };
+export const IDLE_GAME: GameSnapshot = { status: { kind: 'idle' }, lastSyncedAt: null, version: null, character: null, skills: null, events: [], invalidSkills: [], invalidRules: null };
 export const IDLE_CAMPAIGNS: CampaignSnapshot = { campaigns: null, areas: null, issues: [], lastSyncedAt: null, status: { kind: 'idle' } };
 
 /**
@@ -51,8 +51,7 @@ export function homeDeps(
 	};
 	const shop: ShopDeps = {
 		loadShop: { execute: never },
-		buyReward: { execute: never },
-		buyOffer: { execute: never },
+		buyWare: { execute: never },
 		openCard: () => ({ show: noop, close: noop }),
 		notify: noop,
 		sceneArt: { execute: () => NO_SCENE_ART },
@@ -85,6 +84,5 @@ export function homeDeps(
 		translator: () => createTranslator(language),
 		language: () => language,
 		subscribeSettings: () => noop,
-		subscribeGame: () => noop,
 	};
 }

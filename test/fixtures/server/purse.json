@@ -1,0 +1,78 @@
+{
+	"balance": 4,
+	"offersBought": [
+		"new-pen"
+	],
+	"entries": [
+		{
+			"day": "2026-12-01",
+			"kind": "task",
+			"what": "Write for an hour",
+			"gold": 2,
+			"level": null,
+			"offer": null,
+			"taskId": "00000000-0000-4000-8000-000000000001",
+			"taskDay": "2026-12-01"
+		},
+		{
+			"day": "2026-12-02",
+			"kind": "task",
+			"what": "Write for an hour",
+			"gold": 2,
+			"level": null,
+			"offer": null,
+			"taskId": "00000000-0000-4000-8000-000000000001",
+			"taskDay": "2026-12-02"
+		},
+		{
+			"day": "2026-12-02",
+			"kind": "task",
+			"what": "Buy ink",
+			"gold": 1,
+			"level": null,
+			"offer": null,
+			"taskId": "00000000-0000-4000-8000-000000000004",
+			"taskDay": null
+		},
+		{
+			"day": "2026-12-02",
+			"kind": "task",
+			"what": "Send the draft",
+			"gold": 5,
+			"level": null,
+			"offer": null,
+			"taskId": "00000000-0000-4000-8000-000000000003",
+			"taskDay": null
+		},
+		{
+			"day": "2026-12-02",
+			"kind": "task",
+			"what": "Send the draft",
+			"gold": -5,
+			"level": null,
+			"offer": null,
+			"taskId": "00000000-0000-4000-8000-000000000003",
+			"taskDay": null
+		},
+		{
+			"day": "2026-12-02",
+			"kind": "habit",
+			"what": "Drink water",
+			"gold": 1,
+			"level": null,
+			"offer": null,
+			"taskId": "00000000-0000-4000-8000-000000000005",
+			"taskDay": "2026-12-02"
+		},
+		{
+			"day": "2026-12-02",
+			"kind": "purchase",
+			"what": "A new pen",
+			"gold": -2,
+			"level": null,
+			"offer": "new-pen",
+			"taskId": null,
+			"taskDay": null
+		}
+	]
+}

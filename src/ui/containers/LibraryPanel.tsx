@@ -34,7 +34,7 @@ export interface CardModalOptions {
 
 /**
  * The areas' reading habits beside the desk (ADR-017). Their streaks come from the campaigns'
- * sync, so the library reads its snapshot and spends no Habitica request of its own.
+ * sync, so the library reads its snapshot and spends no request of its own.
  */
 export interface LibraryHabitsDeps {
 	/** The session's campaigns and areas right now. */
@@ -44,9 +44,9 @@ export interface LibraryHabitsDeps {
 	 * request of its own; `reload` re-reads the vault with no request, after a send.
 	 */
 	readonly sync: Pick<SyncCampaigns, 'execute' | 'reload'>;
-	/** "Enviar a Habitica" for a habit; it reports its own outcome (a notice). */
+	/** "Enviar a tus quests" for a habit; it reports its own outcome (a notice). */
 	readonly send: HabitSend;
-	/** "Enviar de nuevo" for a daily Habitica confirmed deleted (ADR-021); it reports its own outcome too. */
+	/** "Enviar de nuevo" for a daily the server confirmed deleted (ADR-021); it reports its own outcome too. */
 	readonly resend: HabitSend;
 }
 
@@ -97,7 +97,7 @@ export interface LibraryPanelProps {
  *
  * The habits beside the desk (ADR-017) are read from the campaigns' snapshot when the screen opens,
  * with no request; a sync still running then is joined. Each bump of `syncKey` after that joins the
- * sync the campaigns panel starts for it. "Enviar a Habitica" runs once at a time, reports its
+ * sync the campaigns panel starts for it. "Enviar a tus quests" runs once at a time, reports its
  * outcome itself, then the vault is read again, so the sent habit loses its button.
  */
 export function LibraryPanel({ deps, language, period, syncKey }: LibraryPanelProps) {

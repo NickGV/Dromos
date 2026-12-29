@@ -48,7 +48,7 @@ describe('titlesCardView: the head, today’s title (titles S5)', () => {
 		expect(view.rows.filter((row) => row.current)).toEqual([]);
 	});
 
-	it('with no title in Character.md, heads the card with the dialog’s name', () => {
+	it('with no title chosen, heads the card with the dialog’s name', () => {
 		const view = titlesCardView(ONE, { name: 'Nicolás', title: '' }, TODAY, es);
 
 		expect(view).toMatchObject({ kicker: null, title: 'Los títulos de Nicolás', since: '1 título otorgado por Esdras' });
@@ -98,8 +98,8 @@ describe('titlesCardView: the notes at its foot (titles S5)', () => {
 	});
 
 	it('after a write that failed, says the title is unchanged', () => {
-		expect(titlesCardView(FIVE, { name: 'Nicolás', title: 'Constructor' }, TODAY, es, true).error).toBe('No se pudo escribir Character.md. Tu título sigue siendo Constructor.');
-		expect(titlesCardView(ONE, { name: 'Nicolás', title: '' }, TODAY, es, true).error).toBe('No se pudo escribir Character.md. Tu título no cambió.');
+		expect(titlesCardView(FIVE, { name: 'Nicolás', title: 'Constructor' }, TODAY, es, true).error).toBe('No se pudo guardar el título. Tu título sigue siendo Constructor.');
+		expect(titlesCardView(ONE, { name: 'Nicolás', title: '' }, TODAY, es, true).error).toBe('No se pudo guardar el título. Tu título no cambió.');
 	});
 });
 
@@ -111,7 +111,7 @@ describe('titlesCardView in English', () => {
 			ariaLabel: "Nicolás's titles",
 			kicker: 'Your title',
 			since: 'Granted on November 1 · 1 title granted by Esdras',
-			error: 'Could not write Character.md. Your title is still Corredor.',
+			error: 'The title could not be saved. Your title is still Corredor.',
 			listTitle: 'The one you earned',
 			currentText: 'On your plaque',
 			useText: 'Use this title',

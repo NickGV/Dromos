@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { BuyOffer, BuyReward, LoadSceneArt, LoadShop, PurchaseOutcome, ShopSnapshot } from '../../application';
+import type { BuyWare, LoadSceneArt, LoadShop, PurchaseOutcome, ShopSnapshot, Ware } from '../../application';
 import type { Language } from '../../i18n';
 import { useT } from '../i18n';
 import { ShopConfirm } from '../organisms/ShopConfirm';
@@ -13,12 +13,10 @@ import { askToConfirm, buyAfterConfirming, shopAfter, type OpenCard } from './sh
 
 /** What the Shop needs from the application layer; built in `src/composition`. */
 export interface ShopDeps {
-	/** Reads the gold and the rewards from Habitica; never rejects. */
+	/** Reads the gold, the rewards, the offers and the purchases; never rejects. */
 	readonly loadShop: Pick<LoadShop, 'execute'>;
-	/** Buys a reward in Habitica; never rejects. Called only after the purchase is confirmed. */
-	readonly buyReward: Pick<BuyReward, 'execute'>;
-	/** Buys one of Esdras's offers through Habitica (M10 S2); never rejects. Called only after the purchase is confirmed. */
-	readonly buyOffer: Pick<BuyOffer, 'execute'>;
+	/** Buys a reward or one of Esdras's offers; never rejects. Called only after the purchase is confirmed. */
+	readonly buyWare: Pick<BuyWare, 'execute'>;
 	/** Opens the confirmation in a card over the workspace. */
 	readonly openCard: OpenCard;
 	/** Shows a brief toast: what a purchase did. */
@@ -44,9 +42,8 @@ export interface ShopPanelProps {
  * panel, and on a phone, where the panel is under the tiles, brings the panel into view. Buy, a
  * reward's or an offer's, opens the confirmation; only its primary choice buys, and one purchase
  * runs at a time. When the card closes, the focus goes back to Buy. The outcome is a toast; the shop
- * then shows the gold Habitica returned, the purchase in the purse and the offer gone, with no
- * request, or is read again when that cannot be told. Leaving the screen closes an open
- * confirmation, which buys nothing. The stall's paintings are read with the shop (shop-art S1).
+ * shows at once what it changed, and is then read again. Leaving the screen closes an open
+ * confirmation, which buys nothing. As the screen opens it shows what this device remembers. The stall's paintings are read with the shop (shop-art S1).
  * Memoized (perf S5): its props are the deps, the language, the sync counter and the period, so the home's
  * 30 s tick leaves the stall alone.
  */
@@ -58,6 +55,8 @@ export const ShopPanel = memo(function ShopPanel({ deps, language, syncKey, peri
 	const [choice, setChoice] = useState<StallChoice>(NO_CHOICE);
 	const acting = useRef(false);
 	const mounted = useRef(false);
+	/** Counts the reads, so one overtaken by a later read is not shown. */
+	const reads = useRef(0);
 	const seenSyncKey = useRef(syncKey);
 	const card = useRef<CardModal | null>(null);
 	const body = useRef<HTMLDivElement>(null);
@@ -66,8 +65,13 @@ export const ShopPanel = memo(function ShopPanel({ deps, language, syncKey, peri
 	const stallPainting = useMemo(() => scenePaintingView(art.shop), [art.shop]);
 
 	const reload = useCallback(async (): Promise<void> => {
-		const next = await deps.loadShop.execute();
-		if (mounted.current) setShop(next);
+		const turn = (reads.current += 1);
+		const isLatest = (): boolean => mounted.current && turn === reads.current;
+		// A shop already shown stays until the new one arrives.
+		const next = await deps.loadShop.execute((remembered) => {
+			if (isLatest()) setShop((current) => current ?? remembered);
+		});
+		if (isLatest()) setShop(next);
 	}, [deps]);
 
 	useEffect(() => {
@@ -91,20 +95,20 @@ export const ShopPanel = memo(function ShopPanel({ deps, language, syncKey, peri
 		if (outcome === null || !mounted.current) return;
 		const message = purchaseMessage(outcome, t);
 		if (message) deps.notify(message);
-		const next = shop ? shopAfter(shop, outcome) : null;
-		if (next === null) void reload();
-		else setShop((current) => (current ? shopAfter(current, outcome) : current));
+		if (outcome.kind === 'busy') return;
+		setShop((current) => current && shopAfter(current, outcome));
+		void reload();
 	};
 
 	const buy = (key: string): void => {
 		const gold = shop?.gold ?? null;
 		const reward = shop?.rewards?.find((candidate) => rewardKey(candidate.id) === key);
 		const offer = shop?.offers.find((candidate) => offerKey(candidate.id) === key);
-		const item = reward ? { name: reward.name, price: reward.price } : offer ? { name: offer.offer, price: offer.price } : null;
-		if (acting.current || gold === null || item === null) return;
+		const ware: Ware | null = reward ? { kind: 'reward', reward } : offer ? { kind: 'offer', offer } : null;
+		if (acting.current || gold === null || ware === null) return;
 		acting.current = true;
 		const trigger = buttonFor(body.current, key);
-		const confirm = purchaseConfirmView(item, gold, t);
+		const confirm = purchaseConfirmView(ware.kind === 'reward' ? ware.reward : { name: ware.offer.offer, price: ware.offer.price }, gold, t);
 		void buyAfterConfirming(
 			async () => {
 				const yes = await askToConfirm(deps.openCard, { label: confirm.label, lang: language, className: 'dromos-confirm-modal' }, (answer) => <ShopConfirm view={confirm} answer={answer} />, (opened) => (card.current = opened));
@@ -115,7 +119,7 @@ export const ShopPanel = memo(function ShopPanel({ deps, language, syncKey, peri
 			},
 			() => {
 				if (mounted.current) setBusy(key);
-				return reward ? deps.buyReward.execute(reward, gold) : offer ? deps.buyOffer.execute(offer, gold) : Promise.resolve(null);
+				return deps.buyWare.execute(ware, gold);
 			},
 		).then((outcome) => {
 			acting.current = false;

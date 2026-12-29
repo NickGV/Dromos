@@ -20,7 +20,7 @@ export interface MarkFinishedFields {
 /**
  * The resources of the archive (ADR-018): every `type: resource` note with a `saved` date, but the
  * `reference` ones and the templates. Dromos writes only `finished`, with "Marcar como leído":
- * never another key, never the body, and nothing in Habitica (Q033, Q034).
+ * never another key, never the body, and nothing on the server (Q033, Q034).
  */
 export interface ResourceRepository {
 	/** Every resource of the archive, the most recently saved first (`compareBySaved`). */

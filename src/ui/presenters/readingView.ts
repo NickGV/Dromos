@@ -1,7 +1,7 @@
 import type { FinishReadingOutcome, ReadingTodo, StartReadingOutcome } from '../../application';
 import { REFLECTION_SECTIONS, type Book, type ReflectionSectionId } from '../../domain';
 import type { MessageKey, Translator } from '../../i18n';
-import { habiticaFailureView, type LinkOutcomeView } from './linkOutcomeView';
+import { sendFailureView, type LinkOutcomeView } from './linkOutcomeView';
 
 const ITEM_KEYS: Readonly<Record<ReflectionSectionId, MessageKey>> = {
 	about: 'library.todo.item.about',
@@ -13,7 +13,7 @@ const ITEM_KEYS: Readonly<Record<ReflectionSectionId, MessageKey>> = {
 /**
  * The to-do "Empezar a leer" creates (M7 S3): "Leer: <title>", a link to the book's note, and a
  * checklist of "Terminar de leer" plus the four parts of the reflection, in the note's order, so
- * Habitica shows it as a mission of five.
+ * the quest list shows it as a mission of five.
  */
 export function readingTodo(book: Pick<Book, 'title' | 'path'>, t: Translator, noteLink: (path: string) => string): ReadingTodo {
 	return {
@@ -36,8 +36,8 @@ export function readingOutcomeView(outcome: StartReadingOutcome | FinishReadingO
 			return { tone: 'neutral', message: t('library.outcome.notPending') };
 		case 'not-reading':
 			return { tone: 'neutral', message: t('library.outcome.notReading') };
-		case 'habitica-failed':
-			return habiticaFailureView(outcome.error, t);
+		case 'failed':
+			return sendFailureView(outcome.status, t);
 		case 'duplicate':
 			return { tone: 'warning', message: t('library.outcome.duplicate', { id: outcome.habiticaId }) };
 		case 'write-failed':

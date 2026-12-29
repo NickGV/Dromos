@@ -12,7 +12,7 @@ export interface LinkButtonProps {
 
 /**
  * "Link existing" on a campaign task (link-existing-todo S3): the quieter action beside "Send to
- * Habitica". Like it, it is `aria-disabled`, not `disabled`, so the keyboard focus stays on it.
+ * your quests". Like it, it is `aria-disabled`, not `disabled`, so the keyboard focus stays on it.
  */
 export function LinkButton({ busy, disabled, onLink, label, busyLabel }: LinkButtonProps) {
 	return (

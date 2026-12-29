@@ -13,7 +13,7 @@ import { homeDeps, noop } from './homeDeps';
 import { InMemoryDeviceStore } from '../../fakes/InMemoryDeviceStore';
 
 const en = createTranslator('en');
-const ctx = { today: '2026-10-31', defaultStaleAfterDays: 14, issues: [], canSend: true, habiticaKnown: true, t: en };
+const ctx = { today: '2026-10-31', defaultStaleAfterDays: 14, issues: [], canSend: true, serverKnown: true, t: en };
 const done = (title: string, phaseId: string) => task(title, phaseId, { habiticaId: `h-${title}`, completed: true, completedOn: '2026-10-25' });
 const pending = (title: string, phaseId: string) => task(title, phaseId, { habiticaId: `h-${title}` });
 const kairos = campaign({
@@ -122,10 +122,10 @@ describe('CampaignHomeCard (game-ui S7, folded on home by home-fit S1)', () => {
 	});
 
 	it('keeps one short line for what Habitica no longer has', () => {
-		const issues = [{ campaignPath: kairos.path, taskTitle: 'Timer', kind: 'habitica-task-missing' as const }];
+		const issues = [{ campaignPath: kairos.path, taskTitle: 'Timer', kind: 'task-missing' as const }];
 		const view = campaignHomeCardView(campaignCardView(kairos, { ...ctx, issues }), en);
 
-		expect(html(view, true)).toContain('<p class="dromos-campaign-card-problem">1 task or habit not found in Habitica</p>');
+		expect(html(view, true)).toContain('<p class="dromos-campaign-card-problem">1 task or habit not found on your server</p>');
 	});
 });
 
@@ -142,7 +142,7 @@ describe('HomeScreen shows compact campaign cards on home, and the campaign scre
 		expect(html).toContain('<section class="dromos-section dromos-campaigns" aria-label="Campaigns">');
 		expect(html).toContain('aria-label="Open campaign Kairos"');
 		expect(html).not.toContain('dromos-task-group');
-		expect(html).not.toContain('Send to Habitica');
+		expect(html).not.toContain('Send to your quests');
 	});
 
 	// game-ui S8: campaignScreen.test.tsx checks the screen itself.

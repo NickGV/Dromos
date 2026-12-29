@@ -1,6 +1,6 @@
 /**
- * Time zone that decides what "today" means in Dromos. The clock and every date read from
- * Habitica go through `localDateOf`, so the two can never disagree about the day.
+ * Time zone that decides what "today" means in Dromos. The clock goes through `localDateOf`; the server
+ * counts the days in the same zone.
  */
 export const DROMOS_TIME_ZONE = 'America/Bogota';
 

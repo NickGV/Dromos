@@ -1,6 +1,6 @@
 import type { GameSnapshot, RecentEntry, SkillEntry } from '../../application';
 import type { RequirementProgress } from '../../domain';
-import { plural, type Translator } from '../../i18n';
+import type { Translator } from '../../i18n';
 import { statLabel, xpBarView, type XpBarView } from './characterCardView';
 import { dayMonth } from './dates';
 
@@ -54,9 +54,6 @@ export interface SkillsPageView {
 	readonly problems: readonly string[];
 }
 
-/** Unreadable ledger rows listed one by one; the rest are counted. */
-const MAX_LISTED_ROWS = 5;
-
 export function skillsPageView(snapshot: GameSnapshot, t: Translator): SkillsPageView {
 	const entries = snapshot.skills ?? [];
 	const earned = entries
@@ -80,7 +77,6 @@ export function skillsPageView(snapshot: GameSnapshot, t: Translator): SkillsPag
 function emptyText(snapshot: GameSnapshot, t: Translator): string | null {
 	if (snapshot.skills === null) {
 		if (snapshot.status.kind === 'syncing') return t('skills.loading');
-		if (snapshot.status.kind === 'no-character') return t('skills.noCharacter');
 		return t('skills.empty.beforeSync');
 	}
 	return snapshot.skills.length === 0 ? t('skills.empty.none') : null;
@@ -141,9 +137,6 @@ function meanPercent(requirements: readonly RequirementRowView[]): number {
 function problemsOf(snapshot: GameSnapshot, t: Translator): string[] {
 	const problems = snapshot.invalidSkills.map((note) => t('skills.problem.note', { path: note.path, reason: note.reason }));
 	if (snapshot.invalidRules !== null) problems.unshift(t('skills.problem.rules', { path: snapshot.invalidRules.path, fields: snapshot.invalidRules.fields.join(', ') }));
-	for (const event of snapshot.unreadable.slice(0, MAX_LISTED_ROWS)) problems.push(t('skills.problem.ledger', { path: event.path, line: event.line }));
-	const more = snapshot.unreadable.length - MAX_LISTED_ROWS;
-	if (more > 0) problems.push(plural(t, 'skills.problem.ledgerMore', more));
 	return problems;
 }
 

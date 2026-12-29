@@ -7,8 +7,6 @@ export * from './frameSampler';
 export * from './LocalDeviceStore';
 export * from './longAnimationFrames';
 export * from './PluginSettingsStore';
-export * from './RepairLedgerModal';
-export * from './repairLedgerView';
 export * from './SystemClipboard';
 export * from './SystemClock';
 export * from './markdownRender';

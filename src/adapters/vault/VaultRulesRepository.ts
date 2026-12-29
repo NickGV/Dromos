@@ -15,8 +15,8 @@ export class VaultRulesRepository implements RulesRepository {
 	async load(): Promise<RulesLoadResult> {
 		const path = normalizePath(rulesNotePath(this.vaultFolder()));
 		const file = this.app.vault.getFileByPath(path);
-		if (!file) return { rules: DEFAULT_RULES, invalid: null };
+		if (!file) return { rules: DEFAULT_RULES, found: false, invalid: null };
 		const { rules, invalidFields } = rulesFromFrontmatter(await frontmatterOf(this.app, file));
-		return { rules, invalid: invalidFields.length > 0 ? { path, fields: invalidFields } : null };
+		return { rules, found: true, invalid: invalidFields.length > 0 ? { path, fields: invalidFields } : null };
 	}
 }

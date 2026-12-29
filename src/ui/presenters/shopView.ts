@@ -40,7 +40,7 @@ export interface ShopItemView {
 	readonly price: string;
 	/** The price in words, "20 gold". */
 	readonly priceLabel: string;
-	/** The price as Habitica or `Shop.md` gives it, what the gold is weighed against (the stall's locks and drawings, S6). */
+	/** The price as the server or `Shop.md` gives it, what the gold is weighed against (the stall's locks and drawings, S6). */
 	readonly cost: number;
 	/** An offer's last day, "Until 20 Nov"; `null` for a reward or an offer without one. */
 	readonly until: string | null;
@@ -78,25 +78,23 @@ export interface PurchasesView {
 	readonly rows: readonly PurchaseRowView[];
 	/** Said in place of the rows when there are none; `null` otherwise. */
 	readonly empty: string | null;
-	/** How many rows of the purse could not be read, and where; `null` when every row could. */
-	readonly unreadable: string | null;
 }
 
 /** The Shop screen (M10 S1, S4). */
 export interface ShopView {
 	readonly title: string;
-	/** `null` while the shop is read, or when Habitica could not be. */
+	/** `null` when this device has never known it. */
 	readonly gold: ShopGoldView | null;
 	readonly note: ShopNoteView | null;
-	/** `null` when nothing could be read. */
+	/** `null` when this device has never known them. */
 	readonly rewards: ShopSectionView | null;
 	/** `null` while the shop is read; shown offline too, since `Shop.md` is in the vault. */
 	readonly offers: ShopOffersView | null;
-	/** `null` while the shop is read; shown offline too, since the purse is in the vault. */
+	/** `null` while the shop is read. */
 	readonly purchases: PurchasesView | null;
 }
 
-/** The key the screen hands back for the reward with Habitica id `id`. */
+/** The key the screen hands back for the reward `id`. */
 export function rewardKey(id: string): string {
 	return `reward:${id}`;
 }
@@ -114,30 +112,30 @@ export function goldText(gold: number, t: Translator): string {
 /**
  * The Shop screen from what the last read found (M10 S1, S2): `shop` is `null` while it is read.
  * `busy` is the key of the item being bought, which holds every other button meanwhile. A reward or
- * an offer dearer than the gold cannot be bought and says how much is missing; offline or without
- * credentials no button is drawn at all, and a note says why. Esdras's offers and the last purchases
- * come from the vault, so they show then too.
+ * an offer dearer than the gold cannot be bought and says how much is missing. Until the server has
+ * answered no button is drawn at all, and a note says why: what shows then is what this device remembers.
  */
 export function shopView(shop: ShopSnapshot | null, busy: string | null, t: Translator): ShopView {
 	const title = t('screen.shop');
 	if (shop === null) return { title, gold: null, note: { text: t('shop.loading'), tone: 'quiet' }, rewards: null, offers: null, purchases: null };
-	const purchases = purchasesView(shop, t);
-	const ready = shop.status.kind === 'ready' && shop.gold !== null && shop.rewards !== null;
-	const gold = ready ? shop.gold : null;
-	const offers = offersView(shop, gold, busy, t);
-	if (!ready || gold === null || shop.rewards === null) return { title, gold: null, note: statusNote(shop.status, t), rewards: null, offers, purchases };
+	const gold = spendableGold(shop);
 	return {
 		title,
-		gold: { amount: String(wholeGold(gold)), label: t('shop.gold.aria', { gold: goldText(gold, t) }) },
-		note: null,
-		rewards: {
+		gold: shop.gold === null ? null : { amount: String(wholeGold(shop.gold)), label: t('shop.gold.aria', { gold: goldText(shop.gold, t) }) },
+		note: statusNote(shop.status, t),
+		rewards: shop.rewards && {
 			title: t('shop.rewards.title'),
 			rows: shop.rewards.map((reward) => itemView(rewardKey(reward.id), reward, null, gold, busy, t)),
 			empty: shop.rewards.length === 0 ? t('shop.rewards.empty') : null,
 		},
-		offers,
-		purchases,
+		offers: offersView(shop, gold, busy, t),
+		purchases: purchasesView(shop, t),
 	};
+}
+
+/** The gold a purchase is weighed against: `null` while the shop cannot sell, whatever this device remembers. */
+export function spendableGold({ status, gold }: ShopSnapshot): number | null {
+	return status.kind === 'ready' ? gold : null;
 }
 
 /** Esdras's open offers; `gold` is `null` when the shop cannot sell, and then they have no button. */
@@ -152,11 +150,12 @@ function offersView(shop: ShopSnapshot, gold: number | null, busy: string | null
 }
 
 function purchasesView(shop: ShopSnapshot, t: Translator): PurchasesView {
+	const title = t('shop.purchases.title');
+	if (shop.purchases === null) return { title, rows: [], empty: t('shop.purchases.unknown') };
 	return {
-		title: t('shop.purchases.title'),
+		title,
 		rows: shop.purchases.map((entry, index) => purchaseRow(entry, String(index), t)),
 		empty: shop.purchases.length === 0 ? t('shop.purchases.empty') : null,
-		unreadable: unreadableText(shop.purseUnreadable, t),
 	};
 }
 
@@ -165,7 +164,7 @@ function purchaseRow(entry: PurseEntry, key: string, t: Translator): PurchaseRow
 	return { key, date: dayMonth(entry.date, t), what: entry.what, gold: `${entry.gold > 0 ? '+' : '−'}${spent}`, goldLabel: plural(t, 'shop.spent', spent) };
 }
 
-/** "1 row of Dromos/Purse.md could not be read (line 9).", or `null` when every row could. */
+/** "1 row of Dromos/Shop.md could not be read (line 9).", or `null` when every row could. */
 export function unreadableText(lines: readonly { readonly path: string; readonly line: number }[], t: Translator): string | null {
 	const [first] = lines;
 	if (!first) return null;
@@ -189,8 +188,12 @@ function buyView(key: string, item: { readonly name: string; readonly price: num
 	};
 }
 
-function statusNote(status: ShopStatus, t: Translator): ShopNoteView {
+function statusNote(status: ShopStatus, t: Translator): ShopNoteView | null {
 	switch (status.kind) {
+		case 'ready':
+			return null;
+		case 'reading':
+			return { text: t('shop.loading'), tone: 'quiet' };
 		case 'not-configured':
 			return { text: t('shop.notConfigured'), tone: 'warning' };
 		case 'offline':
@@ -200,7 +203,6 @@ function statusNote(status: ShopStatus, t: Translator): ShopNoteView {
 		case 'unauthorized':
 			return { text: t('shop.unauthorized'), tone: 'error' };
 		case 'error':
-		case 'ready':
 			return { text: t('shop.error'), tone: 'error' };
 	}
 }
@@ -230,24 +232,19 @@ export function purchaseConfirmView(item: { readonly name: string; readonly pric
 }
 
 /**
- * The toast after a purchase (M10 S1): what was bought and the gold Habitica returned, or why
- * nothing was. Without an answer from Habitica it cannot say whether the gold was taken, so it
- * says to look. `null` for a click that came while another purchase ran.
+ * The toast after a purchase (M10 S1): what was bought and the gold left, or why nothing was.
+ * Without an answer it cannot say whether the gold was taken, so it says to look. `null` for a click that came while another purchase ran.
  */
 export function purchaseMessage(outcome: PurchaseOutcome, t: Translator): string | null {
 	switch (outcome.kind) {
 		case 'busy':
 			return null;
-		case 'not-configured':
-			return t('shop.failed.notConfigured');
-		case 'bought': {
-			const bought = outcome.gold === null ? t('shop.bought.noGold', { name: outcome.item.name }) : t('shop.bought', { name: outcome.item.name, gold: goldText(outcome.gold, t) });
-			return outcome.recorded ? bought : `${bought} ${t('shop.unrecorded')}`;
-		}
+		case 'bought':
+			return t('shop.bought', { name: outcome.item.name, gold: goldText(outcome.gold, t) });
 		case 'already-bought':
 			return t('shop.alreadyBought', { name: outcome.item.name });
-		case 'purse-unreadable':
-			return t('shop.purseUnreadable');
+		case 'gone':
+			return t('shop.gone', { name: outcome.item.name });
 		case 'too-dear':
 			return t('shop.tooDear', { name: outcome.item.name, price: goldText(outcome.item.price, t), gold: goldText(outcome.gold, t) });
 		case 'failed':

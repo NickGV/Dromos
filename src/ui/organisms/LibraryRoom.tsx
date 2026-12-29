@@ -9,7 +9,7 @@ import type { ArchiveDoorView } from '../presenters/archiveView';
 import type { LibraryHabitsView, LibraryRoomView } from '../presenters/libraryView';
 import type { SceneArtView } from '../presenters/sceneArtView';
 
-/** A habit beside the desk on its way to Habitica: the area it is declared in and its title. */
+/** A habit beside the desk on its way to the server: the area it is declared in and its title. */
 export interface SendingHabit {
 	readonly areaPath: string;
 	readonly title: string;
@@ -25,11 +25,11 @@ export interface LibraryRoomProps {
 	readonly idPrefix?: string;
 	/** The areas' reading habits, drawn right after the desk (ADR-017); absent or `null`, no block. */
 	readonly habits?: LibraryHabitsView | null;
-	/** The habit on its way to Habitica, or `null`. */
+	/** The habit on its way to the server, or `null`. */
 	readonly sendingHabit?: SendingHabit | null;
-	/** "Enviar a Habitica" for the habit `title` of the area at `areaPath`. */
+	/** "Enviar a tus quests" for the habit `title` of the area at `areaPath`. */
 	readonly onSendHabit?: (areaPath: string, title: string) => void;
-	/** "Enviar de nuevo" for the daily `title` of the area at `areaPath`, once Habitica confirmed it deleted (ADR-021). */
+	/** "Enviar de nuevo" for the daily `title` of the area at `areaPath`, once the server confirmed it deleted (ADR-021). */
 	readonly onResendHabit?: (areaPath: string, title: string) => void;
 	/** The doorway "El archivo" in the wall, after the alcoves (M8 S2); absent or `null`, no doorway. */
 	readonly archive?: ArchiveDoorView | null;
@@ -42,8 +42,8 @@ export interface LibraryRoomProps {
 /**
  * The reading room, level 1 of the library (M7 S5): the summary, then the wall with one alcove per
  * shelf, the reading desk with the books being read, and the reading habits right after the desk
- * (ADR-017), each with its days, its streak and, while unsent, "Enviar a Habitica", or "Enviar de
- * nuevo" once Habitica confirmed it deleted (ADR-021). The wall comes first, as
+ * (ADR-017), each with its days, its streak and, while unsent, "Enviar a tus quests", or "Enviar de
+ * nuevo" once the server confirmed it deleted (ADR-021). The wall comes first, as
  * the back of the room on wide panes; on phones the stylesheet puts the desk and the habits first,
  * so what is being read shows without scrolling. Each scene is built in layers (S6). An empty
  * library keeps a bare niche and a bare desk, which says so. When given, the doorway to the archive

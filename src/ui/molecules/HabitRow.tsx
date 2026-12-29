@@ -5,16 +5,16 @@ import type { HabitRowView } from '../presenters/campaignView';
 
 export interface HabitRowProps {
 	readonly row: HabitRowView;
-	/** True while this habit is being sent to Habitica. */
+	/** True while this habit is being sent to the server. */
 	readonly sending: boolean;
-	/** "Send to Habitica", or "Send again" on a daily Habitica confirmed deleted: the parent knows which from the row. */
+	/** "Send to your quests", or "Send again" on a daily the server confirmed deleted: the parent knows which from the row. */
 	readonly onSend: () => void;
 }
 
 /**
  * One daily of a campaign or of an area (S8, ADR-021): its days and its checklist count, its streak
  * (over its target days, when it has one), and the send button while never sent, or "Send again"
- * once Habitica confirmed it deleted. A routine, with no target, has no bar.
+ * once the server confirmed it deleted. A routine, with no target, has no bar.
  */
 export function HabitRow({ row, sending, onSend }: HabitRowProps) {
 	const t = useT();

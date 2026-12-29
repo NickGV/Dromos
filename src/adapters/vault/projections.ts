@@ -15,27 +15,6 @@ export function applyCharacterProjection(frontmatter: Record<string, unknown>, p
 	frontmatter.updated_by = 'dromos';
 }
 
-/** The whole text of a `Character.md` created again by a rebuild. */
-export function newCharacterNote(projection: CharacterProjection, created: string): string {
-	return [
-		'---',
-		'type: dromos-character',
-		`created: ${created}`,
-		'name: ""',
-		'title: ""',
-		`level: ${projection.level}`,
-		`total_xp: ${projection.totalXp}`,
-		`xp_to_next: ${projection.xpToNext}`,
-		'stats:',
-		...STAT_IDS.map((id) => `  ${id}: ${projection.stats[id]}`),
-		`game_start: ${projection.gameStart ?? 'null'}`,
-		`last_sync: ${projection.lastSync ?? 'null'}`,
-		'updated_by: dromos',
-		'---',
-		'',
-	].join('\n');
-}
-
 /**
  * True when the note disagrees with the projection. `last_sync` and `updated_by`
  * are left out on purpose: a new day alone must not rewrite the note.

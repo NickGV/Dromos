@@ -16,14 +16,14 @@ export interface Phase {
 
 /**
  * A project task (an entry of `tasks[]`) or a research session. Completion is
- * resolved outside the domain: from Habitica for projects, from the session
+ * resolved outside the domain: from the server for projects, from the session
  * note for research.
  */
 export interface CampaignTask {
 	readonly title: string;
 	/** Id of a `Phase`, or `null` when the task belongs to none. */
 	readonly phase: string | null;
-	/** Habitica task id; `null` while the task has not been sent to Habitica. */
+	/** Id of the task on the server; `null` while the task has not been sent to the server. */
 	readonly habiticaId: string | null;
 	/** Skill ids that override the campaign skills when not empty. */
 	readonly skills: readonly string[];
@@ -31,7 +31,7 @@ export interface CampaignTask {
 	readonly completed: boolean;
 	/** Local completion date as `YYYY-MM-DD`, or `null` when unknown. */
 	readonly completedOn: string | null;
-	/** Its subtasks in Habitica, once Habitica has answered; absent when it has none (missions S2). */
+	/** Its subtasks on the server, once the server has answered; absent when it has none (missions S2). */
 	readonly checklist?: Checklist;
 }
 
@@ -41,9 +41,9 @@ export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as con
 export type Weekday = (typeof WEEKDAYS)[number];
 
 /**
- * A daily a campaign, or an area (ADR-017), asks for (S8, ADR-021): a Habitica daily that repeats on
+ * A daily a campaign, or an area (ADR-017), asks for (S8, ADR-021): a daily that repeats on
  * its days and starts with its checklist. With a target number of days it is a habit being built;
- * without one, a routine. Strict: its progress is Habitica's streak, which one missed day sends back to zero.
+ * without one, a routine. Strict: its progress is the server's streak, which one missed day sends back to zero.
  */
 export interface CampaignHabit {
 	readonly title: string;
@@ -55,9 +55,9 @@ export interface CampaignHabit {
 	readonly checklist: readonly string[];
 	/** Skill ids of the habit; empty means the campaign's. */
 	readonly skills: readonly string[];
-	/** Habitica daily id; `null` while the habit has not been sent to Habitica. */
+	/** Id of its daily on the server; `null` while the habit has not been sent to the server. */
 	readonly habiticaId: string | null;
-	/** Current streak of its daily once Habitica has answered; `null` until then or while unsent. */
+	/** Current streak of its daily once the server has answered; `null` until then or while unsent. */
 	readonly streak: number | null;
 }
 

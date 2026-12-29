@@ -11,7 +11,7 @@ const NO_NOTES: AppNotes = { kairos: [], cheshbon: [] };
 /**
  * Reads the card "Your week" (app-reports S1-S3) when home opens and after each sync, as the titles
  * are, never per render: the last complete ISO week by the clock's local date, from the notes Kairos
- * and Cheshbon wrote. It reads the vault only, never Habitica, and writes nothing. Notes that cannot
+ * and Cheshbon wrote. It reads the vault only, never the server, and writes nothing. Notes that cannot
  * be read count as none, so the card is not drawn; it never rejects.
  */
 export class LoadWeekReport {

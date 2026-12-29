@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { foldLedger } from '../../../src/domain/ledger/foldLedger';
 import { HISTORY_WEEKS, mondayOf, weeklyHistory, type WeekTally } from '../../../src/domain/ledger/weeklyHistory';
-import type { SkillXpSource } from '../../../src/domain/ledger/foldLedger';
 import { row } from './ledgerFixtures';
 
 /** A Wednesday: its week runs from Monday 9 to Sunday 15 November. */
 const TODAY = '2026-11-11';
 
-const SKILLS: SkillXpSource[] = [
-	{ id: 'lector', stat: 'sabiduria', unlockedOn: '2026-01-01' },
-	{ id: 'escriba', stat: 'inteligencia', unlockedOn: null },
-	{ id: 'teologo', stat: 'sabiduria', unlockedOn: '2026-01-01' },
-	{ id: 'atleta', stat: 'fuerza', unlockedOn: '2026-01-01' },
+const SKILLS = [
+	{ id: 'lector', stat: 'sabiduria' } as const,
+	{ id: 'escriba', stat: 'inteligencia' } as const,
+	{ id: 'teologo', stat: 'sabiduria' } as const,
+	{ id: 'atleta', stat: 'fuerza' } as const,
 ];
 
 const ZERO_STATS = { fuerza: 0, vitalidad: 0, inteligencia: 0, sabiduria: 0, espiritu: 0, disciplina: 0 };
@@ -93,7 +91,6 @@ describe('weeklyHistory (M9 S1): the weeks of the ledger', () => {
 		];
 		const total = weeklyHistory(rows, SKILLS, TODAY).reduce((sum, week) => sum + week.xp, 0);
 
-		expect(total).toBe(foldLedger(rows, SKILLS).characterXp);
 		expect(total).toBe(47);
 	});
 

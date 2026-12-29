@@ -94,7 +94,7 @@ describe('campaignScreenView: the tabs (game-ui S8)', () => {
 	it('keeps the notice while Habitica is not set up, with the campaigns of the vault', () => {
 		const view = screen(snapshot({ status: { kind: 'not-configured' } }));
 
-		expect(view.notice).toBe('Connect your Habitica account to see the progress of sent tasks.');
+		expect(view.notice).toBe('Connect your server to see the progress of sent tasks.');
 		expect(view.campaign?.title).toBe('Kairos');
 	});
 });
@@ -124,8 +124,8 @@ describe('campaignScreenView: the header panel (game-ui S8)', () => {
 	});
 
 	it('lists every problem of the campaign in full', () => {
-		const view = screen(snapshot({ issues: [{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Beta', kind: 'habitica-task-missing' }] }));
-		expect(view.campaign?.warnings).toEqual(['"Beta" was not found in Habitica.']);
+		const view = screen(snapshot({ issues: [{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Beta', kind: 'task-missing' }] }));
+		expect(view.campaign?.warnings).toEqual(['"Beta" was not found on your server.']);
 	});
 });
 
@@ -149,8 +149,8 @@ describe('campaignScreenView: the tasks by phase (game-ui S8)', () => {
 		expect(screen(snapshot({ campaigns: [partly] })).campaign?.groups.map((group) => group.name)).toEqual(['Phase design', 'Phase mvp', 'Without a phase']);
 	});
 
-	it('chips each task: Done, Next, Pending, Not linked and Not found in Habitica', () => {
-		const view = screen(snapshot({ status: { kind: 'not-configured' }, issues: [{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Beta', kind: 'habitica-task-missing' }] }));
+	it('chips each task: Done, Next, Pending, Not linked and Not found on your server', () => {
+		const view = screen(snapshot({ status: { kind: 'not-configured' }, issues: [{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Beta', kind: 'task-missing' }] }));
 		const chips = (view.campaign?.groups ?? []).flatMap((group) => group.tasks.map((row) => [row.title, row.chip.label, row.chip.tone]));
 
 		expect(chips).toEqual([
@@ -158,7 +158,7 @@ describe('campaignScreenView: the tasks by phase (game-ui S8)', () => {
 			['Schema', 'Done', 'done'],
 			['Timer', 'Next', 'next'],
 			['Report', 'Not linked', 'unsent'],
-			['Beta', 'Not found in Habitica', 'missing'],
+			['Beta', 'Not found on your server', 'missing'],
 			['Loose', 'Pending', 'pending'],
 			['Stray', 'Pending', 'pending'],
 		]);
@@ -196,20 +196,20 @@ describe('campaignScreenView: the copy in both languages', () => {
 });
 
 describe('campaignScreenView: a task deleted in Habitica (ADR-021, S3)', () => {
-	const issues = [{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Beta', kind: 'habitica-task-deleted' as const }];
+	const issues = [{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Beta', kind: 'task-deleted' as const }];
 	const beta = (value: CampaignSnapshot, t = en) => (screen(value, null, t).campaign?.groups ?? []).flatMap((group) => group.tasks).find((row) => row.title === 'Beta');
 
-	it('chips it "Deleted in Habitica" and offers "Send again" instead of "Send"', () => {
-		expect(beta(snapshot({ issues }))).toMatchObject({ chip: { label: 'Deleted in Habitica', tone: 'deleted' }, canSend: false, canResend: true });
-		expect(beta(snapshot({ issues }), es)?.chip.label).toBe('Borrada en Habitica');
+	it('chips it "Deleted on your server" and offers "Send again" instead of "Send"', () => {
+		expect(beta(snapshot({ issues }))).toMatchObject({ chip: { label: 'Deleted on your server', tone: 'deleted' }, canSend: false, canResend: true });
+		expect(beta(snapshot({ issues }), es)?.chip.label).toBe('Borrada en tu servidor');
 	});
 
 	it('chips it deleted with no button while Habitica is not set up', () => {
-		expect(beta(snapshot({ issues, status: { kind: 'not-configured' } }))).toMatchObject({ chip: { label: 'Deleted in Habitica' }, canResend: false });
+		expect(beta(snapshot({ issues, status: { kind: 'not-configured' } }))).toMatchObject({ chip: { label: 'Deleted on your server' }, canResend: false });
 	});
 
 	it('offers "Send again" on no task Habitica did not confirm deleted', () => {
-		const rows = (screen(snapshot({ issues: [{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Beta', kind: 'habitica-task-missing' }] })).campaign?.groups ?? []).flatMap((group) => group.tasks);
+		const rows = (screen(snapshot({ issues: [{ campaignPath: 'P/Kairos/README.md', taskTitle: 'Beta', kind: 'task-missing' }] })).campaign?.groups ?? []).flatMap((group) => group.tasks);
 
 		expect(rows.some((row) => row.canResend)).toBe(false);
 	});

@@ -1,11 +1,7 @@
 import type { LedgerSource, Skill, SkillRank, SkillStanding, RequirementProgress, StatId } from '../domain';
-import type { InvalidRules, InvalidSkillNote, UnreadableLedgerEvent } from '../ports';
+import type { InvalidRules, InvalidSkillNote } from '../ports';
 import type { GameEvent } from './gameEvents';
 import type { PendingOrFailedStatus, SyncStatus } from './QuestState';
-
-/** `no-character` means `Character.md` is missing, so the game has nowhere to keep its state. */
-export type GameStatus = SyncStatus | { readonly kind: 'no-character' };
-export type GamePendingOrFailedStatus = PendingOrFailedStatus | { readonly kind: 'no-character' };
 
 export interface CharacterStanding {
 	readonly level: number;
@@ -43,7 +39,7 @@ export interface SkillRef {
 }
 
 /**
- * One deed of the chronicle (game-ui S18): one transition of a Habitica task in the ledger, its
+ * One deed of the chronicle (game-ui S18): one transition of a task in the ledger, its
  * rows grouped with all their skills.
  */
 export interface DeedEntry {
@@ -78,7 +74,7 @@ export interface WeekEntry {
 	readonly deeds: readonly DeedEntry[];
 }
 
-/** What completing one Habitica task writes to the ledger, priced the way the ledger prices it (game-ui S6). */
+/** What completing one task writes to the ledger, priced the way the ledger prices it (game-ui S6). */
 export interface QuestPrice {
 	/** The XP of each row; the character counts it once. */
 	readonly xp: number;
@@ -87,14 +83,13 @@ export interface QuestPrice {
 }
 
 export interface GameResult {
+	/** The version of the game on the server. */
+	readonly version: number;
 	readonly character: CharacterStanding;
 	readonly skills: readonly SkillEntry[];
-	/** What this sync produced; they join the ones not dismissed yet. */
-	readonly events: readonly GameEvent[];
 	readonly invalidSkills: readonly InvalidSkillNote[];
-	readonly unreadable: readonly UnreadableLedgerEvent[];
 	readonly invalidRules: InvalidRules | null;
-	/** Habitica task id to its price, for every task the last game sync read. */
+	/** Task id to its price, for every task of the state. */
 	readonly questPrices: ReadonlyMap<string, QuestPrice>;
 	/** Task completions in the ledger that still stand: completions less reverts (game-ui S15). */
 	readonly completedQuests: number;
@@ -106,18 +101,20 @@ export interface GameResult {
 
 /** Immutable view of the game; every change produces a new object. */
 export interface GameSnapshot {
-	readonly status: GameStatus;
+	readonly status: SyncStatus;
+	/** When the server gave the game shown, also in an earlier session. */
 	readonly lastSyncedAt: Date | null;
+	/** The version of the game shown; `null` before the first one. A reader that kept it knows whether what it read is out of date (perf S4). */
+	readonly version: number | null;
 	/** `null` before the first successful sync. */
 	readonly character: CharacterStanding | null;
 	readonly skills: readonly SkillEntry[] | null;
 	/** Events waiting to be shown; they stay until `dismissEvents`. */
 	readonly events: readonly GameEvent[];
 	readonly invalidSkills: readonly InvalidSkillNote[];
-	readonly unreadable: readonly UnreadableLedgerEvent[];
 	readonly invalidRules: InvalidRules | null;
 	/**
-	 * Habitica task id to its price, for the tasks the last game sync read; absent until the game
+	 * Task id to its price, for the tasks of the last game; absent until the game
 	 * first records a result. A task missing from it has no known price yet.
 	 */
 	readonly questPrices?: ReadonlyMap<string, QuestPrice>;
@@ -136,17 +133,11 @@ export interface GameSnapshot {
 	 * the game first records a result (M9 S1).
 	 */
 	readonly history?: readonly WeekEntry[];
-	/**
-	 * How many times the game has written to the vault this session (perf S4): a sync or a rebuild that
-	 * appended ledger rows or changed `Character.md` or a skill note counts one. Absent until the first.
-	 * A reader that compares it before and after a sync knows whether what it read is out of date.
-	 */
-	readonly writes?: number;
 }
 
-const INITIAL: GameSnapshot = { status: { kind: 'idle' }, lastSyncedAt: null, character: null, skills: null, events: [], invalidSkills: [], unreadable: [], invalidRules: null };
+const INITIAL: GameSnapshot = { status: { kind: 'idle' }, lastSyncedAt: null, version: null, character: null, skills: null, events: [], invalidSkills: [], invalidRules: null };
 
-/** Session-scoped game state, held in memory only; the vault is the record. */
+/** The game of the session and what is still to tell of it. What lasts longer is the game this device remembers (`GameMemory`). */
 export class GameState {
 	private current: GameSnapshot = INITIAL;
 	/** Events no toast has covered yet. Closing the banner does not touch them. */
@@ -157,48 +148,21 @@ export class GameState {
 	}
 
 	recordSuccess(result: GameResult, syncedAt: Date): void {
-		this.record(result, { kind: 'synced' }, syncedAt);
+		this.current = { ...this.current, ...result, status: { kind: 'synced' }, lastSyncedAt: syncedAt };
 	}
 
-	/**
-	 * A rebuild read only the vault, so the time of the last sync stands, and a failure that sync
-	 * reported no longer describes the notes. A sync waiting its turn still reads `syncing`.
-	 */
-	recordRebuild(result: GameResult): void {
-		const { status, lastSyncedAt } = this.current;
-		this.record(result, status.kind === 'synced' || status.kind === 'syncing' ? status : { kind: 'idle' }, lastSyncedAt);
-	}
-
-	private record(result: GameResult, status: GameStatus, lastSyncedAt: Date | null): void {
-		this.unannounced = [...this.unannounced, ...result.events];
-		this.current = {
-			status,
-			lastSyncedAt,
-			character: result.character,
-			skills: [...result.skills],
-			events: [...this.current.events, ...result.events],
-			invalidSkills: [...result.invalidSkills],
-			unreadable: [...result.unreadable],
-			invalidRules: result.invalidRules,
-			questPrices: result.questPrices,
-			completedQuests: result.completedQuests,
-			deeds: result.deeds,
-			history: result.history,
-			writes: this.current.writes,
-		};
-	}
-
-	/** The game wrote to the vault: ledger rows, `Character.md` or a skill note (perf S4). */
-	markWrite(): void {
-		this.current = { ...this.current, writes: (this.current.writes ?? 0) + 1 };
+	/** Shows the last game the device knew, or none, whatever the status says. The events stay. */
+	restore(result: GameResult | null, syncedAt: Date | null): void {
+		const { status, events } = this.current;
+		this.current = { ...INITIAL, ...result, status, events, lastSyncedAt: syncedAt };
 	}
 
 	/** Changes only the status; everything else stays as the last sync left it. */
-	setStatus(status: GamePendingOrFailedStatus): void {
+	setStatus(status: PendingOrFailedStatus): void {
 		this.current = { ...this.current, status };
 	}
 
-	/** Events worth showing although the run that produced them failed. */
+	/** What a sync found new; they join the ones not dismissed yet. */
 	addEvents(events: readonly GameEvent[]): void {
 		this.unannounced = [...this.unannounced, ...events];
 		this.current = { ...this.current, events: [...this.current.events, ...events] };

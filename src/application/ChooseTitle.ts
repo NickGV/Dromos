@@ -1,33 +1,38 @@
 import { isGrantedTitle } from '../domain';
-import type { GameStateRepository, TitleRepository } from '../ports';
+import type { GameServer, TitleRepository } from '../ports';
+import type { ServedGame } from './ServedGame';
 
 /**
- * How choosing a title ended (titles S5): written; refused, since Esdras did not grant it; `missing`,
- * with no `Character.md` to write; or failed, `Titles.md` or the write failed. Only `saved` changed anything.
+ * How choosing a title ended (titles S5): saved; refused, since Esdras did not grant it; or failed, `Titles.md`
+ * or the server did not answer. Only `saved` changed anything.
  */
-export type ChooseTitleOutcome = 'saved' | 'refused' | 'missing' | 'failed';
+export type ChooseTitleOutcome = 'saved' | 'refused' | 'failed';
 
 export interface ChooseTitleDeps {
 	/** `Titles.md`, read again at each choice: what the card showed may be gone. */
 	readonly titles: TitleRepository;
-	readonly characters: Pick<GameStateRepository, 'saveTitle'>;
+	readonly server: Pick<GameServer, 'putTitle'>;
+	readonly game: Pick<ServedGame, 'changed' | 'state'>;
 }
 
 /**
- * Writes the chosen title into `title` of `Character.md` (titles S2, ADR-020): the only value Dromos
- * ever writes there, and only the text of a title `Titles.md` holds now. Anything else is refused
- * and nothing is written. It sends nothing to Habitica. Never rejects.
+ * Tells the server the chosen title (titles S2, ADR-020, H3 S7), only when it is the text of a title `Titles.md`
+ * holds now. Anything else is refused and nothing is sent. Never rejects.
  */
 export class ChooseTitle {
 	constructor(private readonly deps: ChooseTitleDeps) {}
 
 	async execute(title: string): Promise<ChooseTitleOutcome> {
+		const { titles, server, game } = this.deps;
 		try {
-			const { titles } = await this.deps.titles.load();
-			if (!isGrantedTitle(titles, title)) return 'refused';
-			return await this.deps.characters.saveTitle(title);
+			if (!isGrantedTitle((await titles.load()).titles, title)) return 'refused';
+			await server.putTitle(title);
 		} catch {
 			return 'failed';
 		}
+		game.changed();
+		// So the plaque shows it already. The title is saved even when the game cannot be read again.
+		await game.state().catch(() => undefined);
+		return 'saved';
 	}
 }

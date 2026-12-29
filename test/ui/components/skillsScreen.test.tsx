@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { GameSnapshot, SkillEntry } from '../../../src/application';
-import { skillStanding } from '../../../src/domain';
+import { LOCKED, standingAt } from '../../domain/skill/standingAt';
 import { createTranslator } from '../../../src/i18n';
 import { HomeScreen } from '../../../src/ui/containers/HomeScreen';
 import { SkillDetail } from '../../../src/ui/molecules/SkillDetail';
@@ -16,7 +16,7 @@ const en = createTranslator('en');
 const reader: SkillEntry = {
 	skill: skill({ id: 'lector', name: 'Reader', icon: 'book-open', stat: 'inteligencia', description: 'You read books to the end.', unlocked: true, unlockedOn: '2026-10-20' }),
 	xp: 40,
-	standing: skillStanding(true, 40),
+	standing: standingAt(40),
 	rank: { name: 'Novice', description: 'First pages.' },
 	requirements: [],
 	recent: [
@@ -27,7 +27,7 @@ const reader: SkillEntry = {
 const athlete: SkillEntry = {
 	skill: skill({ id: 'atleta', name: 'Athlete', icon: '🏃', stat: 'fuerza', description: 'You move every day.' }),
 	xp: 0,
-	standing: skillStanding(false, 0),
+	standing: LOCKED,
 	rank: null,
 	requirements: [
 		{ requirement: { kind: 'habit', days: 20 }, done: 15, total: 20, met: false },

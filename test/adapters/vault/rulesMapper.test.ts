@@ -15,6 +15,7 @@ const FULL_NOTE = {
 	skill_curve: { kind: 'polynomial', base: 20, exponent: 1.1 },
 	rank_levels: [1, 2, 3, 4, 5],
 	gold_per_level: 25,
+	gold: { todo: { trivial: 2, easy: 3, medium: 4, hard: 5 }, daily: { trivial: 6, easy: 7, medium: 8, hard: 9 }, streak_bonus: 12, habit: { up: 2, down: 10 } },
 };
 
 const FULL_RULES: GameRules = {
@@ -27,6 +28,7 @@ const FULL_RULES: GameRules = {
 	skillCurve: { base: 20, exponent: 1.1 },
 	rankLevels: [1, 2, 3, 4, 5],
 	goldPerLevel: 25,
+	gold: { todo: { trivial: 2, easy: 3, medium: 4, hard: 5 }, daily: { trivial: 6, easy: 7, medium: 8, hard: 9 }, streakBonus: 12, habit: { up: 2, down: 10 } },
 	stages: DEFAULT_STAGE_RULES,
 };
 
@@ -40,6 +42,26 @@ describe('rulesFromFrontmatter: the gold of a level (M10 S3)', () => {
 
 	it.each([['ten'], [0], [-5], [2.5], [true]])('keeps 10 for a gold_per_level that is not a whole number above 0 (%s), and names it', (value) => {
 		expect(rulesFromFrontmatter({ gold_per_level: value })).toEqual({ rules: DEFAULT_RULES, invalidFields: ['gold_per_level'] });
+	});
+});
+
+describe('rulesFromFrontmatter: the gold of tasks, streaks and habits (M14)', () => {
+	it('is the gold decided when the note does not set it', () => {
+		expect(rulesFromFrontmatter({}).rules.gold).toEqual({ todo: { trivial: 1, easy: 2, medium: 3, hard: 5 }, daily: { trivial: 1, easy: 1, medium: 2, hard: 3 }, streakBonus: 5, habit: { up: 1, down: 5 } });
+	});
+
+	it('takes each value on its own', () => {
+		const { rules, invalidFields } = rulesFromFrontmatter({ gold: { todo: { hard: 8 }, habit: { down: '7' } } });
+
+		expect(rules.gold).toEqual({ ...DEFAULT_RULES.gold, todo: { ...DEFAULT_RULES.gold.todo, hard: 8 }, habit: { up: 1, down: 7 } });
+		expect(invalidFields).toEqual([]);
+	});
+
+	it('names what the server would not take, and what it does not know', () => {
+		const { rules, invalidFields } = rulesFromFrontmatter({ gold: { todo: { easy: -1 }, daily: 3, streak_bonus: 0, habit: { up: 'one', sideways: 2 }, purse: 1 } });
+
+		expect(rules.gold).toEqual(DEFAULT_RULES.gold);
+		expect([...invalidFields].sort()).toEqual(['gold.daily', 'gold.habit.sideways', 'gold.habit.up', 'gold.purse', 'gold.streak_bonus', 'gold.todo.easy']);
 	});
 });
 

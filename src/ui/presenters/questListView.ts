@@ -35,7 +35,7 @@ export interface QuestListView {
  * Splits the session's quests for the list, keeping source order (the task source
  * already sorted them). `quests` is `null` before the first sync. `today` is
  * `Clock.today()`, so to-do labels follow the current day, not the sync day.
- * `prices` is the game's `questPrices` by Habitica task id; without it no row has a price.
+ * `prices` is the game's `questPrices` by task id; without it no row has a price.
  */
 export function questListView(quests: readonly Quest[] | null, today: string, t: Translator, prices?: ReadonlyMap<string, QuestPrice>): QuestListView {
 	if (quests === null) {
@@ -101,7 +101,7 @@ export interface QuestPanelView {
 /** The rows today's quests fold to (home-fit S3: four, so the home screen fits one view; missions S3 had six). */
 export const QUEST_LIMIT = 4;
 
-/** The filters above today's quests (missions S6), by Habitica's type: a mission is also a to-do or a daily. */
+/** The filters above today's quests (missions S6), by the kind of task: a mission is also a to-do or a daily. */
 export type QuestFilter = 'all' | 'missions' | 'todos' | 'dailies';
 export const QUEST_FILTERS: readonly QuestFilter[] = ['all', 'missions', 'todos', 'dailies'];
 

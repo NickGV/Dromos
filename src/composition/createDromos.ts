@@ -1,58 +1,41 @@
 import type { Plugin } from 'obsidian';
 import { createTranslator } from '../i18n';
-import {
-	createObsidianHttp,
-	HabiticaClient,
-	HabiticaGameTaskSource,
-	HabiticaGoldAccount,
-	HabiticaRewardCatalog,
-	HabiticaTagCatalog,
-	HabiticaTaskCreator,
-	HabiticaTaskSource,
-	HabiticaTaskStatusSource,
-	timedHttp,
-	type HabiticaCredentials,
-} from '../adapters/habitica';
+import { createObsidianHttp, timedHttp } from '../adapters/http';
+import { DeviceGameMemory, DromosServer, gameAccount, ServerClient, type ServerConnection } from '../adapters/server';
+import { newId } from '../adapters/newId';
 import type { ViewVisibility } from '../application/diagnostics/probeResults';
 import type { VaultReadProbe } from '../adapters/obsidian/performanceProbe';
-import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, currentDeviceKind, DromosSettingTab, renderIcon, repairDoneMessage, repairNothingMessage, RepairLedgerModal, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, observeLongAnimationFrames, PerformanceReportModal, PluginSettingsStore, runPerformanceProbes, sampleFrames, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
+import { createMarkdownRender, createOpenCardModal, createOpenSettings, createTodoPicker, DromosSettingTab, renderIcon, isDesktopApp, linksOpenInObsidian, LocalDeviceStore, obsidianNoteLink, observeLongAnimationFrames, PerformanceReportModal, PluginSettingsStore, runPerformanceProbes, sampleFrames, showNotice, SystemClipboard, SystemClock } from '../adapters/obsidian';
 import {
 	artFolderPath,
-	LedgerDevice,
-	ledgerFolderPath,
 	notePathIn,
-	purseNotePath,
 	shopNotePath,
 	titlesNotePath,
 	VaultAppNoteRepository,
 	VaultBookRepository,
 	VaultBriefingRepository,
 	VaultCampaignRepository,
-	VaultGameStateRepository,
-	VaultLedgerRepository,
+	VaultCharacterRepository,
 	VaultOfferRepository,
 	VaultPaintingSource,
-	VaultPurseRepository,
 	VaultResourceRepository,
 	VaultRulesRepository,
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyOffer, BuyReward, CampaignState, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RepairLedger, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
+import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyWare, CampaignState, CheckServer, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, SendTask, ServedGame, StartReading, SyncCampaigns, SyncGame, SyncQuests, ToldLevels } from '../application';
 import type { Settings } from '../ports';
 import { VIEW_TYPE_DROMOS, type ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
 import { linkOutcomeView } from '../ui/presenters/linkOutcomeView';
 import { readingOutcomeView, readingTodo } from '../ui/presenters/readingView';
 import { resourceOutcomeView } from '../ui/presenters/resourceCardView';
-import { rebuildMessage } from '../ui/presenters/rebuildView';
+import { serverCheckText } from '../ui/presenters/serverCheckView';
 
 /** What the plugin registers, built once per plugin load. */
 export interface Dromos {
 	readonly home: HomeScreenDeps;
 	readonly settingTab: DromosSettingTab;
-	/** Recomputes the notes from the ledger and answers with a toast; the open view follows. */
-	readonly rebuildGame: () => Promise<void>;
 	/** The live settings: reflects every change saved from the settings tab. */
 	readonly settings: () => Settings;
 	/** What the plugin recorded on this device while in use (perf-diagnostics S2). */
@@ -61,8 +44,6 @@ export interface Dromos {
 	readonly viewLifecycle: ViewLifecycle;
 	/** Opens the performance report: measures this device and shows the text to copy (perf-diagnostics S1). */
 	readonly showPerformanceReport: () => void;
-	/** "Repair the ledger": shows what it would remove and removes it only on confirm (perf-improvements S1). */
-	readonly repairLedger: () => Promise<void>;
 }
 
 /** How long the frames are sampled after the view opens (perf-diagnostics S2). */
@@ -72,59 +53,48 @@ const FRAME_SAMPLE_MS = 5000;
  * Composition root: loads the settings and wires the adapters into the use cases.
  * One `QuestState` and one `CampaignState` live for the whole plugin session (D1, D3). The settings tab
  * only replaces the live settings: nothing syncs from there, because it fires on
- * every keystroke and Habitica allows 30 requests per minute; new values apply on
+ * every keystroke; new values apply on
  * the next open or "Sincronizar".
  */
 export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const store = new PluginSettingsStore(plugin);
 	let settings = await store.load();
-	const credentials = (): HabiticaCredentials => ({
-		userId: settings.habiticaUserId.trim(),
-		apiToken: settings.habiticaApiToken.trim(),
-	});
-	const hasCredentials = (): boolean => {
-		const { userId, apiToken } = credentials();
-		return userId !== '' && apiToken !== '';
-	};
-
 	const settingsListeners = new Set<() => void>();
-	const gameListeners = new Set<() => void>();
 	const clock = new SystemClock();
 	const state = new QuestState();
 	const rules = new VaultRulesRepository(plugin.app, () => settings.vaultFolder);
-	const repository = new VaultGameStateRepository(plugin.app, () => settings.vaultFolder, rules);
-	// Per-device marks (the letter last opened, the levels whose bonus this device still owes) in Obsidian's local storage, never in the vault or data.json.
+	const characters = new VaultCharacterRepository(plugin.app, () => settings.vaultFolder);
+	// Per-device state (the letter last opened, the last game heard of, the levels told) in Obsidian's local storage, never in the vault or data.json.
 	const deviceStore = new LocalDeviceStore(plugin.app);
 	// Passive timings kept in memory (perf-diagnostics S2); only the plugin loads reach the device store.
 	const now = (): number => performance.now();
 	const perfLog = new PerfLog({ now, clock, store: deviceStore });
-	const habitica = new HabiticaClient(timedHttp(createObsidianHttp(), perfLog, now), credentials);
-	const source = new HabiticaTaskSource(habitica, clock);
+	const http = timedHttp(createObsidianHttp(), perfLog, now);
+	// The user's own server (M14): one read of the game for every screen, remembered on this device.
+	const connection = (): ServerConnection => ({ address: settings.serverAddress, userId: settings.serverUserId, key: settings.serverKey });
+	const isServerConfigured = (): boolean => [settings.serverAddress, settings.serverUserId, settings.serverKey].every((value) => value.trim() !== '');
+	const server = new DromosServer(new ServerClient(http, connection), newId);
+	const checkServer = new CheckServer({ server, isConfigured: isServerConfigured });
+	const account = (): string => gameAccount(connection());
+	const game = new ServedGame({ server, memory: new DeviceGameMemory(deviceStore), clock, account, now });
 	const campaignState = new CampaignState();
 	const campaignRepository = new VaultCampaignRepository(plugin.app);
 	const vaultFolder = (): string => settings.vaultFolder;
-	// One note per month and device (perf-improvements S1): this device's name is made on its first write and kept in the device store.
-	const ledgerDevice = new LedgerDevice(deviceStore, currentDeviceKind, Math.random);
-	const ledger = new VaultLedgerRepository(plugin.app, notePathIn(vaultFolder, ledgerFolderPath), () => ledgerDevice.name(), () => clock.today());
-	const repairLedger = new RepairLedger({ ledger });
-	// One campaigns sync for the session: it also brings the streaks of the areas' reading habits (ADR-017),
-	// and reads the ledger only to tell a completed to-do Habitica forgot from a deleted one (ADR-021).
+	// One campaigns sync for the session: it also brings the streaks of the areas' reading habits (ADR-017).
 	const syncCampaigns = new SyncCampaigns({
 		repository: campaignRepository,
 		areas: campaignRepository,
-		source: new HabiticaTaskStatusSource(habitica, undefined, deviceStore),
-		ledger,
+		game,
 		clock,
 		state: campaignState,
-		hasCredentials,
+		isConfigured: isServerConfigured,
 	});
 	const sendDeps = {
 		repository: campaignRepository,
-		creator: new HabiticaTaskCreator(habitica),
-		tags: new HabiticaTagCatalog(habitica),
-		// Sent to the user's own Habitica account inside the task's notes, as a Markdown link Habitica makes clickable.
+		send: new SendTask({ server, game, newId }),
+		// Sent to the user's own server inside the task's notes, as a Markdown link.
 		noteLink: (path: string) => obsidianNoteLink(createTranslator(settings.language)('link.openInObsidian'), plugin.app.vault.getName(), path),
-		// "Enviar de nuevo" replaces only an id the last sync found deleted in Habitica (ADR-021).
+		// "Enviar de nuevo" replaces only an id the server said it does not have (ADR-021).
 		deleted: (habiticaId: string) => syncCampaigns.isDeleted(habiticaId),
 	};
 	const books = new VaultBookRepository(plugin.app);
@@ -132,8 +102,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const resources = new VaultResourceRepository(plugin.app);
 	const startReading = new StartReading({
 		repository: books,
-		creator: sendDeps.creator,
-		tags: sendDeps.tags,
+		send: sendDeps.send,
 		clock,
 		readingTodo: (book) => readingTodo(book, createTranslator(settings.language), sendDeps.noteLink),
 	});
@@ -149,11 +118,6 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 		const file = plugin.app.vault.getFileByPath(path);
 		if (file) void plugin.app.workspace.getLeaf('tab').openFile(file);
 	};
-	// The Shop (M10, ADR-019): Habitica's gold and the user's own rewards, read on open and on Sync.
-	const goldAccount = new HabiticaGoldAccount(habitica);
-	const rewardCatalog = new HabiticaRewardCatalog(habitica);
-	// The purse (M10 S3): every purchase and level bonus, written once Habitica confirms it.
-	const purse = new VaultPurseRepository(plugin.app, notePathIn(vaultFolder, purseNotePath), () => clock.today());
 	// Esdras's offers (M10 S2): Shop.md, which only Esdras writes; Dromos reads it with the shop.
 	const offers = new VaultOfferRepository(plugin.app, notePathIn(vaultFolder, shopNotePath));
 	// The titles Esdras grants (ADR-020): Titles.md, which only Esdras writes; Dromos reads it on open and after each sync.
@@ -165,34 +129,25 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const skills = new VaultSkillRepository(plugin.app, vaultFolder);
 	const appNotes = new VaultAppNoteRepository(plugin.app);
 	// Not wrapped by `timedMethod`, so the report's own probe never lands in the use-case timings it prints.
-	const loadAvatar = new LoadAvatar({ characters: repository, skills, ledger, campaigns: campaignRepository, books, rules, clock });
+	const loadAvatar = new LoadAvatar({ game, skills, campaigns: campaignRepository, books, rules, clock });
 	const syncGame = new SyncGame({
+		game,
+		server,
 		skills,
-		ledger,
-		characters: repository,
 		campaigns: campaignRepository,
 		rules,
-		source: new HabiticaGameTaskSource(habitica),
+		told: new ToldLevels(deviceStore, account),
 		clock,
 		state: gameState,
-		hasCredentials,
-		// The gold of each new level (M10 S3), paid after a sync's notes are written, never twice.
-		bonus: new PayLevelBonus({ gold: goldAccount, purse, rules, clock, hasCredentials, store: deviceStore }),
+		isConfigured: isServerConfigured,
 	});
 
 	// The view's own copy of the campaigns sync is timed; `sendDeps` keeps the original for `isDeleted` and `openTodos`.
 	const timedSyncCampaigns = timedMethod(syncCampaigns, 'execute', 'syncCampaigns', perfLog, now);
 	const viewLifecycle = createViewLifecycle(perfLog, plugin.manifest.id, () => plugin.app.workspace.layoutReady);
-	// The report's vault reads (S3) reuse the repositories above, each once; none of them touches Habitica.
+	// The report's vault reads (S3) reuse the repositories above, each once; none of them asks the server.
 	const vaultReads: readonly VaultReadProbe[] = [
 		{ name: 'markdown files', run: () => Promise.resolve({ count: plugin.app.vault.getMarkdownFiles().length }) },
-		{
-			name: 'ledger rows',
-			run: async () => {
-				const { rows, unreadable } = await ledger.readAll();
-				return { count: rows.length, unreadable: unreadable.length };
-			},
-		},
 		{
 			name: 'skills',
 			run: async () => {
@@ -232,17 +187,16 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			sceneArt,
 			// The painted walker on the road (landscape-art S9), from the same art folder.
 			walkerArt: sceneArt,
-			loadHome: timedMethod(new LoadHome({ repository, briefings: new VaultBriefingRepository(plugin.app, vaultFolder), state }), 'execute', 'loadHome', perfLog, now),
-			syncQuests: timedMethod(new SyncQuests({ source, clock, state, hasCredentials }), 'execute', 'syncQuests', perfLog, now),
-			// The view syncs through the timed proxy; the rebuild command below keeps the original instance.
+			loadHome: timedMethod(new LoadHome({ characters, briefings: new VaultBriefingRepository(plugin.app, vaultFolder), game, state }), 'execute', 'loadHome', perfLog, now),
+			syncQuests: timedMethod(new SyncQuests({ game, clock, state, isConfigured: isServerConfigured }), 'execute', 'syncQuests', perfLog, now),
 			syncGame: timedMethod(syncGame, 'execute', 'syncGame', perfLog, now),
 			gameSnapshot: () => gameState.snapshot(),
-			// The figure on the plaque and the road (M11 S1) and the stage card it opens (stage-card S1): the same notes the game reads, no request.
+			// The figure on the plaque and the road (M11 S1) and the stage card it opens (stage-card S1): the last game known and the notes, no request.
 			loadAvatar: timedMethod(loadAvatar, 'read', 'loadAvatar.read', perfLog, now),
 			openCard: createOpenCardModal(plugin.app),
-			// The titles (titles S5): read from the vault, no request; choosing one writes only `title` in Character.md.
+			// The titles (titles S5): read from the vault, no request; choosing one tells the server.
 			loadTitles: timedMethod(new LoadTitles({ titles }), 'execute', 'loadTitles', perfLog, now),
-			chooseTitle: new ChooseTitle({ titles, characters: repository }),
+			chooseTitle: new ChooseTitle({ titles, server, game }),
 			// The card "Your week" (app-reports S1-S3): the notes Kairos and Cheshbon write, read by type, never written; no request.
 			loadWeekReport: timedMethod(new LoadWeekReport({ notes: appNotes, clock }), 'execute', 'loadWeekReport', perfLog, now),
 			dismissGameEvents: () => gameState.dismissEvents(),
@@ -267,10 +221,6 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 				settingsListeners.add(onChange);
 				return () => void settingsListeners.delete(onChange);
 			},
-			subscribeGame: (onChange) => {
-				gameListeners.add(onChange);
-				return () => void gameListeners.delete(onChange);
-			},
 			campaigns: {
 				syncCampaigns: timedSyncCampaigns,
 				linkTask: new LinkTaskToCampaign(sendDeps),
@@ -283,7 +233,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 				openNote,
 				clock,
 			},
-			// "Empezar a leer", "Terminar" (M7 S3, S4), a resource's "Marcar como leído" (M8 S6) and a habit's "Enviar a Habitica" (ADR-017) or "Enviar de nuevo" (ADR-021) toast their outcome; the screen reads again after.
+			// "Empezar a leer", "Terminar" (M7 S3, S4), a resource's "Marcar como leído" (M8 S6) and a habit's "Enviar" (ADR-017) or "Enviar de nuevo" (ADR-021) toast their outcome; the screen reads again after.
 			library: {
 				loadLibrary: timedMethod(new LoadLibrary({ books, resources }), 'execute', 'loadLibrary', perfLog, now),
 				sceneArt,
@@ -307,9 +257,8 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			},
 			// The Shop (M10 S1, S4): a purchase is confirmed in a card first, and its outcome is a toast.
 			shop: {
-				loadShop: timedMethod(new LoadShop({ gold: goldAccount, rewards: rewardCatalog, tags: sendDeps.tags, purse, offers, store: deviceStore, clock, hasCredentials }), 'execute', 'loadShop', perfLog, now),
-				buyReward: new BuyReward({ rewards: rewardCatalog, gold: goldAccount, purse, clock, hasCredentials }),
-				buyOffer: new BuyOffer({ rewards: rewardCatalog, gold: goldAccount, purse, store: deviceStore, clock, hasCredentials }),
+				loadShop: timedMethod(new LoadShop({ game, offers, clock, isConfigured: isServerConfigured }), 'execute', 'loadShop', perfLog, now),
+				buyWare: new BuyWare({ server, game, clock }),
 				openCard: createOpenCardModal(plugin.app),
 				notify: showNotice,
 				sceneArt,
@@ -327,42 +276,16 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 					return formatPerformanceReport({ generatedAt: clock.now().toISOString(), perf: perfLog.snapshot(), probes });
 				},
 			}).open(),
-		repairLedger: async () => {
-			const t = createTranslator(settings.language);
-			let plan;
-			try {
-				plan = await repairLedger.plan();
-			} catch {
-				showNotice(t('repair.failed'));
-				return;
-			}
-			if (plan.removable.length === 0) {
-				showNotice(repairNothingMessage(plan, t));
-				return;
-			}
-			new RepairLedgerModal(plugin.app, {
-				t,
-				plan,
-				confirm: () => {
-					repairLedger.apply(plan).then(
-						(removed) => {
-							showNotice(repairDoneMessage(removed, t));
-							gameListeners.forEach((listener) => listener());
-						},
-						() => showNotice(t('repair.failed')),
-					);
-				},
-			}).open();
-		},
-		rebuildGame: async () => {
-			const outcome = await syncGame.rebuild();
-			showNotice(rebuildMessage(outcome, createTranslator(settings.language)));
-			gameListeners.forEach((listener) => listener());
-		},
-		settingTab: new DromosSettingTab(plugin.app, plugin, store, (next) => {
-			settings = next;
-			settingsListeners.forEach((listener) => listener());
-		}),
+		settingTab: new DromosSettingTab(
+			plugin.app,
+			plugin,
+			store,
+			(next) => {
+				settings = next;
+				settingsListeners.forEach((listener) => listener());
+			},
+			async () => serverCheckText(await checkServer.execute(), createTranslator(settings.language)),
+		),
 	};
 }
 

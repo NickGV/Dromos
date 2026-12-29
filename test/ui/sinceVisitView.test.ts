@@ -44,11 +44,11 @@ describe('lastSeenOf: what the device keeps of the game shown (game-ui S15)', ()
 		const snapshot: GameSnapshot = {
 			status: { kind: 'synced' },
 			lastSyncedAt: NOW,
+			version: 1,
 			character: { level: 5, totalXp: 585, xpIntoLevel: 185, xpToNext: 400 },
 			skills: [entry('lector', 'Reader', 45), entry('escritor', 'Writer', 10)],
 			events: [],
 			invalidSkills: [],
-			unreadable: [],
 			invalidRules: null,
 			completedQuests: 14,
 		};
@@ -57,7 +57,7 @@ describe('lastSeenOf: what the device keeps of the game shown (game-ui S15)', ()
 	});
 
 	it('keeps nothing before the game has a character: a record of no game would be a guess', () => {
-		const snapshot: GameSnapshot = { status: { kind: 'offline' }, lastSyncedAt: null, character: null, skills: null, events: [], invalidSkills: [], unreadable: [], invalidRules: null };
+		const snapshot: GameSnapshot = { status: { kind: 'offline' }, lastSyncedAt: null, version: 1, character: null, skills: null, events: [], invalidSkills: [], invalidRules: null };
 
 		expect(lastSeenOf(snapshot, NOW, TODAY)).toBeNull();
 	});

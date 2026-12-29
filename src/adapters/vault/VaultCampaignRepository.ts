@@ -15,7 +15,7 @@ const CACHE_WAIT_MS = 3000;
 /**
  * Campaigns, and the areas whose habits Dromos tracks (ADR-017), read from the vault with
  * `metadataCache` (S2). The only writes it makes are a `habitica_id`, through `processFrontMatter`:
- * into an entry that has none, or over the one Habitica confirmed deleted (ADR-021).
+ * into an entry that has none, or over the one the server confirmed deleted (ADR-021).
  * Notes without a cache entry yet (right after Obsidian starts) are skipped; the next sync sees them.
  */
 export class VaultCampaignRepository implements CampaignRepository, AreaRepository {

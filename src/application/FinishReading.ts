@@ -17,7 +17,7 @@ export interface FinishReadingDeps {
 
 /**
  * "Terminar" (S4): a book being read becomes `completed`, with `finished` set to today. It does
- * not touch Habitica: the reading to-do is completed there by the user (A2). The book is sealed
+ * not touch the server: the reading to-do is completed there by the user (A2). The book is sealed
  * only once its reflection is written (S2). Never rejects.
  */
 export class FinishReading {

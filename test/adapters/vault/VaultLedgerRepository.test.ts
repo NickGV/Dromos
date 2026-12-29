@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { appendLedgerRows, formatLedgerRow, newLedgerNote } from '../../../src/adapters/vault/ledgerNote';
 import { VaultLedgerRepository } from '../../../src/adapters/vault/VaultLedgerRepository';
-import { foldLedger, nextRows, recentDeeds, rowsToAppend, standingCompletionDate, weeklyHistory, type LedgerRow } from '../../../src/domain';
+import { recentDeeds, weeklyHistory, type LedgerRow } from '../../../src/domain';
 import { row } from '../../domain/ledger/ledgerFixtures';
 import { fakeLedgerVault } from '../../fakes/fakeLedgerVault';
 
@@ -74,20 +74,14 @@ describe('VaultLedgerRepository, the merged order keeps what one note would give
 		});
 	const oneNote = () => fakeLedgerVault({ [`${LEDGER}/2026-12.md`]: noteWith('2026-12', [complete1, revert1, daily, lateComplete1, complete2]) });
 
-	const skills = [{ id: 'lector', stat: 'inteligencia' as const, unlockedOn: '2026-11-01' }];
-	const observation = (completed: boolean) => ({ habiticaId: T, title: 'Read', kind: 'todo' as const, priority: 1, skills: ['lector'], completed, date: '2026-12-05' });
+	const skills = [{ id: 'lector', stat: 'inteligencia' as const }];
 
 	async function results(vault: ReturnType<typeof fakeLedgerVault>) {
 		const { rows } = await repository(vault).readAll();
 		return {
 			rows,
-			fold: foldLedger(rows, skills),
 			deeds: recentDeeds(rows, 50),
 			weeks: weeklyHistory(rows, skills, '2026-12-05'),
-			standing: standingCompletionDate(rows, T),
-			uncheck: nextRows(rows, observation(false)),
-			check: nextRows(rows, observation(true)),
-			sync: rowsToAppend(rows, [observation(true)], '2026-11-01'),
 		};
 	}
 
@@ -95,24 +89,14 @@ describe('VaultLedgerRepository, the merged order keeps what one note would give
 		expect((await results(split())).rows).toEqual([complete1, revert1, daily, lateComplete1, complete2]);
 	});
 
-	it('gives the same totals, deeds, weeks, standing day and rows to append as one note holding those rows', async () => {
+	it('gives the same deeds and weeks as one note holding those rows', async () => {
 		expect(await results(split())).toEqual(await results(oneNote()));
 	});
 
-	it('sees a completion on one device and its revert on another: the to-do stands only through its second completion', async () => {
-		const merged = await results(split());
-
-		expect(merged.standing).toBe('2026-12-04');
-		expect(merged.uncheck.map((each) => each.source)).toEqual(['revert']);
-		expect(merged.uncheck[0]).toMatchObject({ n: 2, date: '2026-12-05', xp: -10 });
-		expect(merged.check).toEqual([]);
-		expect(merged.sync).toEqual([]);
-	});
-
 	it('counts the late copy of a completion once, and keeps the copy of the note read first (the date of the shared note)', async () => {
-		const { fold, deeds } = await results(split());
+		const { deeds } = await results(split());
 
-		expect(fold.characterXp).toBe(10 - 10 + 5 + 10);
+		expect(deeds.reduce((sum, { xp }) => sum + xp, 0)).toBe(10 - 10 + 5 + 10);
 		expect(deeds.find((deed) => deed.source === 'complete' && deed.habiticaId === T && deed.xp === 10 && deed.date !== '2026-12-04')?.date).toBe('2026-12-01');
 	});
 });
@@ -189,86 +173,5 @@ describe('VaultLedgerRepository, appending', () => {
 
 		expect(vault.calls).toEqual([`create ${LEDGER}/2026-12.${DEVICE}.md`, `process ${LEDGER}/2026-12.${DEVICE}.md`]);
 		expect((await ledger.readAll()).rows.map((each) => each.habiticaId)).toEqual(['a', 'b']);
-	});
-});
-
-describe('VaultLedgerRepository, removing unreadable lines', () => {
-	const A = '3f2a1c8e-0000-4000-8000-00000000000a';
-	const bad = `| 2026-12-099 | ${A} | Rutina | daily | reposo | 5 | complete | 1 |`;
-	const keep = '| 2026-12-09 | nope | by hand | todo |  | ten | complete | 1 |';
-	const path = `${LEDGER}/2026-12.phone-ab12.md`;
-	const otherPath = `${LEDGER}/2026-12.desktop-aaaa.md`;
-	const twin = row({ habiticaId: A, kind: 'daily', skill: 'reposo', xp: 5, date: '2026-12-09' });
-	const text = `${newLedgerNote('2026-12', '2026-12-01')}${formatLedgerRow(twin)}\n${bad}\n${keep}\nSome prose after the table.\n`;
-	const asked = [{ path, line: 12, text: bad }];
-
-	it('removes exactly the lines asked for, and leaves every readable row, the frontmatter, the prose and the other unreadable lines', async () => {
-		const vault = fakeLedgerVault({ [path]: text }, [LEDGER]);
-
-		const removed = await repository(vault).removeUnreadable(asked);
-
-		expect(removed).toBe(1);
-		expect(vault.text(path)).toBe(text.replace(`${bad}\n`, ''));
-		expect(vault.calls).toEqual([`process ${path}`]);
-	});
-
-	it('removes a line by its text, not its number, so a note edited since the plan loses nothing else', async () => {
-		const edited = `Prose added on top.\n${text}`;
-		const vault = fakeLedgerVault({ [path]: edited }, [LEDGER]);
-
-		await repository(vault).removeUnreadable(asked);
-
-		expect(vault.text(path)).toBe(edited.replace(`${bad}\n`, ''));
-	});
-
-	it('never removes a line that now reads as a row', async () => {
-		const fixed = text.replace(bad, formatLedgerRow(row({ habiticaId: A, kind: 'daily', date: '2026-12-10' })));
-		const vault = fakeLedgerVault({ [path]: fixed }, [LEDGER]);
-
-		const removed = await repository(vault).removeUnreadable(asked);
-
-		expect(removed).toBe(0);
-		expect(vault.text(path)).toBe(fixed);
-	});
-
-	it('re-plans inside the write: a line whose twin is gone by the confirm stays', async () => {
-		const vault = fakeLedgerVault({ [path]: `${newLedgerNote('2026-12', '2026-12-01')}${bad}\n`, [otherPath]: noteWith('2026-12', [twin]) }, [LEDGER]);
-		const ledger = repository(vault);
-		const plan = (await ledger.readAll()).unreadable;
-		expect(plan).toEqual([{ path, line: 11, text: bad }]);
-
-		await vault.app.vault.process({ path: otherPath } as never, () => newLedgerNote('2026-12', '2026-12-01'));
-		const removed = await ledger.removeUnreadable(plan);
-
-		expect(removed).toBe(0);
-		expect(vault.text(path)).toContain(bad);
-	});
-
-	it('still removes the line when its twin sits in another note that is still there', async () => {
-		const vault = fakeLedgerVault({ [path]: `${newLedgerNote('2026-12', '2026-12-01')}${bad}\n`, [otherPath]: noteWith('2026-12', [twin]) }, [LEDGER]);
-
-		const removed = await repository(vault).removeUnreadable([{ path, line: 11, text: bad }]);
-
-		expect(removed).toBe(1);
-		expect(vault.text(path)).toBe(newLedgerNote('2026-12', '2026-12-01'));
-	});
-
-	it('removes only the lines of the confirmed plan, not another line the fresh plan would also allow', async () => {
-		const other = `| 2026-12-099 | ${A} | Otra rutina | daily | reposo | 5 | complete | 1 |`;
-		const vault = fakeLedgerVault({ [path]: `${text}${other}\n` }, [LEDGER]);
-
-		await repository(vault).removeUnreadable(asked);
-
-		expect(vault.text(path)).toContain(other);
-		expect(vault.text(path)).not.toContain(`${bad}\n`);
-	});
-
-	it('does not write a note that is not a ledger note', async () => {
-		const vault = fakeLedgerVault({ 'Dromos/Character.md': bad, [path]: text }, [LEDGER]);
-
-		const removed = await repository(vault).removeUnreadable([{ path: 'Dromos/Character.md', line: 1, text: bad }]);
-
-		expect(removed).toBe(0);
-		expect(vault.calls).toEqual([]);
 	});
 });

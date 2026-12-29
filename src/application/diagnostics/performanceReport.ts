@@ -11,7 +11,7 @@ export interface PerformanceReportInput {
 	readonly probes: ProbeResults;
 }
 
-const SECTION_ORDER = ['Device', 'Plugin loads', 'View', 'Use cases', 'Habitica requests', 'Frames', 'Vault reads', 'Art', 'Video'] as const;
+const SECTION_ORDER = ['Device', 'Plugin loads', 'View', 'Use cases', 'Requests', 'Frames', 'Vault reads', 'Art', 'Video'] as const;
 
 /** Whole milliseconds; a number that is not finite reads "n/a", never `NaN`. */
 function whole(value: number): string {
@@ -197,7 +197,7 @@ function videoLines(video: VideoProbe): string[] {
 }
 
 /**
- * The report as Markdown, ready to paste: Device, Plugin loads, View, Use cases, Habitica requests,
+ * The report as Markdown, ready to paste: Device, Plugin loads, View, Use cases, Requests,
  * Frames, Vault reads, Art and Video, in that order (S4). A value that was not measured says why and is
  * never left out or shown as `NaN`. English only: it is a technical artifact. It holds timings, counts,
  * flags, endpoints with ids replaced and art file names; the input types have nowhere to put a token,
@@ -210,7 +210,7 @@ export function formatPerformanceReport(input: PerformanceReportInput): string {
 		'Plugin loads': loadLines(perf.loads),
 		View: viewLines(perf.viewEvents),
 		'Use cases': spanLines(perf.spans),
-		'Habitica requests': requestLines(perf.requests),
+		'Requests': requestLines(perf.requests),
 		Frames: whenOk(probes.frames, frameLines),
 		'Vault reads': whenOk(probes.vaultReads, vaultLines),
 		Art: whenOk(probes.art, artLines),
