@@ -2,3 +2,4 @@
 export * from './Quest';
 export * from './mission';
 export * from './selectTodaysQuests';
+export * from './weekday';

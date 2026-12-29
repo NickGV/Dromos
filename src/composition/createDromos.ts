@@ -7,12 +7,11 @@ import {
 	HabiticaRewardCatalog,
 	HabiticaTagCatalog,
 	HabiticaTaskCreator,
-	HabiticaTaskSource,
 	HabiticaTaskStatusSource,
 	type HabiticaCredentials,
 } from '../adapters/habitica';
 import { createObsidianHttp, timedHttp } from '../adapters/http';
-import { DromosServer, ServerClient, type ServerConnection } from '../adapters/server';
+import { DeviceGameMemory, DromosServer, gameAccount, ServerClient, type ServerConnection } from '../adapters/server';
 import { newId } from '../adapters/newId';
 import type { ViewVisibility } from '../application/diagnostics/probeResults';
 import type { VaultReadProbe } from '../adapters/obsidian/performanceProbe';
@@ -39,7 +38,7 @@ import {
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyOffer, BuyReward, CampaignState, CheckServer, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RepairLedger, RequestBriefing, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
+import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyOffer, BuyReward, CampaignState, CheckServer, ChooseTitle, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PayLevelBonus, QuestState, ReadReflection, ReadTakeaway, RepairLedger, RequestBriefing, ServedGame, StartReading, SyncCampaigns, SyncGame, SyncQuests } from '../application';
 import type { Settings } from '../ports';
 import { VIEW_TYPE_DROMOS, type ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
@@ -102,11 +101,12 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 	const perfLog = new PerfLog({ now, clock, store: deviceStore });
 	const http = timedHttp(createObsidianHttp(), perfLog, now);
 	const habitica = new HabiticaClient(http, credentials);
-	// The user's own server (M14): for now only the settings tab talks to it, to check the connection.
+	// The user's own server (M14): one read of the game for every screen, remembered on this device.
 	const connection = (): ServerConnection => ({ address: settings.serverAddress, userId: settings.serverUserId, key: settings.serverKey });
 	const isServerConfigured = (): boolean => [settings.serverAddress, settings.serverUserId, settings.serverKey].every((value) => value.trim() !== '');
-	const checkServer = new CheckServer({ server: new DromosServer(new ServerClient(http, connection), newId), isConfigured: isServerConfigured });
-	const source = new HabiticaTaskSource(habitica, clock);
+	const server = new DromosServer(new ServerClient(http, connection), newId);
+	const checkServer = new CheckServer({ server, isConfigured: isServerConfigured });
+	const game = new ServedGame({ server, memory: new DeviceGameMemory(deviceStore), clock, account: () => gameAccount(connection()), now });
 	const campaignState = new CampaignState();
 	const campaignRepository = new VaultCampaignRepository(plugin.app);
 	const vaultFolder = (): string => settings.vaultFolder;
@@ -240,7 +240,7 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			// The painted walker on the road (landscape-art S9), from the same art folder.
 			walkerArt: sceneArt,
 			loadHome: timedMethod(new LoadHome({ repository, briefings: new VaultBriefingRepository(plugin.app, vaultFolder), state }), 'execute', 'loadHome', perfLog, now),
-			syncQuests: timedMethod(new SyncQuests({ source, clock, state, hasCredentials }), 'execute', 'syncQuests', perfLog, now),
+			syncQuests: timedMethod(new SyncQuests({ game, clock, state, isConfigured: isServerConfigured }), 'execute', 'syncQuests', perfLog, now),
 			// The view syncs through the timed proxy; the rebuild command below keeps the original instance.
 			syncGame: timedMethod(syncGame, 'execute', 'syncGame', perfLog, now),
 			gameSnapshot: () => gameState.snapshot(),

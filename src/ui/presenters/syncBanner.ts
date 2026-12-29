@@ -11,7 +11,7 @@ export interface SyncBannerView {
 	readonly detail: string | null;
 	/** What a screen reader announces: the status without the time, so it changes only when the status does. */
 	readonly announcement: string;
-	/** True when the user has something to do or to know: Habitica was not reached, or the account is not set. */
+	/** True when the user has something to do or to know: the server was not reached, or is not set. */
 	readonly prominent: boolean;
 }
 
@@ -33,12 +33,14 @@ export function agoText(minutes: number, t: Translator): string {
 
 /**
  * Banner for the quest snapshot at `now`. After a failed sync that kept an older
- * list (D3), the detail says the list shown is the last one fetched this session.
+ * list (D3), the detail says when the list shown came from the server.
  */
 export function syncBannerView(snapshot: QuestSnapshot, now: Date, t: Translator): SyncBannerView {
 	const { status, lastSyncedAt } = snapshot;
 	const ago = lastSyncedAt ? agoText(minutesSince(lastSyncedAt, now), t) : null;
 	const base = baseView(status, ago, t);
+	// While the answer comes, what is on screen is what this device remembers (H3 S5): its hour says how old it is.
+	if (status.kind === 'syncing' && lastSyncedAt && ago !== null && minutesSince(lastSyncedAt, now) > 0) return { ...base, message: t('sync.syncing.last', { ago }) };
 	if (!isFailure(status) || ago === null) return base;
 	const staleNote = t('sync.staleNote', { ago });
 	return { ...base, detail: base.detail ? `${base.detail} ${staleNote}` : staleNote };
@@ -74,7 +76,7 @@ function prominent(banner: SyncBannerView): SyncBannerView {
 	return { ...banner, prominent: true };
 }
 
-/** "30 seconds", or "a moment" when Habitica did not say how long to wait. */
+/** "30 seconds", or "a moment" when the server did not say how long to wait. */
 export function waitText(seconds: number | null, t: Translator): string {
 	return seconds === null ? t('time.wait.moment') : plural(t, 'time.wait', seconds);
 }

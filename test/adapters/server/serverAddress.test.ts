@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { serverAddress } from '../../../src/adapters/server/serverAddress';
+import { gameAccount, serverAddress } from '../../../src/adapters/server/serverAddress';
 
 describe('serverAddress (H3 S2)', () => {
 	it.each([
@@ -37,5 +37,15 @@ describe('serverAddress (H3 S2)', () => {
 		'https://user@game.example.org',
 	])('does not take %j', (typed) => {
 		expect(serverAddress(typed)).toBeNull();
+	});
+});
+
+describe('gameAccount (H3 S5)', () => {
+	it('is the same for two spellings of one address, and another for another user or server', () => {
+		const mine = gameAccount({ address: 'https://game.example.org', userId: 'me' });
+
+		expect(gameAccount({ address: ' https://game.example.org/v1/ ', userId: 'me ' })).toBe(mine);
+		expect(gameAccount({ address: 'https://game.example.org', userId: 'you' })).not.toBe(mine);
+		expect(gameAccount({ address: 'https://other.example.org', userId: 'me' })).not.toBe(mine);
 	});
 });

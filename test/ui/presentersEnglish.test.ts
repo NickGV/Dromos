@@ -35,16 +35,17 @@ describe('English: sync banner', () => {
 	it('words every status', () => {
 		expect(banner({ kind: 'idle' })).toMatchObject({ message: 'Not synced yet' });
 		expect(banner({ kind: 'syncing' })).toMatchObject({ message: 'Syncing…' });
+		expect(banner({ kind: 'syncing' }, 180)).toMatchObject({ message: 'Syncing… Last state: 3 h ago', announcement: 'Syncing…' });
 		expect(banner({ kind: 'offline' })).toMatchObject({ tone: 'warning', message: 'Offline' });
 		expect(banner({ kind: 'not-configured' })).toEqual({
 			tone: 'neutral',
-			message: 'Connect your Habitica account',
-			announcement: 'Connect your Habitica account',
+			message: 'Connect your server',
+			announcement: 'Connect your server',
 			prominent: true,
-			detail: 'Enter your Habitica user ID and API token in the Dromos settings.',
+			detail: 'Write its address, your user ID and your key in the Dromos settings.',
 		});
-		expect(banner({ kind: 'unauthorized' })).toMatchObject({ tone: 'error', message: 'Invalid token' });
-		expect(banner({ kind: 'error' })).toMatchObject({ message: 'Could not sync with Habitica', detail: 'Try again in a few minutes.' });
+		expect(banner({ kind: 'unauthorized' })).toMatchObject({ tone: 'error', message: 'The server did not let Dromos in' });
+		expect(banner({ kind: 'error' })).toMatchObject({ message: 'Could not sync with the server', detail: 'Try again in a few minutes.' });
 	});
 
 	it('says how long to wait, in the singular and the plural', () => {
@@ -55,8 +56,8 @@ describe('English: sync banner', () => {
 		expect(wait(null)).toBe('Wait a moment before syncing again.');
 	});
 
-	it('tells that the list on screen is the last one of the session after a failure', () => {
-		expect(banner({ kind: 'offline' }, 12).detail).toBe('Showing the last list fetched this session (12 min ago).');
+	it('says how old the state on screen is after a failure', () => {
+		expect(banner({ kind: 'offline' }, 12).detail).toBe('Showing the last state received (12 min ago).');
 	});
 });
 

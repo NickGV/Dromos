@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HABITICA_X_CLIENT, HabiticaClient } from '../../../src/adapters/habitica/HabiticaClient';
-import { HabiticaTaskSource } from '../../../src/adapters/habitica/HabiticaTaskSource';
-import { QuestState } from '../../../src/application/QuestState';
-import { SyncQuests } from '../../../src/application/SyncQuests';
 import { TaskSourceError } from '../../../src/ports/TaskSourceError';
-import { FixedClock } from '../../fakes/FixedClock';
 import { FakeHttp, respond, type FakeOutcome } from '../http/FakeHttp';
 
 const USER_ID = '00000000-0000-4000-8000-000000000000';
@@ -178,17 +174,5 @@ describe('HabiticaClient: credentials a header cannot carry (issue #9, S3)', () 
 		const { http } = await outcomeWith({ userId: USER_ID, apiToken: '' });
 
 		expect(http.requests).toHaveLength(1);
-	});
-
-	it('leaves the sync showing the invalid-token state, not offline, after no request at all', async () => {
-		const http = new FakeHttp();
-		const client = new HabiticaClient(http.send, () => ({ userId: USER_ID, apiToken: 'secret token' }));
-		const clock = new FixedClock(new Date('2026-11-04T15:00:00Z'), '2026-11-04');
-		const state = new QuestState();
-
-		await new SyncQuests({ source: new HabiticaTaskSource(client, clock), clock, state, hasCredentials: () => true }).execute();
-
-		expect(state.snapshot().status).toEqual({ kind: 'unauthorized' });
-		expect(http.requests).toEqual([]);
 	});
 });

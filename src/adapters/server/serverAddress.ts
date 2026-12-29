@@ -16,3 +16,8 @@ export function serverAddress(typed: string): string | null {
 	if (!isSafe || url.username !== '' || url.password !== '') return null;
 	return `${url.origin}${url.pathname}`.replace(/\/+$/, '').replace(/\/v1$/, '');
 }
+
+/** Whose game it is: a user on a server. Never says the key. */
+export function gameAccount({ address, userId }: { readonly address: string; readonly userId: string }): string {
+	return `${serverAddress(address) ?? ''} ${userId.trim()}`;
+}

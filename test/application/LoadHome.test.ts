@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { LoadHome, QuestState, SyncQuests } from '../../src/application';
+import { LoadHome, QuestState } from '../../src/application';
 import type { Character } from '../../src/domain';
 import type { CharacterLoadResult } from '../../src/ports';
-import { FakeTaskSource } from '../fakes/FakeTaskSource';
-import { FixedClock } from '../fakes/FixedClock';
 import { aBriefing, InMemoryBriefingRepository } from '../fakes/InMemoryBriefingRepository';
 import { InMemoryGameStateRepository } from '../fakes/InMemoryGameStateRepository';
-import { aQuest } from '../fakes/quests';
 
 const CHARACTER: Character = {
 	name: 'Nico',
@@ -110,25 +107,5 @@ describe('LoadHome', () => {
 
 		expect(home.character).toEqual({ kind: 'found', character: edited });
 		expect(repository.loads).toBe(2);
-	});
-
-	it('returns the quests synced in this session without calling the task source', async () => {
-		const syncTime = new Date('2026-10-30T13:45:00Z');
-		const quests = [aQuest('d1')];
-		const source = new FakeTaskSource().resolves(quests);
-		const state = new QuestState();
-		const repository = new InMemoryGameStateRepository({ kind: 'found', character: CHARACTER });
-		const loadHome = new LoadHome({ repository, briefings: new InMemoryBriefingRepository(), state });
-		const sync = new SyncQuests({ source, clock: new FixedClock(syncTime, '2026-10-30'), state, hasCredentials: () => true });
-
-		const before = await loadHome.execute();
-		expect(before.quests).toEqual(IDLE_QUESTS);
-		expect(source.calls).toBe(0);
-
-		await sync.execute();
-		const after = await loadHome.execute();
-
-		expect(after.quests).toEqual({ quests, lastSyncedAt: syncTime, status: { kind: 'synced' } });
-		expect(source.calls).toBe(1);
 	});
 });
