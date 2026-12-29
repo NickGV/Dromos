@@ -23,7 +23,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 | T6.1 | Nick | See what the import would do with the real account, without writing (commands in `README.md` of `dromos-api`, "Importing from Habitica") | done: clean, with one fault of the importer fixed (L6, L7); Nick still says whether his own rewards are 4 |
 | T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | done (L2 to L5); still to be seen by Nick: that the kept passphrase opens a copy |
 | T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated without losing its data | pending |
-| T6.4 | with Nick | The rehearsal, below | next: Nick writes the import in the test database (L7) |
+| T6.4 | with Nick | The rehearsal, below | in progress: steps 1 and 2 done, step 3 ready for Nick (L8) |
 | T6.5 | with Nick | The cutover, below | pending, after T6.3 and T6.4, and after Dromos 1.0.0 closes M13 (assumption: 2.0.0 comes after it) |
 
 ## The rehearsal
@@ -62,3 +62,8 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
   - The local `.env.local` still holds the database of production until Nick runs `vercel env pull .env.local`: my rules do not let me write that file.
 - **L6 (2026-12-29), the first dry run (T6.1).** Nick ran the import against the test database, without writing: no problems, no warnings, and the same XP, level and rows as the notes. It brought 50 rewards, with the ones Kairos made for itself among them, against S11 of `m14-h3-plugin.md`: fixed in `dromos-api` (L20 of `h2-engine.md`). To repeat, and Nick checks the number of rewards.
 - **L7 (2026-12-29), the second dry run.** After the fix: 4 rewards and 46 of Kairos left out, the 50 of before; every other number the same, no problems and no warnings. The user it ran for exists only in the test database, so the rehearsal cannot write in production.
+- **L8 (2026-12-29), the rehearsal starts.** Nick wrote the import in the test database: "Written".
+  - Compared through the API with the notes: XP 1785, level 5, the six stats and the XP and level of the 14 skills are equal. Gold 173. On the board: 22 open to-dos, 4 dailies (the longest streak 34) and 4 rewards; Nick compares those and the gold with Habitica.
+  - The daily of yesterday cannot be marked on the day of the import, by design (E14 of `h2-engine.md`): on the day of the cutover, mark it in Habitica before importing.
+  - The copy of the vault is `~/Documents/logos-ensayo`: the 779 files that are not hidden, with a new `.obsidian` that only has the plugin of `develop` (2.0.0). No credentials, no settings and no sync were copied.
+  - The previews ask for the Vercel login, which the plugin cannot give, so the copy plays against the server run on this computer (`http://localhost:3000`) with the test database. For the phone (step 4) another way is needed: the plugin takes only `https` outside its own device.
