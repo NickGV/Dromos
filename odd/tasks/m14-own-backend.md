@@ -74,7 +74,7 @@ Operation and safety:
 | T0.7 | S8, S19 | Vault notes | Esdras, when the user asks | pending |
 | H1 | S3, S4, S6, S23 | `dromos-api`: repository, deploy, keys, a backup really restored | own ODD document there: `odd/tasks/h1-server-base.md` | in progress: running as a preview with its database, keys and a backup restored (L16, L18, L21); what production needs is T1.6 there, and each step waits for the user |
 | H2 | S9-S17, S26 | Engine: tasks, rollover, ledger, XP, gold, rewards, skills, importer; the contract freezes at the end | own ODD document there: `odd/tasks/h2-engine.md` | done: engine, routes, importer and the contract, frozen (L17, L19, L20, L22) |
-| H3 | S15, S19, S20 | Plugin on the API: adapters, task actions, offline, vault copy | own ODD document here: `odd/tasks/m14-h3-plugin.md` | in progress on `feat/h3-plugin`: the plugin reads and writes the server (T3.1-T3.4); actions, offline and the vault copy pending |
+| H3 | S15, S19, S20 | Plugin on the API: adapters, task actions, offline, vault copy | own ODD document here: `odd/tasks/m14-h3-plugin.md` | in progress: the plugin reads and writes the server and plays the quests from the list (T3.1-T3.5); offline and the vault copy pending |
 | H4 | S13, S21 | Kairos on the API (parallel to H3) | own ODD document there | pending |
 | H5 | S18 | Esdras: MCP endpoint and the `study-research` skill (parallel to H3) | with Esdras | pending |
 | H6 | S25 | Rehearsal with imported data, then the cutover | here and in each repository | pending |
