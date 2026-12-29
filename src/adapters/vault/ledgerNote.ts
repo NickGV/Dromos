@@ -45,21 +45,6 @@ export function parseLedgerNoteName(fileName: string): LedgerNoteName | null {
 	return match ? { month: match[1] as string, device: match[2] ?? null } : null;
 }
 
-/**
- * The order the ledger is read in: by month, then the old shared note, then the devices by name, compared by
- * code unit so every device and locale agrees. It depends only on the names, never on who reads or how
- * Obsidian lists the files, so each device merges the same rows in the same order; the first copy of a
- * repeat (`uniqueRows`) is then the same everywhere, and the old shared note, written before the
- * devices had notes of their own, is read before them.
- */
-export function compareLedgerNotes(left: LedgerNoteName, right: LedgerNoteName): number {
-	return compareText(left.month, right.month) || compareText(left.device ?? '', right.device ?? '');
-}
-
-function compareText(left: string, right: string): number {
-	return left < right ? -1 : left > right ? 1 : 0;
-}
-
 /** `YYYY-MM` of a `YYYY-MM-DD` date: the ledger keeps one note per month. */
 export function ledgerMonthOf(date: string): string {
 	return date.slice(0, 7);
