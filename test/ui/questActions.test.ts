@@ -1,0 +1,14 @@
+import { describe, expect, it } from 'vitest';
+import { playOf, tickOf } from '../../src/ui/containers/questActions';
+
+describe('questActions: what a circle does (H3 S12)', () => {
+	it('completes a row that is open, and takes back one that is done, on its day', () => {
+		expect(playOf({ id: 'd1', completed: false }, '2026-11-10')).toEqual({ kind: 'complete', taskId: 'd1', day: '2026-11-10' });
+		expect(playOf({ id: 'd1', completed: true }, '2026-11-09')).toEqual({ kind: 'undo', taskId: 'd1', day: '2026-11-09' });
+	});
+
+	it('ticks a subtask, or takes its tick back', () => {
+		expect(tickOf('m1', { id: 'a', completed: false })).toEqual({ kind: 'tick', taskId: 'm1', itemId: 'a' });
+		expect(tickOf('m1', { id: 'a', completed: true })).toEqual({ kind: 'untick', taskId: 'm1', itemId: 'a' });
+	});
+});

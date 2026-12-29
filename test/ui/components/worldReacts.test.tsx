@@ -87,8 +87,8 @@ describe('Scene: the time of day (game-ui S17)', () => {
 	});
 });
 
-describe('QuestList: where quests are completed (game-ui S14)', () => {
-	it('closes with a quiet note under the panel, in both languages', () => {
+describe('QuestList: the quiet line under the panel (H3 S12)', () => {
+	it('closes with it, empty until something is done with a quest', () => {
 		const panel = (t = en) =>
 			renderToStaticMarkup(
 				<I18nProvider t={t}>
@@ -96,11 +96,11 @@ describe('QuestList: where quests are completed (game-ui S14)', () => {
 				</I18nProvider>,
 			);
 
-		expect(panel()).toMatch(/<\/div><p class="dromos-quest-note">Complete quests in Habitica · Dromos picks them up on sync<\/p><\/section>$/);
-		expect(panel(es)).toContain('<p class="dromos-quest-note">Completa las quests en Habitica · Dromos las recoge al sincronizar</p>');
+		expect(panel()).toMatch(/<\/div><div class="dromos-quest-note"><span role="status"><\/span><\/div><\/section>$/);
+		expect(panel(es)).not.toContain('Habitica');
 	});
 
-	it('keeps the note with the empty states too', () => {
+	it('keeps it with the empty states too, for a screen reader to hear what changes in it', () => {
 		expect(renderToStaticMarkup(<QuestList view={questPanelView(questListView(null, TODAY, en), en)} />)).toContain('dromos-quest-note');
 	});
 });

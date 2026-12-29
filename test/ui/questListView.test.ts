@@ -325,3 +325,13 @@ describe('questPanelView: filters (missions S6)', () => {
 		expect(questPanelView(list, t)).not.toHaveProperty('filteredEmptyText');
 	});
 });
+
+describe('questPanelView: the quest just touched (H3 S12)', () => {
+	const quests = ['a', 'b', 'c', 'd', 'e'].map((id) => aQuest(id, { completed: id === 'a' || id === 'b' }));
+	const shown = (touched?: string) => questPanelView(questListView(quests, TODAY, createTranslator('en')), createTranslator('en'), { touched }).rows.map(({ id }) => id);
+
+	it('stays in a folded list once it is done, so its check is seen; the ones before it make room', () => {
+		expect(shown()).toEqual(['a', 'c', 'd', 'e']);
+		expect(shown('b')).toEqual(['b', 'c', 'd', 'e']);
+	});
+});

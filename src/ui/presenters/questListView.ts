@@ -43,7 +43,7 @@ export function questListView(quests: readonly Quest[] | null, today: string, t:
 	}
 	return {
 		dailies: quests.filter((quest) => quest.type === 'daily').map((quest) => row(quest, null, prices)),
-		todos: quests.filter((quest) => quest.type === 'todo').map((quest) => row(quest, dueOf(quest.dueDate, today, t), prices)),
+		todos: quests.filter((quest) => quest.type === 'todo').map((quest) => row(quest, quest.completed ? null : dueOf(quest.dueDate, today, t), prices)),
 		emptyText: quests.length === 0 ? t('quests.empty.none') : null,
 	};
 }
@@ -65,7 +65,7 @@ export type QuestChipView =
 	| { readonly kind: 'type' | 'mission' | 'skill' | 'xp'; readonly label: string }
 	| { readonly kind: 'due'; readonly label: string; readonly tone: DueTone };
 
-/** One row of today's quests panel: the drawn circle, the title and its chips. Rows are not buttons. */
+/** One row of today's quests panel: the drawn circle, the title and its chips. */
 export interface QuestPanelRowView {
 	readonly id: string;
 	readonly title: string;
@@ -78,8 +78,7 @@ export interface QuestPanelRowView {
 
 /**
  * Today's quests as one panel (game-ui S6): a header line about the dailies, then one list,
- * dailies first. Only dailies are counted: a completed to-do leaves today's list, so a count of
- * to-dos done would always read zero.
+ * dailies first. Only dailies are counted: they are what the day asks for, and to-dos have their own time.
  */
 export interface QuestPanelView {
 	/** "2 of 3 dailies done"; `null` without dailies. */
@@ -94,6 +93,8 @@ export interface QuestPanelView {
 	readonly more?: ListToggleView;
 	/** The filters above the panel (missions S6); absent while there is no quest to filter. */
 	readonly filters?: QuestFiltersView;
+	/** What was left from yesterday and can still be marked (H3 S12); absent when there is nothing. */
+	readonly yesterday?: { readonly title: string; readonly note: string; readonly rows: readonly QuestPanelRowView[] };
 	/** "No quests of this kind today", only when the chosen filter leaves no row. */
 	readonly filteredEmptyText?: string;
 }
@@ -127,19 +128,24 @@ export interface QuestPanelOptions {
 	readonly openMissions?: ReadonlySet<string>;
 	/** The filter chosen above the list; All by default (missions S6). The header ignores it. */
 	readonly filter?: QuestFilter;
+	/** The quest touched last: a folded list keeps it in sight, so its check is seen (H3 S12). */
+	readonly touched?: string;
+	/** The dailies left from yesterday (H3 S12). */
+	readonly yesterday?: QuestListView;
 }
 
 export function questPanelView(list: QuestListView, t: Translator, options: QuestPanelOptions = {}): QuestPanelView {
-	const { expanded = false, openMissions = new Set<string>(), filter = 'all' } = options;
+	const { expanded = false, openMissions = new Set<string>(), filter = 'all', touched, yesterday } = options;
 	const entries: QuestEntry[] = [...list.dailies.map((quest) => ({ quest, kind: 'quests.kind.daily' as const })), ...list.todos.map((quest) => ({ quest, kind: 'quests.kind.todo' as const }))];
 	const filtered = entries.filter((entry) => kept(entry, filter)).map((entry) => panelRow(entry.quest, entry.kind, t, openMissions.has(entry.quest.id)));
-	const { rows, more } = limitRows(filtered, expanded, t, (row) => row.completed, QUEST_LIMIT);
+	const { rows, more } = limitRows(filtered, expanded, t, (row) => row.completed && row.id !== touched, QUEST_LIMIT);
 	const hasQuests = list.emptyText === null;
 	const shown = {
 		rows,
 		...(more ? { more } : {}),
 		...(hasQuests ? { filters: filtersView(entries, filter, t) } : {}),
 		...(hasQuests && filtered.length === 0 ? { filteredEmptyText: t('quests.filter.empty') } : {}),
+		...(yesterday && yesterday.dailies.length > 0 ? { yesterday: { title: t('quests.yesterday.title'), note: t('quests.yesterday.note'), rows: yesterday.dailies.map((row) => panelRow(row, 'quests.kind.daily', t, openMissions.has(row.id))) } } : {}),
 	};
 	if (list.dailies.length === 0) return { doneText: null, gainText: null, dayComplete: false, ...shown, emptyText: list.emptyText };
 	const pending = list.dailies.filter((row) => !row.completed);

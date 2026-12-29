@@ -1,17 +1,25 @@
-import { HandDrawnCheck } from '../atoms/HandDrawnCheck';
+import { PlayMark } from '../atoms/PlayMark';
 import { useT } from '../i18n';
 import type { QuestPanelRowView } from '../presenters/questListView';
-import { SubtaskList, SubtasksToggle } from './Subtasks';
+import { SubtaskList, SubtasksToggle, type TickableSubtask } from './Subtasks';
+
+export interface QuestItemProps {
+	readonly row: QuestPanelRowView;
+	readonly onToggleSubtasks?: () => void;
+	readonly onPlay?: () => void;
+	readonly onTick?: (item: TickableSubtask) => void;
+}
 
 /**
  * One quest row: the drawn circle, with its check and a struck title once completed, and the
- * chips under the title. Not a button: Dromos does not complete quests (game-ui L2).
+ * chips under the title. With `onPlay` the circle completes the quest and takes it back (H3 S12);
+ * the rest of the row does nothing, so a stray touch changes nothing.
  */
-export function QuestItem({ row, onToggleSubtasks }: { readonly row: QuestPanelRowView; readonly onToggleSubtasks?: () => void }) {
+export function QuestItem({ row, onToggleSubtasks, onPlay, onTick }: QuestItemProps) {
 	const t = useT();
 	return (
 		<li className={row.completed ? 'dromos-quest is-completed' : 'dromos-quest'}>
-			<HandDrawnCheck completed={row.completed} />
+			<PlayMark completed={row.completed} label={row.title} onPlay={onPlay} />
 			<span className="dromos-quest-body">
 				<span className="dromos-quest-title">
 					{row.title}
@@ -24,7 +32,7 @@ export function QuestItem({ row, onToggleSubtasks }: { readonly row: QuestPanelR
 						</span>
 					))}
 				</span>
-				{row.subtasks ? <SubtaskList view={row.subtasks} /> : null}
+				{row.subtasks ? <SubtaskList view={row.subtasks} onTick={onTick} /> : null}
 			</span>
 			{row.subtasks ? <SubtasksToggle view={row.subtasks} onToggle={onToggleSubtasks} /> : null}
 		</li>

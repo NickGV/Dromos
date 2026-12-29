@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import type { BriefingState, CharacterState, ChooseTitle, GameEvent, GameSnapshot, HomeSnapshot, LoadAvatar, LoadHome, LoadSceneArt, LoadTitles, LoadWeekReport, PlayTask, QuestSnapshot, RequestBriefing, StageStanding, SyncGame, SyncQuests, TitlesReading } from '../../application';
-import type { WeekReport } from '../../domain';
+import type { BriefingState, CharacterState, ChooseTitle, GameEvent, GameSnapshot, HomeSnapshot, LoadAvatar, LoadHome, LoadSceneArt, LoadTitles, LoadWeekReport, PlayOutcome, PlayTask, QuestSnapshot, RequestBriefing, StageStanding, SyncGame, SyncQuests, TitlesReading } from '../../application';
+import { addDays, type WeekReport } from '../../domain';
 import type { Language, Translator } from '../../i18n';
-import type { Clock, DeviceStore, PaintingReporter, WorkReporter } from '../../ports';
+import type { Clock, DeviceStore, PaintingReporter, TaskPlay, WorkReporter } from '../../ports';
 import type { IconRender } from '../atoms/Icon';
 import { LevelRibbon } from '../atoms/LevelRibbon';
 import type { MarkdownRender } from '../atoms/MarkdownBlock';
@@ -36,6 +36,7 @@ import { ceremonyView, gameNotices } from '../presenters/levelUpView';
 import { FIRST_AVATAR, type AvatarView } from '../presenters/avatar';
 import { avatarView } from '../presenters/avatarView';
 import { plaqueSkillsView } from '../presenters/plaqueSkillsView';
+import { playMessage } from '../presenters/playMessage';
 import { questListView, questPanelView, type QuestFilter } from '../presenters/questListView';
 import { toggled } from '../presenters/toggled';
 import { heldProgress, visitCardView, type VisitDelta } from '../presenters/sinceVisitView';
@@ -55,6 +56,7 @@ import { noteSeen, settleVisit, storedLastSeen } from './lastVisit';
 import { LibraryPanel, type CardModal, type LibraryDeps } from './LibraryPanel';
 import { ReadingDeskPanel } from './ReadingDeskPanel';
 import { ShopPanel, type ShopDeps } from './ShopPanel';
+import { playOf, tickOf } from './questActions';
 import type { OpenCard } from './shopActions';
 import { markTitlesSeen, newTitleNotice } from './titlesNotice';
 import { storedWeekOpen, toggleWeek } from './weekFold';
@@ -223,6 +225,9 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 	const [chronicleExpanded, setChronicleExpanded] = useState(false);
 	const [openMissions, setOpenMissions] = useState<ReadonlySet<string>>(() => new Set());
 	const [questFilter, setQuestFilter] = useState<QuestFilter>('all');
+	// What came of the last quest touched (H3 S12).
+	const [lastPlay, setLastPlay] = useState<PlayOutcome | null>(null);
+	const [touchedQuest, setTouchedQuest] = useState<string>();
 	const [readMark, setReadMark] = useState<unknown>(() => storedLetterMark(deps.deviceStore));
 	// The campaign cards of home fold to one row; the ones left open are remembered on this device (home-fit S1).
 	const [openCampaigns, setOpenCampaigns] = useState<ReadonlySet<string>>(() => storedOpenCampaigns(deps.deviceStore));
@@ -404,6 +409,24 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 		});
 	}, [deps, announce, showLaterRead, seeVisit, readAvatar, readTitles, readWeek]);
 
+	// The quests show it at once. The rest of the game is read when the last of them has its answer.
+	const play = useCallback(
+		async (what: TaskPlay): Promise<void> => {
+			const pending = deps.playTask.execute(what);
+			setTouchedQuest(what.taskId);
+			setQuests(deps.questSnapshot());
+			const outcome = await pending;
+			if (!mounted.current) return;
+			setQuests(deps.questSnapshot());
+			setLastPlay(outcome);
+			if (deps.playTask.isBusy()) return;
+			await refresh();
+			// A sync that was already on its way may have brought the game of before.
+			if (mounted.current && !deps.playTask.isBusy() && deps.playTask.isAhead()) await refresh();
+		},
+		[deps, refresh],
+	);
+
 	// Once the view has been open a while and the window is idle, the letter's text is drawn ahead of the first unroll; leaving cancels what is pending.
 	useEffect(() => {
 		if (letterText) return undefined;
@@ -426,8 +449,15 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 	// The day is an input of these views: they are drawn again when it turns, not before.
 	const today = deps.clock.today();
 	const questPanel = useMemo(
-		() => questPanelView(questListView(quests.quests, today, t, game.questPrices), t, { expanded: questsExpanded, openMissions, filter: questFilter }),
-		[quests.quests, today, t, game.questPrices, questsExpanded, openMissions, questFilter],
+		() =>
+			questPanelView(questListView(quests.quests, today, t, game.questPrices), t, {
+				expanded: questsExpanded,
+				openMissions,
+				filter: questFilter,
+				touched: touchedQuest,
+				yesterday: questListView(quests.yesterday, addDays(today, -1), t, game.questPrices),
+			}),
+		[quests.quests, quests.yesterday, today, t, game.questPrices, questsExpanded, openMissions, questFilter, touchedQuest],
 	);
 	const chronicle = useMemo(() => (home ? chronicleView(game.deeds, today, t, { expanded: chronicleExpanded }) : null), [home, game.deeds, today, t, chronicleExpanded]);
 	const weekCard = useMemo(() => (home ? weekReportView(week, today, t) : null), [home, week, today, t]);
@@ -595,7 +625,17 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 							/>
 						) : null}
 						{home ? (
-							<QuestList view={questPanel} onToggleMore={() => setQuestsExpanded((current) => !current)} onToggleSubtasks={(questId) => setOpenMissions((current) => toggled(current, questId))} onFilter={setQuestFilter} />
+							<QuestList
+								view={questPanel}
+								onToggleMore={() => setQuestsExpanded((current) => !current)}
+								onToggleSubtasks={(questId) => setOpenMissions((current) => toggled(current, questId))}
+								onFilter={setQuestFilter}
+								onPlay={(row) => void play(playOf(row, today))}
+								onPlayYesterday={(row) => void play(playOf(row, addDays(today, -1)))}
+								onTick={(questId, item) => void play(tickOf(questId, item))}
+								outcome={lastPlay && playMessage(lastPlay, t)}
+								onUndo={(undo) => void play(undo)}
+							/>
 						) : null}
 					</div>
 					<div className="dromos-home-column is-end">
