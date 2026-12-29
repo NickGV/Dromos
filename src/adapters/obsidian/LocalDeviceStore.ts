@@ -23,6 +23,8 @@ function vaultLocalStorage(app: object): VaultLocalStorage | null {
 export class LocalDeviceStore implements DeviceStore {
 	private readonly storage: VaultLocalStorage | null;
 	private readonly memory = new Map<string, string>();
+	/** The keys whose last value the storage refused: what it still holds of them is old. */
+	private readonly refused = new Set<string>();
 
 	constructor(app: object) {
 		this.storage = vaultLocalStorage(app);
@@ -30,7 +32,7 @@ export class LocalDeviceStore implements DeviceStore {
 
 	read(key: string): unknown {
 		const fullKey = PREFIX + key;
-		if (this.storage) {
+		if (this.storage && !this.refused.has(fullKey)) {
 			try {
 				const stored = this.storage.loadLocalStorage(fullKey);
 				if (stored !== null && stored !== undefined) return stored;
@@ -50,8 +52,10 @@ export class LocalDeviceStore implements DeviceStore {
 		if (!this.storage) return;
 		try {
 			this.storage.saveLocalStorage(fullKey, json === undefined ? null : (JSON.parse(json) as unknown));
+			this.refused.delete(fullKey);
 		} catch {
 			// A full or refused storage keeps the value in memory for this session.
+			this.refused.add(fullKey);
 		}
 	}
 }
