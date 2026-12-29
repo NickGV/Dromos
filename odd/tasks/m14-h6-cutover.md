@@ -21,7 +21,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 | Task | Who | What | Status |
 |---|---|---|---|
 | T6.1 | Nick | See what the import would do with the real account, without writing (commands in `README.md` of `dromos-api`, "Importing from Habitica") | pending |
-| T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | in progress: pushed (L2); both secrets and one green backup (L3); deployed to production, with the separate database and the limit by address not applied yet (L4) |
+| T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | done (L2 to L5); still to be seen by Nick: that the kept passphrase opens a copy |
 | T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated without losing its data | pending |
 | T6.4 | with Nick | The rehearsal, below | pending, after T6.1 and T6.2 |
 | T6.5 | with Nick | The cutover, below | pending, after T6.3 and T6.4, and after Dromos 1.0.0 closes M13 (assumption: 2.0.0 comes after it) |
@@ -38,7 +38,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 ## The day
 
 1. **Close what is open.** Kairos: no purchase waiting for an answer, and a backup made from the application. Dromos 1.x: open it on the 4 devices, sync, and let the vault finish syncing.
-2. **Import.** Create Nick's user in production; run the import without writing; solve every problem; run it with `--write`.
+2. **Import.** Create Nick's user in production, with the commands pointed at it as the README of `dromos-api` says in "Databases"; run the import without writing; solve every problem; run it with `--write`.
 3. **Compare** as in the rehearsal. If something differs, stop here: nothing has changed for any application.
 4. **Keys.** One for each device and application, with the permissions it needs: `read`, `play` and `edit` for Dromos, Kairos and Esdras; none has `admin`.
 5. **Dromos.** `develop` into `main`, the tag `2.0.0`, BRAT on the 4 devices, and the account in the settings. The copy in the vault is turned on in one of them.
@@ -56,3 +56,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
   - The deploy went out before the other two steps, not after them as planned. Only test data is in that database, and its two keys are revoked.
   - Not applied: the Vercel CLI asks for the approval of a person, naming the effect, to disconnect `dromos-db` (it is still shared by production, preview and development) and to publish the firewall rule (300 requests a minute by address, saved as a draft).
   - `dromos-db-preview` (Neon, free plan) exists and is empty and not connected to the project.
+- **L5 (2026-12-29), `dromos-api` is ready for production.** Nick approved the two changes by name: "si dale".
+  - `dromos-db` serves production only, and `dromos-db-preview` the previews, development and the rehearsal. A key of the test database answers 200 on the preview and 401 on production.
+  - The limit by address is live: of 330 requests in 4 s, 35 were refused, and it answers again after a minute.
+  - The local `.env.local` still holds the database of production until Nick runs `vercel env pull .env.local`: my rules do not let me write that file.
