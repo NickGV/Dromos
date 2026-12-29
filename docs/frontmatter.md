@@ -32,11 +32,12 @@ title: Corredor
 
 | Field | Written by | Meaning |
 |---|---|---|
-| `name`, `title` | You | Shown on the card |
-| `level`, `total_xp`, `xp_to_next` | Dromos | Derived from the ledger |
+| `name` | You | Shown on the plaque |
+| `title` | You | Not read any more: the title you choose is kept on your server |
+| `level`, `total_xp`, `xp_to_next` | Dromos, by [the copy](#copy-in-the-vault) | The progress on your server |
 | `stats` | Dromos | `fuerza`, `vitalidad`, `inteligencia`, `sabiduria`, `espiritu`, `disciplina` |
 | `game_start` | Dromos | The day the game began. Written once, when the note has none |
-| `last_sync` | Dromos | The last sync that changed something, not the last sync that ran |
+| `last_sync` | Dromos | The last copy that changed something, not the last one that ran |
 | `updated_by` | Dromos | `dromos` |
 
 ## Skill
@@ -69,9 +70,9 @@ requirements:
 | `type` | Must be `dromos-skill`; any other note in the folder is ignored, with no message |
 | `id` | Optional; if present it must equal the file name |
 | `stat` | Required, one of the six stats |
-| `habitica_tag` | Optional; if present it must be `skill/<id>` |
+| `habitica_tag` | Optional, and used by nothing since the server; if present it must be `skill/<id>` |
 | `ranks` | Up to five, in order; they apply at levels 1, 5, 10, 15 and 20 |
-| `requirements` | All must be met, and a skill with none never unlocks. See [what each kind counts](habitica.md#what-unlocks-a-skill) |
+| `requirements` | All must be met, and a skill with none never unlocks. See [what each kind counts](server.md#what-unlocks-a-skill) |
 
 Dromos writes `unlocked`, `unlocked_on`, `level`, `xp` and `xp_to_next`. An `unlocked: true` you set by hand also counts, and it stays.
 
@@ -111,11 +112,11 @@ habits:
 | `skill` | One id or a list; a task with no `skill` trains these | None |
 | `stale_after_days` | Overrides the setting for this campaign | The setting |
 | `phases[].status` | Same values as `status` | `planning` |
-| `tasks[].habitica_id` | Written by **Send to Habitica**, or by **Link existing** with the id of a to-do you picked; a task is done when its to-do is completed | None |
+| `tasks[].habitica_id` | The id of its to-do on your server; the name is from when it was Habitica's. Written by **Send to your quests**, or by **Link existing** with the id of a to-do you picked; a task is done when its to-do is completed | None |
 | `habits[].days` | Streak days that build the habit: with a positive whole number, a habit you are building, shown over its target and "built" once reached; without one (or with anything else), a routine, shown with its streak alone (ADR-021) | None: a routine |
 | `habits[].repeat` | The weekdays its daily repeats on: a list of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` (a single one may be written as text), in any case; an unknown or empty entry is dropped | Every day: also when the list is empty or none of its entries is a weekday |
-| `habits[].checklist` | The items of its daily's checklist, as texts; blank items are dropped. Sent only when the daily is created: editing it later changes nothing in Habitica | None |
-| `habits[].habitica_id` | Written by **Send to Habitica**, and replaced by **Send again** only while it is still the id Habitica no longer has | None |
+| `habits[].checklist` | The items of its daily's checklist, as texts; blank items are dropped. Sent only when the daily is created: editing it later changes nothing in the daily | None |
+| `habits[].habitica_id` | The id of its daily. Written by **Send to your quests**, and replaced by **Send again** only while it is still the id that was deleted | None |
 
 On screen the habits are **Dailies**: each shows its days ("Mon · Wed · Fri" or "Every day") and its checklist count ("5 items"). The same fields, rules and screen apply to the `habits` of an area note (`type: archeion`, ADR-017). The key stays `habits`: notes written before ADR-021 read as before, since they all write `days`.
 
@@ -165,7 +166,7 @@ created: 2026-11-06
 | `shelf` | Esdras, with you | One shelf, written as it should read ("Teología"). Shelves that differ only in case are one shelf, named as its first book by title writes it | No shelf ("Sin estante"), listed last |
 | `status` | Esdras creates it `planning`, or `completed` for a book you already read; then Dromos | `planning` pending, `active` reading, `paused` paused, `completed` finished. `archived` has no use yet | `planning` |
 | `started`, `finished` | Dromos, when you start and finish the book | `YYYY-MM-DD` | None |
-| `habitica_id` | Dromos, when you start the book | The reading to-do in Habitica. Dromos never replaces one that is already there | None |
+| `habitica_id` | Dromos, when you start the book | The reading to-do. Dromos never replaces one that is already there | None |
 
 ### The reflection
 
@@ -209,7 +210,7 @@ The setting says when one of these happens, and it is not turned on when the fir
 | Column | Meaning |
 |---|---|
 | `date` | The day, `YYYY-MM-DD` |
-| `habitica_id` | The task |
+| `habitica_id` | The id of the task |
 | `task` | Its title then |
 | `kind` | `todo` or `daily` |
 | `skill` | One row per tagged skill; empty with no tag |

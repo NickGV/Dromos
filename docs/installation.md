@@ -17,10 +17,11 @@ Under *Settings → Community plugins → Dromos*:
 
 | Setting | What it is | Default |
 |---|---|---|
-| Habitica user ID | See [Habitica](habitica.md#connect-your-account) | empty |
-| Habitica API token | Masked, and stored only on this device | empty |
+| Server address, Server user ID, Server key | See [Your server](server.md#connect-it). The key is masked | empty |
 | Dromos folder | Vault folder that holds `Character.md` | `Dromos` |
+| Copy in the vault | Writes your progress into the notes, from [one device only](frontmatter.md#copy-in-the-vault) | off |
 | Days before a campaign counts as stalled | Days without a completed task | 14 |
+| Open Dromos on startup | Shows the tab when Obsidian opens | off |
 | Language | Interface language, English or Español | English |
 
 ## What the game needs to start
@@ -28,18 +29,17 @@ Under *Settings → Community plugins → Dromos*:
 | Needed | Without it |
 |---|---|
 | `<folder>/Character.md`, see [its format](frontmatter.md#character) | The tab names the path it expected, and the game does not start |
-| Habitica credentials | The tab asks you to connect your account |
+| Your server and its key | The tab asks you to connect your server |
 | Skill notes in `<folder>/Skills/`, see [their format](frontmatter.md#skill) | The Skills section is empty; XP still counts for the character |
 
-The game starts on the day of your first successful sync. What you completed before that day never becomes progress.
+The game starts with the first thing you do, or with your history if you [come from Habitica](habitica.md).
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `Dromos: Open` | Opens the tab |
-| `Dromos: Rebuild state from ledger` | Recomputes `Character.md` and the skill notes from the ledger, with no Habitica request. See [Rebuilding](../README.md#rebuilding) |
-| `Dromos: Repair the ledger` | Lists the ledger lines that could not be read and that only hold copies of readable rows (left by two devices writing the same note), and removes them after you confirm. Readable rows are never touched |
+| `Dromos: Show performance report` | Measures this device and shows a text to copy. See [Performance report](../README.md#performance-report) |
 
 ## Updating
 
@@ -49,8 +49,8 @@ BRAT can update at startup, or you can run its command **Plugins: Check for upda
 
 ## Removing it
 
-Remove Dromos and BRAT's entry for it from their settings. Your notes stay as they are, because they are ordinary Markdown. Habitica keeps your tasks and the `skill/<id>` tags.
+Remove Dromos and BRAT's entry for it from their settings. Your notes stay as they are, because they are ordinary Markdown. Your server keeps the tasks and the progress.
 
 ## Next step
 
-[Connect Habitica](habitica.md).
+[Connect your server](server.md).
