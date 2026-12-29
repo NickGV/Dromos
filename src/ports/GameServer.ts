@@ -1,4 +1,4 @@
-import type { NewServerTask, ServerGoldMoved, ServerLedgerRow, ServerPlayed, ServerPurchase, ServerPurse, ServerRules, ServerSkill, ServerState, ServerTask, TaskWrite } from './ServerState';
+import type { NewServerTask, ServerGoldMoved, ServerLedgerRow, ServerPlayed, ServerPurchase, ServerPurse, ServerReward, ServerRules, ServerSkill, ServerState, ServerTask, TaskWrite } from './ServerState';
 
 /** What a key can do: see everything, play (complete, score, buy), change what there is, manage the keys. */
 export const SERVER_PERMISSIONS = ['read', 'play', 'edit', 'admin'] as const;
@@ -54,4 +54,8 @@ export interface GameServer {
 	 * `not_enough_gold` or `offer_already_bought`; `not-found` is a reward that is not there any more.
 	 */
 	buy(purchase: ServerPurchase): Promise<ServerGoldMoved>;
+	/** Adds a reward to buy, once however many times it has to be sent. A `conflict` with the reason `id_taken` is one that has its id. */
+	createReward(reward: ServerReward): Promise<void>;
+	/** Deletes a reward; what was bought stays in the purse. `not-found` is one that is not there any more. */
+	deleteReward(id: string): Promise<void>;
 }

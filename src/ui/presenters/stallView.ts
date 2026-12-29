@@ -84,6 +84,8 @@ export interface WareDetailView {
 	readonly reason: string | null;
 	/** `null` when the shop cannot sell (offline, without credentials). */
 	readonly buy: ShopBuyView | null;
+	/** Deletes the reward (H3 S17); `null` for an offer, which is Esdras's, and when the shop cannot sell. */
+	readonly remove: { readonly text: string; readonly ariaLabel: string; readonly enabled: boolean } | null;
 }
 
 /** A tab of tiles and its detail panel. */
@@ -94,6 +96,8 @@ export interface WaresView {
 	readonly detail: WareDetailView | null;
 	/** The sentence said in place of the tiles and the detail when there are no wares. */
 	readonly empty: string | null;
+	/** The button that adds a reward (H3 S17); `null` in the offers, and when the shop cannot sell. */
+	readonly add: string | null;
 	/** The rows of `Shop.md` that could not be read. */
 	readonly unreadable: string | null;
 }
@@ -115,6 +119,11 @@ export interface StallView {
 	readonly purchases: PurchasesView | null;
 }
 
+/** What `busy` is while the reward with this key is deleted, which is not the same as buying it. */
+export function deletingKey(key: string): string {
+	return `delete:${key}`;
+}
+
 /**
  * The Shop as a stall of the era (M10 S6), from what the last read found (`shop`, `null` while it
  * is read) and what the user picked. The wares are the same as the list's (S1, S2): each a tile with
@@ -122,7 +131,7 @@ export interface StallView {
  * it. The tabs are those `shopView` has sections for, in order, the first one shown unless the user
  * picked another. In each tab of tiles one ware is chosen and shown in the detail panel with Buy:
  * the one the user chose there, else the first the gold reaches, else the first. `busy` is the key of
- * the ware being bought, which holds Buy on every other one.
+ * the ware being bought, which holds Buy on every other one, or the {@link deletingKey} of a reward.
  */
 export function stallView(shop: ShopSnapshot | null, busy: string | null, choice: StallChoice, t: Translator): StallView {
 	const list = shopView(shop, busy, t);
@@ -140,8 +149,9 @@ export function stallView(shop: ShopSnapshot | null, busy: string | null, choice
 		return {
 			tab,
 			tiles: tiles.map((tile) => (tile.key === chosen?.key ? { ...tile, pressed: true } : tile)),
-			detail: row ? detailView(row, prices, gold, t) : null,
+			detail: row ? { ...detailView(row, prices, gold, t), remove: tab === 'rewards' && gold !== null ? removeView(row, busy, t) : null } : null,
 			empty: tiles.length === 0 ? section.empty : null,
+			add: tab === 'rewards' && gold !== null ? t('shop.reward.new') : null,
 			unreadable,
 		};
 	};
@@ -179,7 +189,7 @@ function tileView(row: ShopItemView, prices: readonly number[], gold: number | n
 	};
 }
 
-function detailView(row: ShopItemView, prices: readonly number[], gold: number | null, t: Translator): WareDetailView {
+function detailView(row: ShopItemView, prices: readonly number[], gold: number | null, t: Translator): Omit<WareDetailView, 'remove'> {
 	const reaches = gold !== null && canAfford(gold, row.cost);
 	const price = { term: t('shop.confirm.price'), value: row.priceLabel };
 	return {
@@ -194,6 +204,10 @@ function detailView(row: ShopItemView, prices: readonly number[], gold: number |
 		reason: gold === null || reaches ? null : plural(t, 'shop.short', goldShort(gold, row.cost)),
 		buy: row.buy,
 	};
+}
+
+function removeView({ key, name }: ShopItemView, busy: string | null, t: Translator): WareDetailView['remove'] {
+	return { text: t(busy === deletingKey(key) ? 'shop.reward.deleting' : 'shop.reward.delete'), ariaLabel: t('shop.reward.delete.item', { name }), enabled: busy === null };
 }
 
 /**

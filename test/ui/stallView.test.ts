@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ShopSnapshot } from '../../src/application';
 import { createTranslator } from '../../src/i18n';
-import { NO_CHOICE, nextTab, stallView, WARE_OBJECTS, wareObject, type StallChoice } from '../../src/ui/presenters/stallView';
+import { deletingKey, NO_CHOICE, nextTab, stallView, WARE_OBJECTS, wareObject, type StallChoice } from '../../src/ui/presenters/stallView';
 import { aReward } from '../fakes/rewards';
 
 const en = createTranslator('en');
@@ -209,6 +209,7 @@ describe('stallView: the detail panel (M10 S6)', () => {
 			],
 			reason: null,
 			buy: { text: 'Buy', ariaLabel: 'Buy Coffee out for 20 gold', enabled: true, reason: null, busy: false },
+			remove: { text: 'Delete', ariaLabel: 'Delete Coffee out', enabled: true },
 		});
 	});
 
@@ -262,16 +263,49 @@ describe('stallView: the detail panel (M10 S6)', () => {
 
 describe('stallView: the empty states (M10 S6)', () => {
 	it('says in a sentence that there are no rewards, with no tiles and no detail', () => {
-		expect(stallView(ready(10, []), null, NO_CHOICE, en).rewards).toEqual({ tab: 'rewards', tiles: [], detail: null, empty: 'You have no rewards yet.', unreadable: null });
+		expect(stallView(ready(10, []), null, NO_CHOICE, en).rewards).toEqual({ tab: 'rewards', tiles: [], detail: null, empty: 'You have no rewards yet.', add: 'New reward', unreadable: null });
 	});
 
 	it('says in a sentence that Esdras has no offers, and which rows of Shop.md it could not read', () => {
 		const view = stallView({ ...ready(10, [COFFEE], []), offersUnreadable: [{ path: 'Dromos/Shop.md', line: 7, text: '| x |' }] }, null, NO_CHOICE, en);
 
-		expect(view.offers).toEqual({ tab: 'offers', tiles: [], detail: null, empty: 'Esdras has no offers right now.', unreadable: '1 row of Dromos/Shop.md could not be read (line 7).' });
+		expect(view.offers).toEqual({ tab: 'offers', tiles: [], detail: null, empty: 'Esdras has no offers right now.', add: null, unreadable: '1 row of Dromos/Shop.md could not be read (line 7).' });
 	});
 
 	it('keeps the gold for the coin plaque, named in words', () => {
 		expect(stallView(ready(2386.4), null, NO_CHOICE, en).gold).toEqual({ amount: '2386', label: 'Your gold: 2386 gold' });
+	});
+});
+
+describe('stallView: adding and deleting rewards (H3 S17)', () => {
+	it('offers a new reward and to delete the chosen one, and neither for the offers of Esdras', () => {
+		const view = stallView(ready(5), null, NO_CHOICE, en);
+
+		expect(view.rewards?.add).toBe('New reward');
+		expect(view.rewards?.detail?.remove).toEqual({ text: 'Delete', ariaLabel: 'Delete [GT] Instagram +30 min', enabled: true });
+		expect(view.offers?.add).toBeNull();
+		expect(view.offers?.detail?.remove).toBeNull();
+		expect(stallView(ready(5), null, NO_CHOICE, es).rewards?.add).toBe('Nueva recompensa');
+	});
+
+	it('offers a new reward when there are none', () => {
+		expect(stallView(ready(5, []), null, NO_CHOICE, en).rewards).toMatchObject({ add: 'New reward', empty: 'You have no rewards yet.', detail: null });
+	});
+
+	it('offers neither while the shop cannot sell', () => {
+		const view = stallView({ ...ready(5), status: { kind: 'offline' } }, null, NO_CHOICE, en);
+
+		expect(view.rewards?.add).toBeNull();
+		expect(view.rewards?.detail?.remove).toBeNull();
+	});
+
+	it('holds Delete while something is bought or deleted, and Buy while a reward is deleted', () => {
+		const chosen = choose('rewards', { rewards: 'reward:r-coffee' });
+		const buying = stallView(ready(100), 'reward:r-coffee', chosen, en).rewards?.detail;
+		const deleting = stallView(ready(100), deletingKey('reward:r-coffee'), chosen, en).rewards?.detail;
+
+		expect(buying?.remove).toMatchObject({ text: 'Delete', enabled: false });
+		expect(deleting?.remove).toMatchObject({ text: 'Deleting…', enabled: false });
+		expect(deleting?.buy).toMatchObject({ text: 'Buy', enabled: false, busy: false });
 	});
 });

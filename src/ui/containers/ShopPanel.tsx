@@ -1,15 +1,17 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { BuyWare, LoadSceneArt, LoadShop, PurchaseOutcome, ShopSnapshot, Ware } from '../../application';
+import type { BuyWare, EditRewards, LoadSceneArt, LoadShop, PurchaseOutcome, RewardOutcome, ShopSnapshot, Ware } from '../../application';
 import type { Language } from '../../i18n';
-import { useT } from '../i18n';
+import { I18nProvider, useT } from '../i18n';
 import { ShopConfirm } from '../organisms/ShopConfirm';
 import { ShopScreen } from '../organisms/ShopScreen';
 import type { DayPeriod } from '../presenters/dayPeriod';
 import { scenePaintingView } from '../presenters/sceneArtView';
-import { offerKey, purchaseConfirmView, purchaseMessage, rewardKey } from '../presenters/shopView';
-import { NO_CHOICE, stallView, type ShopTab, type StallChoice, type WareTab } from '../presenters/stallView';
+import { rewardDeleteView, rewardMessage } from '../presenters/rewardView';
+import { offerKey, purchaseConfirmView, purchaseMessage, rewardKey, type PurchaseConfirmView } from '../presenters/shopView';
+import { deletingKey, NO_CHOICE, stallView, type ShopTab, type StallChoice, type WareTab } from '../presenters/stallView';
 import type { CardModal } from './LibraryPanel';
-import { askToConfirm, buyAfterConfirming, shopAfter, type OpenCard } from './shopActions';
+import { RewardCardForm } from './RewardCardForm';
+import { afterConfirming, askToConfirm, rewardsAfter, shopAfter, type OpenCard } from './shopActions';
 
 /** What the Shop needs from the application layer; built in `src/composition`. */
 export interface ShopDeps {
@@ -17,9 +19,13 @@ export interface ShopDeps {
 	readonly loadShop: Pick<LoadShop, 'execute'>;
 	/** Buys a reward or one of Esdras's offers; never rejects. Called only after the purchase is confirmed. */
 	readonly buyWare: Pick<BuyWare, 'execute'>;
-	/** Opens the confirmation in a card over the workspace. */
+	/** Adds and deletes the user's rewards (H3 S17); never rejects. Deleting is called only after it is confirmed. */
+	readonly editRewards: Pick<EditRewards, 'add' | 'remove'>;
+	/** A new random id, for a new reward. */
+	readonly newId: () => string;
+	/** Opens a card over the workspace: the confirmations and the new reward. */
 	readonly openCard: OpenCard;
-	/** Shows a brief toast: what a purchase did. */
+	/** Shows a brief toast: what a purchase did, or what came of a reward. */
 	readonly notify: (message: string) => void;
 	/** The user's paintings, the stall's among them, from the vault (shop-art S1); never throws. */
 	readonly sceneArt: Pick<LoadSceneArt, 'execute'>;
@@ -43,7 +49,8 @@ export interface ShopPanelProps {
  * reward's or an offer's, opens the confirmation; only its primary choice buys, and one purchase
  * runs at a time. When the card closes, the focus goes back to Buy. The outcome is a toast; the shop
  * shows at once what it changed, and is then read again. Leaving the screen closes an open
- * confirmation, which buys nothing. As the screen opens it shows what this device remembers. The stall's paintings are read with the shop (shop-art S1).
+ * confirmation, which buys nothing. A new reward is written in a card, and deleting one asks first (H3 S17).
+ * As the screen opens it shows what this device remembers. The stall's paintings are read with the shop (shop-art S1).
  * Memoized (perf S5): its props are the deps, the language, the sync counter and the period, so the home's
  * 30 s tick leaves the stall alone.
  */
@@ -100,6 +107,14 @@ export const ShopPanel = memo(function ShopPanel({ deps, language, syncKey, peri
 		void reload();
 	};
 
+	/** Asks in a card, and gives the focus back to `trigger`, the button that opened it. */
+	const confirmed = async (view: PurchaseConfirmView, trigger: HTMLElement | null): Promise<boolean> => {
+		const yes = await askToConfirm(deps.openCard, { label: view.label, lang: language, className: 'dromos-confirm-modal' }, (answer) => <ShopConfirm view={view} answer={answer} />, (opened) => (card.current = opened));
+		card.current = null;
+		if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+		return yes;
+	};
+
 	const buy = (key: string): void => {
 		const gold = shop?.gold ?? null;
 		const reward = shop?.rewards?.find((candidate) => rewardKey(candidate.id) === key);
@@ -107,16 +122,10 @@ export const ShopPanel = memo(function ShopPanel({ deps, language, syncKey, peri
 		const ware: Ware | null = reward ? { kind: 'reward', reward } : offer ? { kind: 'offer', offer } : null;
 		if (acting.current || gold === null || ware === null) return;
 		acting.current = true;
-		const trigger = buttonFor(body.current, key);
+		const trigger = buttonFor(body.current, 'shopKey', key);
 		const confirm = purchaseConfirmView(ware.kind === 'reward' ? ware.reward : { name: ware.offer.offer, price: ware.offer.price }, gold, t);
-		void buyAfterConfirming(
-			async () => {
-				const yes = await askToConfirm(deps.openCard, { label: confirm.label, lang: language, className: 'dromos-confirm-modal' }, (answer) => <ShopConfirm view={confirm} answer={answer} />, (opened) => (card.current = opened));
-				card.current = null;
-				// The card is closed: the focus goes back to the button that opened it.
-				if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-				return yes;
-			},
+		void afterConfirming(
+			() => confirmed(confirm, trigger),
 			() => {
 				if (mounted.current) setBusy(key);
 				return deps.buyWare.execute(ware, gold);
@@ -128,19 +137,75 @@ export const ShopPanel = memo(function ShopPanel({ deps, language, syncKey, peri
 		});
 	};
 
+	const settleReward = (outcome: RewardOutcome): void => {
+		deps.notify(rewardMessage(outcome, t));
+		if (!mounted.current) return;
+		setShop((current) => current && rewardsAfter(current, outcome));
+		// The new one is shown at once in the detail panel.
+		if (outcome.kind === 'added') setChoice((current) => ({ ...current, chosen: { ...current.chosen, rewards: rewardKey(outcome.reward.id) } }));
+		void reload();
+	};
+
+	const addReward = (): void => {
+		if (acting.current) return;
+		acting.current = true;
+		const opened = deps.openCard({
+			label: t('shop.reward.new'),
+			lang: language,
+			className: 'dromos-confirm-modal',
+			content: (
+				<I18nProvider t={t}>
+					<RewardCardForm
+						rewards={deps.editRewards}
+						newId={deps.newId()}
+						onDone={(outcome) => {
+							settleReward(outcome);
+							// Closed already, another card may be open.
+							if (card.current === opened) opened.close();
+						}}
+					/>
+				</I18nProvider>
+			),
+			onClose: () => {
+				card.current = null;
+				acting.current = false;
+				newRewardButton(body.current)?.focus({ preventScroll: true });
+			},
+		});
+		card.current = opened;
+	};
+
+	const deleteReward = (key: string): void => {
+		const reward = shop?.rewards?.find((candidate) => rewardKey(candidate.id) === key);
+		if (acting.current || reward === undefined) return;
+		acting.current = true;
+		void afterConfirming(
+			() => confirmed(rewardDeleteView(reward, t), buttonFor(body.current, 'rewardDelete', key)),
+			() => {
+				if (mounted.current) setBusy(deletingKey(key));
+				return deps.editRewards.remove(reward);
+			},
+		).then((outcome) => {
+			acting.current = false;
+			if (mounted.current) setBusy(null);
+			if (outcome === null) return;
+			settleReward(outcome);
+			// The button that had the focus is now the one of another reward.
+			if (outcome.kind === 'deleted') afterDrawing(body.current, () => newRewardButton(body.current)?.focus({ preventScroll: true }));
+		});
+	};
+
 	const pickTab = (tab: ShopTab): void => setChoice((current) => ({ ...current, tab }));
 
 	const choose = (tab: WareTab, key: string): void => {
 		setChoice((current) => ({ ...current, chosen: { ...current.chosen, [tab]: key } }));
-		// Drawn under the tiles on a phone, the panel comes into view once React has drawn the ware in it:
-		// a click's update is committed before the next task.
-		const view = body.current?.ownerDocument.defaultView;
-		view?.setTimeout(() => showDetail(body.current, tab), 0);
+		// Drawn under the tiles on a phone, the panel comes into view once the ware is in it.
+		afterDrawing(body.current, () => showDetail(body.current, tab));
 	};
 
 	return (
 		<div className="dromos-shop-frame" ref={body}>
-			<ShopScreen view={stallView(shop, busy, choice, t)} period={period} painting={stallPainting} onBuy={buy} onTab={pickTab} onChoose={choose} idPrefix={idPrefix} />
+			<ShopScreen view={stallView(shop, busy, choice, t)} period={period} painting={stallPainting} onBuy={buy} onTab={pickTab} onChoose={choose} onAdd={addReward} onDelete={deleteReward} idPrefix={idPrefix} />
 		</div>
 	);
 });
@@ -158,7 +223,16 @@ function showDetail(root: HTMLElement | null, tab: WareTab): void {
 	detail.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
 }
 
-/** The buy button of the item `key` inside `root`, to give it the focus back. */
-function buttonFor(root: HTMLElement | null, key: string): HTMLElement | null {
-	return Array.from(root?.querySelectorAll<HTMLElement>('[data-shop-key]') ?? []).find((element) => element.dataset.shopKey === key) ?? null;
+/** Runs `act` once React has drawn the last update: the one of a click is committed before the next task. */
+function afterDrawing(root: HTMLElement | null, act: () => void): void {
+	root?.ownerDocument.defaultView?.setTimeout(act, 0);
+}
+
+/** The button of the item `key` inside `root`, Buy or Delete, to give it the focus back. */
+function buttonFor(root: HTMLElement | null, what: 'shopKey' | 'rewardDelete', key: string): HTMLElement | null {
+	return Array.from(root?.querySelectorAll<HTMLElement>('button') ?? []).find((element) => element.dataset[what] === key) ?? null;
+}
+
+function newRewardButton(root: HTMLElement | null): HTMLElement | null {
+	return root?.querySelector<HTMLElement>('[data-reward-add]') ?? null;
 }

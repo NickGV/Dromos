@@ -21,11 +21,11 @@ const COFFEE = aReward('r-coffee', 'Coffee out', 20, { notes: 'At the corner caf
 const BOOK = aReward('r-book', 'A new book', 175);
 const READY: ShopSnapshot = { status: { kind: 'ready' }, gold: 124.62, rewards: [COFFEE, BOOK], purchases: [], offers: [], offersUnreadable: [] };
 
-const screen = (shop: ShopSnapshot | null, busy: string | null = null, t = en, choice: StallChoice = NO_CHOICE) => renderToStaticMarkup(<ShopScreen view={stallView(shop, busy, choice, t)} onBuy={noop} onTab={noop} onChoose={noop} />);
+const screen = (shop: ShopSnapshot | null, busy: string | null = null, t = en, choice: StallChoice = NO_CHOICE) => renderToStaticMarkup(<ShopScreen view={stallView(shop, busy, choice, t)} onBuy={noop} onTab={noop} onChoose={noop} onAdd={noop} onDelete={noop} />);
 
 /** The screen's tree, its components not called, so a test reaches its buttons' handlers. */
-const treeOf = (shop: ShopSnapshot, handlers: Partial<Pick<ShopScreenProps, 'onBuy' | 'onTab' | 'onChoose'>> = {}, choice: StallChoice = NO_CHOICE) =>
-	elementsOf(ShopScreen({ view: stallView(shop, null, choice, en), onBuy: noop, onTab: noop, onChoose: noop, ...handlers }));
+const treeOf = (shop: ShopSnapshot, handlers: Partial<Pick<ShopScreenProps, 'onBuy' | 'onTab' | 'onChoose' | 'onAdd' | 'onDelete'>> = {}, choice: StallChoice = NO_CHOICE) =>
+	elementsOf(ShopScreen({ view: stallView(shop, null, choice, en), onBuy: noop, onTab: noop, onChoose: noop, onAdd: noop, onDelete: noop, ...handlers }));
 
 /** Every `<button>` as its opening tag and its text. */
 const buttons = (html: string): { tag: string; text: string }[] => [...html.matchAll(/(<button[^>]*>)(.*?)<\/button>/g)].map((match) => ({ tag: match[1] ?? '', text: (match[2] ?? '').replace(/<[^>]+>/g, '') }));
@@ -52,7 +52,7 @@ describe('ShopScreen: the stall (M10 S1, S4, S6)', () => {
 	});
 
 	it('draws the stall for the time of day as a picture screen readers skip, and still and faded offline', () => {
-		const html = renderToStaticMarkup(<ShopScreen view={stallView(READY, null, NO_CHOICE, en)} period="dusk" onBuy={noop} onTab={noop} onChoose={noop} />);
+		const html = renderToStaticMarkup(<ShopScreen view={stallView(READY, null, NO_CHOICE, en)} period="dusk" onBuy={noop} onTab={noop} onChoose={noop} onAdd={noop} onDelete={noop} />);
 
 		expect(html).toMatch(
 			/<div class="dromos-library-scene is-shop dromos-stall" data-scene="shop" data-period="dusk"><div class="dromos-scene-layer is-background" data-layer="background" aria-hidden="true"><\/div><div class="dromos-scene-layer is-drawing" data-layer="drawing" aria-hidden="true"><svg class="dromos-stall-art[^"]*"[^>]*aria-hidden="true"/,
@@ -278,7 +278,7 @@ describe('ShopConfirm (M10 S1)', () => {
 
 describe('ShopScreen: paintings from the vault (shop-art S1-S4)', () => {
 	const shopArt = (painting: ScenePainting) => sceneArtView({ ...NO_SCENE_ART, shop: painting }).shop;
-	const stall = (painting: ShopScreenProps['painting']) => renderToStaticMarkup(<ShopScreen view={stallView(READY, null, NO_CHOICE, en)} onBuy={noop} onTab={noop} onChoose={noop} painting={painting} />);
+	const stall = (painting: ShopScreenProps['painting']) => renderToStaticMarkup(<ShopScreen view={stallView(READY, null, NO_CHOICE, en)} onBuy={noop} onTab={noop} onChoose={noop} onAdd={noop} onDelete={noop} painting={painting} />);
 	const painted = stall(shopArt({ light: 'app://v/shop-light.webp', dark: 'app://v/shop-dark.webp', lightVideo: null, darkVideo: 'app://v/shop-dark.webm' }));
 	const layers = (html: string): string[] => [...html.slice(html.indexOf('data-scene="shop"')).matchAll(/data-layer="(\w+)"/g)].slice(0, 3).map((match) => match[1] ?? '');
 
@@ -329,5 +329,31 @@ describe('HomeScreen: the Shop screen (M10 S4)', () => {
 
 	it('keeps the shop off the other screens', () => {
 		for (const screen of ['home', 'campaigns', 'skills', 'library', 'chronicle'] as const) expect(renderToStaticMarkup(<HomeScreen deps={homeDeps()} initialScreen={screen} />)).not.toContain('dromos-shop');
+	});
+});
+
+describe('ShopScreen: adding and deleting rewards (H3 S17)', () => {
+	it('puts a new reward after the tiles, and Delete under Buy, named by its reward', () => {
+		const html = shownPanels(screen(READY));
+
+		expect(html).toMatch(/A new book.*<li><button type="button" class="dromos-ware-new" data-reward-add="true">New reward<\/button><\/li><\/ul>/);
+		expect(html).toMatch(/>Buy<\/button><button type="button" class="dromos-btn is-small dromos-ware-delete" data-reward-delete="reward:r-coffee" aria-label="Delete Coffee out">Delete<\/button>/);
+	});
+
+	it('puts it under the sentence that says there are none', () => {
+		expect(shownPanels(screen({ ...READY, rewards: [] }))).toMatch(/You have no rewards yet\.<\/p><button type="button" class="dromos-ware-new" data-reward-add="true">New reward<\/button>/);
+	});
+
+	it('hands back the clicks, and none while something is under way', () => {
+		const calls: string[] = [];
+		const handlers = { onAdd: () => calls.push('add'), onDelete: (key: string) => calls.push(`delete ${key}`), onBuy: () => calls.push('buy') };
+		const click = (tree: ReturnType<typeof treeOf>, name: string) => (tree.find((element) => element.props[name] !== undefined)?.props.onClick as (() => void) | undefined)?.();
+		const tree = treeOf(READY, handlers);
+		click(tree, 'data-reward-add');
+		click(tree, 'data-reward-delete');
+		const busy = elementsOf(ShopScreen({ view: stallView(READY, 'reward:r-coffee', NO_CHOICE, en), onTab: noop, onChoose: noop, ...handlers }));
+		click(busy, 'data-reward-delete');
+
+		expect(calls).toEqual(['add', 'delete reward:r-coffee']);
 	});
 });

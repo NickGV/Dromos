@@ -8,10 +8,10 @@ export interface ShopConfirmProps {
 }
 
 /**
- * The confirmation of a purchase (M10 S1), drawn in a card over the workspace: it names the item,
+ * The confirmation of a purchase (M10 S1), or of deleting a reward (H3 S17), drawn in a card over the workspace: it names the item,
  * its price and the gold left after it. Cancel takes the focus as it is drawn, so a second Enter on
- * the Shop's Buy never confirms; Buy is the next Tab (L8). Cancel, Escape and the card's close button
- * buy nothing.
+ * the button that opened it never confirms; the primary choice is the next Tab (L8). Cancel, Escape and the card's close button
+ * do nothing.
  */
 export function ShopConfirm({ view, answer }: ShopConfirmProps) {
 	return (
@@ -25,6 +25,7 @@ export function ShopConfirm({ view, answer }: ShopConfirmProps) {
 					</div>
 				))}
 			</dl>
+			{view.note ? <p className="dromos-shop-confirm-note">{view.note}</p> : null}
 			<div className="dromos-shop-confirm-actions">
 				<button type="button" className="dromos-btn" ref={focusOnDraw} onClick={() => answer(false)}>
 					{view.cancel}

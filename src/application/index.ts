@@ -23,6 +23,7 @@ export * from './LoadTitles';
 export * from './LoadWeekReport';
 export * from './MarkResourceFinished';
 export * from './RequestBriefing';
+export * from './EditRewards';
 export * from './EditTask';
 export * from './taskDraft';
 export * from './TaskOutbox';

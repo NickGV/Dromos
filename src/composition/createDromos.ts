@@ -27,7 +27,7 @@ import {
 	VaultSkillRepository,
 	VaultTitleRepository,
 } from '../adapters/vault';
-import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyWare, CampaignState, CheckServer, ChooseTitle, CopyGame, EditTask, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PlayTask, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, SendTask, ServedGame, StartReading, SyncCampaigns, SyncGame, SyncQuests, TaskOutbox, ToldLevels } from '../application';
+import { attributeSlowFrames, formatPerformanceReport, frameStats, PerfLog, timedMarkdownRender, timedMethod, BuyWare, CampaignState, CheckServer, ChooseTitle, CopyGame, EditRewards, EditTask, FinishReading, GameState, LinkExistingTask, LinkHabitToArea, LinkHabitToCampaign, LinkTaskToCampaign, LoadAvatar, LoadHome, LoadLibrary, LoadSceneArt, LoadShop, LoadTitles, LoadWeekReport, MarkResourceFinished, PlayTask, QuestState, ReadReflection, ReadTakeaway, RequestBriefing, SendTask, ServedGame, StartReading, SyncCampaigns, SyncGame, SyncQuests, TaskOutbox, ToldLevels } from '../application';
 import type { Settings } from '../ports';
 import { VIEW_TYPE_DROMOS, type ViewLifecycle } from '../ui/DromosView';
 import type { HomeScreenDeps } from '../ui/containers/HomeScreen';
@@ -286,6 +286,8 @@ export async function createDromos(plugin: Plugin): Promise<Dromos> {
 			shop: {
 				loadShop: timedMethod(new LoadShop({ game, offers, clock, isConfigured: isServerConfigured }), 'execute', 'loadShop', perfLog, now),
 				buyWare: new BuyWare({ server, game, clock }),
+				editRewards: new EditRewards({ server, game }),
+				newId,
 				openCard: createOpenCardModal(plugin.app),
 				notify: showNotice,
 				sceneArt,

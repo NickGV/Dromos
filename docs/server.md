@@ -52,7 +52,7 @@ A skill unlocks when all its requirements are met, and an unlock is permanent.
 
 Everything in the list works: what you do shows at once, waits on this device, and is sent in order when the server answers. Each change counts once, even when an answer is lost on the way. The sync line says how many wait. What the server refuses is dropped, and a line says which quest and why.
 
-- The **Shop** needs a connection, and so does sending a task from a note.
+- Buying, and adding or deleting a reward, need a connection, and so does sending a task from a note.
 - The changes wait on the device that made them. Open Dromos there again so they are sent.
 
 ## Campaign tasks
@@ -89,6 +89,12 @@ The **Shop** shows your gold, your rewards and what Esdras offers. **Buy** asks 
 
 If the server did not answer a purchase, look at your last purchases before buying again.
 
+### Your rewards
+
+You decide what your gold buys. **New reward**, after your rewards, asks for a name, a price in whole gold and, if you want, notes. **Delete**, under the chosen reward, asks first; what you already bought stays in your purchases. A reward cannot be changed: to give it another price or name, delete it and add it again.
+
+Both need a connection, and a key that can edit. If the server did not answer, try again: nothing is added twice.
+
 ### Esdras's offers
 
 Esdras can offer you things in `<folder>/Shop.md` (`type: dromos-shop`), a table he writes and Dromos only reads:
@@ -120,6 +126,7 @@ Only when the tab opens, when you select **Sync**, when you open the Shop, when 
 | **Link existing**, **Finish** | None: only the note is written |
 | Opening the Shop | `GET /v1/state` and `GET /v1/purse` |
 | **Buy**, once confirmed | `POST /v1/purchases` |
+| Adding or deleting a reward | `POST /v1/rewards`, `DELETE /v1/rewards/<id>` |
 | Choosing a title | `PUT /v1/title` |
 | **Check** in the settings | `GET /v1/me` |
 

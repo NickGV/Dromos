@@ -1,5 +1,5 @@
 import { lastPurchases, openOffers, type Offer, type PurseEntry, type Reward } from '../domain';
-import type { Clock, OfferLoadResult, OfferRepository, RememberedGame, ServerPurse, ServerState, UnreadableNoteRow } from '../ports';
+import type { Clock, OfferLoadResult, OfferRepository, RememberedGame, ServerPurse, ServerReward, ServerState, UnreadableNoteRow } from '../ports';
 import type { ServedGame } from './ServedGame';
 import { statusForFailure, type FailedStatus } from './statusForFailure';
 
@@ -69,7 +69,7 @@ export class LoadShop {
 		return {
 			status,
 			gold: state && state.gold,
-			rewards: state && state.rewards.map(({ id, name, notes, price }) => ({ id, name, notes: notes === '' ? null : notes, price })),
+			rewards: state && state.rewards.map(rewardOf),
 			offers: openOffers(offers, new Set(purse?.offersBought), this.deps.clock.today()),
 			offersUnreadable: unreadable,
 			purchases: purse && lastPurchases(purchasesOf(purse), SHOP_PURCHASES),
@@ -83,6 +83,11 @@ export class LoadShop {
 			return { offers: [], unreadable: [] };
 		}
 	}
+}
+
+/** A reward of the server as the Shop shows it. */
+export function rewardOf({ id, name, notes, price }: ServerReward): Reward {
+	return { id, name, notes: notes === '' ? null : notes, price };
 }
 
 function purchasesOf(purse: ServerPurse): PurseEntry[] {
