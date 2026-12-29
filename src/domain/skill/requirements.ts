@@ -38,8 +38,8 @@ export function requirementProgress(requirement: Requirement, evidence: UnlockEv
 }
 
 /**
- * Every requirement must be met (S7). A skill without requirements is never met
- * here: it unlocks only when someone sets `unlocked` by hand.
+ * Every requirement must be met (S7). A skill without requirements never unlocks;
+ * one the user decides asks for a manual confirmation.
  */
 export function evaluateUnlock(requirements: readonly Requirement[], evidence: UnlockEvidence): UnlockCheck {
 	const items = requirements.map((requirement) => requirementProgress(requirement, evidence));

@@ -1,5 +1,5 @@
-import { STAT_IDS, type Difficulty } from '../../domain';
-import type { ServerCharacter, ServerCurve, ServerDaily, ServerHabit, ServerLedgerRow, ServerPurse, ServerPurseEntry, ServerReward, ServerRules, ServerSkill, ServerState, ServerTask, ServerTodo } from '../../ports';
+import { STAT_IDS, type CurveConfig, type Difficulty } from '../../domain';
+import type { ServerCharacter, ServerDaily, ServerHabit, ServerLedgerRow, ServerPurse, ServerPurseEntry, ServerReward, ServerRules, ServerSkill, ServerState, ServerTask, ServerTodo } from '../../ports';
 import { dayFrom, flagFrom, listFrom, nullable, numberFrom, oneOf, recordFrom, recordOf, textFrom, wholeFrom } from './answers';
 
 const DIFFICULTIES = ['trivial', 'easy', 'medium', 'hard'] as const satisfies readonly Difficulty[];
@@ -170,6 +170,6 @@ function rulesFrom(json: unknown): ServerRules {
 	};
 }
 
-function curveFrom(json: unknown): ServerCurve {
+function curveFrom(json: unknown): CurveConfig {
 	return recordOf(['base', 'exponent'], numberFrom)(json);
 }

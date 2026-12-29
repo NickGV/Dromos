@@ -1,6 +1,6 @@
 import { ServedGame } from '../../src/application';
 import { DEFAULT_RULES } from '../../src/domain';
-import type { ServerDaily, ServerSkill, ServerState, ServerTodo } from '../../src/ports';
+import type { ServerCharacter, ServerDaily, ServerLedgerRow, ServerSkill, ServerState, ServerTodo } from '../../src/ports';
 import { FakeGameServer } from './FakeGameServer';
 import { FixedClock } from './FixedClock';
 import { InMemoryGameMemory } from './InMemoryGameMemory';
@@ -30,22 +30,36 @@ export function aServerSkill(id: string, overrides: Partial<ServerSkill> = {}): 
 	return { id, stat: 'sabiduria', unlockedOn: null, xp: 0, level: 0, xpIntoLevel: 0, xpToNext: null, rankIndex: null, todosDone: 0, ...overrides };
 }
 
+/** An unlocked skill at level 1; override any field. */
+export function anUnlockedSkill(id: string, overrides: Partial<ServerSkill> = {}): ServerSkill {
+	return aServerSkill(id, { unlockedOn: '2026-11-01', level: 1, xpToNext: 100, rankIndex: 0, ...overrides });
+}
+
+/** A character that has not done anything; override any field. */
+export function aServerCharacter(overrides: Partial<ServerCharacter> = {}): ServerCharacter {
+	return { xp: 0, level: 1, xpIntoLevel: 0, xpToNext: 100, title: null, stats: { fuerza: 0, vitalidad: 0, inteligencia: 0, sabiduria: 0, espiritu: 0, disciplina: 0 }, startedOn: null, completions: 0, ...overrides };
+}
+
+/** A to-do of 10 XP done today; override any field. */
+export function aServerRow(title: string, overrides: Partial<ServerLedgerRow> = {}): ServerLedgerRow {
+	return { day: TODAY, taskId: title, title, kind: 'todo', skill: null, xp: 10, source: 'complete', n: 1, imported: false, ...overrides };
+}
+
 /** A game that has just begun; override any field. */
 export function aServerState(overrides: Partial<ServerState> = {}): ServerState {
-	const { xp, characterCurve, skillCurve, rankLevels, goldPerLevel } = DEFAULT_RULES;
-	const gold = { todo: { trivial: 1, easy: 2, medium: 3, hard: 5 }, daily: { trivial: 1, easy: 1, medium: 2, hard: 3 }, streakBonus: 5, habit: { up: 1, down: 5 } };
+	const { stages: _stages, ...rules } = DEFAULT_RULES;
 	return {
 		version: 1,
 		today: TODAY,
 		timeZone: 'America/Bogota',
-		character: { xp: 0, level: 1, xpIntoLevel: 0, xpToNext: 100, title: null, stats: { fuerza: 0, vitalidad: 0, inteligencia: 0, sabiduria: 0, espiritu: 0, disciplina: 0 }, startedOn: null, completions: 0 },
+		character: aServerCharacter(),
 		gold: 0,
 		tasks: [],
 		habits: [],
 		tags: [],
 		skills: [],
 		rewards: [],
-		rules: { xp, characterCurve, skillCurve, rankLevels, goldPerLevel, gold },
+		rules,
 		...overrides,
 	};
 }

@@ -92,20 +92,6 @@ export function parseLedgerNote(text: string): ParsedLedger {
 	return { rows, unreadable };
 }
 
-/**
- * `text` without the table lines that do not parse as a row, whose text is in `confirmed` and that `allowed`
- * still lets go, and how many went. A line is matched by its text, never its number, so a note edited since
- * the lines were listed loses nothing else.
- */
-export function withoutUnreadableLines(text: string, confirmed: ReadonlySet<string>, allowed: (unreadable: readonly UnreadableLedgerLine[], rows: readonly LedgerRow[]) => ReadonlySet<string>): { readonly text: string; readonly removed: number } {
-	const lines = text.split('\n');
-	const parsed = parseLedgerNote(text);
-	const allowedTexts = allowed(parsed.unreadable, parsed.rows);
-	const drop = new Set(parsed.unreadable.filter((line) => confirmed.has(line.text) && allowedTexts.has(line.text)).map((line) => line.line - 1));
-	if (drop.size === 0) return { text, removed: 0 };
-	return { text: lines.filter((_, index) => !drop.has(index)).join('\n'), removed: drop.size };
-}
-
 /** One table line for a row; a pipe in the title is escaped and a title stays on one line. */
 export function formatLedgerRow(row: LedgerRow): string {
 	const task = tableCell(row.task);

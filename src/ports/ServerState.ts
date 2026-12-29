@@ -1,4 +1,4 @@
-import type { Difficulty, LedgerSource, StatId, XpKind, XpTable } from '../domain';
+import type { Difficulty, GameRules, LedgerSource, StatId, XpKind } from '../domain';
 
 /** The shapes of the game as the server answers it (M14): the same names as its contract. Days are `YYYY-MM-DD`. */
 
@@ -86,24 +86,8 @@ export interface ServerReward {
 	readonly price: number;
 }
 
-export interface ServerCurve {
-	readonly base: number;
-	readonly exponent: number;
-}
-
-export interface ServerRules {
-	readonly xp: XpTable;
-	readonly characterCurve: ServerCurve;
-	readonly skillCurve: ServerCurve;
-	readonly rankLevels: readonly number[];
-	readonly goldPerLevel: number;
-	readonly gold: {
-		readonly todo: Readonly<Record<Difficulty, number>>;
-		readonly daily: Readonly<Record<Difficulty, number>>;
-		readonly streakBonus: number;
-		readonly habit: { readonly up: number; readonly down: number };
-	};
-}
+/** The rules that play: those of `Rules.md`, without the stages of the figure, which the server does not use. */
+export type ServerRules = Omit<GameRules, 'stages'>;
 
 /** Everything a screen needs, in one answer. */
 export interface ServerState {

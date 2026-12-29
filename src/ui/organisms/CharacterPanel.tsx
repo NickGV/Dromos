@@ -11,6 +11,8 @@ import { CharacterCard } from './CharacterCard';
 export type CharacterPanelState =
 	| { readonly kind: 'loading' }
 	| { readonly kind: 'unreadable' }
+	/** This device has never heard of the game. */
+	| { readonly kind: 'no-game' }
 	| { readonly kind: 'missing'; readonly path: string }
 	| { readonly kind: 'found'; readonly view: CharacterCardView };
 
@@ -64,8 +66,8 @@ export function CharacterPanel({ state, ceremony = null, visit = null, skills = 
 						{t('character.missing.after')}
 					</p>
 				</>
-			) : state.kind === 'unreadable' ? (
-				<p className="dromos-empty">{t('character.unreadable')}</p>
+			) : state.kind === 'unreadable' || state.kind === 'no-game' ? (
+				<p className="dromos-empty">{t(state.kind === 'unreadable' ? 'character.unreadable' : 'character.noGame')}</p>
 			) : (
 				// Busy is the text alone: a busy section would hold back the sync line's live region.
 				<p className="dromos-empty" aria-busy="true">

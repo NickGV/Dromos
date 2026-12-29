@@ -7,4 +7,3 @@ export * from './planRows';
 export * from './recentRows';
 export * from './weeklyHistory';
 export * from './deviceName';
-export * from './repairPlan';

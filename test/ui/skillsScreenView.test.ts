@@ -36,7 +36,7 @@ function locked(id: string, name: string, done: number): SkillEntry {
 }
 
 function snapshot(skills: readonly SkillEntry[]): GameSnapshot {
-	return { status: { kind: 'synced' }, lastSyncedAt: new Date('2026-11-03T12:00:00Z'), character: { level: 1, totalXp: 0, xpIntoLevel: 0, xpToNext: 100 }, skills, events: [], invalidSkills: [], unreadable: [], invalidRules: null };
+	return { status: { kind: 'synced' }, lastSyncedAt: new Date('2026-11-03T12:00:00Z'), version: 1, character: { level: 1, totalXp: 0, xpIntoLevel: 0, xpToNext: 100 }, skills, events: [], invalidSkills: [], invalidRules: null };
 }
 
 const entry = (date: string, task: string, xp: number, source: RecentEntry['source'] = 'complete'): RecentEntry => ({ date, task, xp, source });

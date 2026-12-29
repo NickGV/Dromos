@@ -3,28 +3,27 @@ import {
 	countedEvidence,
 	daysSince,
 	DEFAULT_RULES,
-	foldLedger,
 	LATER_STAGE_IDS,
 	LevelCurve,
-	skillStanding,
 	stageFor,
 	stageProgress,
-	type Character,
 	type LaterStageId,
 	type MeasuredSkill,
 	type StageEvidence,
 	type StageId,
 	type StageRequirementProgress,
 } from '../domain';
-import type { BookRepository, CampaignRepository, Clock, GameStateRepository, LedgerRepository, RulesRepository, SkillRepository } from '../ports';
+import type { BookRepository, CampaignRepository, Clock, RulesRepository, ServerCharacter, SkillRepository } from '../ports';
+import type { ServedGame } from './ServedGame';
 
 export interface LoadAvatarDeps {
-	readonly characters: Pick<GameStateRepository, 'loadCharacter'>;
+	readonly game: Pick<ServedGame, 'last'>;
+	/** The skills there are; what was earned of each is in the game. */
 	readonly skills: Pick<SkillRepository, 'list'>;
-	readonly ledger: Pick<LedgerRepository, 'readAll'>;
 	/** The finished campaigns, the same ones a skill's `campaigns` requirement counts. */
 	readonly campaigns: Pick<CampaignRepository, 'listCompleted'>;
 	readonly books: Pick<BookRepository, 'list'>;
+	/** What each stage asks; the rest of the rules are the ones the game plays by. */
 	readonly rules: RulesRepository;
 	readonly clock: Pick<Clock, 'today'>;
 }
@@ -53,14 +52,14 @@ export interface StageStanding {
 	readonly steps: readonly StageStep[];
 	/** The character's total XP, which the level's bar measures. */
 	readonly totalXp: number;
-	/** `game_start` as `YYYY-MM-DD`, or `null` before the first game sync. */
+	/** The day the game started, as `YYYY-MM-DD`; `null` before anything was done. */
 	readonly gameStart: string | null;
 }
 
-/** The figure and the stage card from one read of the vault, so they never disagree. */
+/** The figure and the stage card from one read, so they never disagree. */
 export interface AvatarReading {
 	readonly avatar: AvatarStanding;
-	/** `null` without a readable `Character.md`: there is no character to show the road of. */
+	/** `null` while this device has not heard of the game: there is no character to show the road of. */
 	readonly stages: StageStanding | null;
 }
 
@@ -69,10 +68,9 @@ const MAX_LEVELS_COUNTED = 10_000;
 
 /**
  * The character's stage and earned skills (M11 S1), for the plaque's portrait and the road's walker
- * on every screen. It reads the vault only, never Habitica: the level and `game_start` of
- * `Character.md`, the skills the last sync earned with their XP from the ledger (as a rebuild counts
- * it), the finished campaigns and the finished books. Each read answers for itself, so one that fails
- * counts as no evidence and takes nothing else down; it never rejects.
+ * on every screen. It asks the server nothing: the level, the first day and the skills are those of the last
+ * game this device knows (H3 S5), and the finished campaigns and books come from the notes. Each read answers
+ * for itself, so one that fails counts as no evidence and takes nothing else down; it never rejects.
  */
 export class LoadAvatar {
 	constructor(private readonly deps: LoadAvatarDeps) {}
@@ -84,59 +82,46 @@ export class LoadAvatar {
 	/**
 	 * The figure, as `execute` gives it, and the stage card from the same read (stage-card S1): the
 	 * evidence as the rules count it, what each stage asks against it, and the XP still needed for
-	 * the level each stage asks, by the character curve of `Rules.md`.
+	 * the level each stage asks, by the character curve that plays.
 	 */
 	async read(): Promise<AvatarReading> {
-		const { characters, skills, ledger, campaigns, books, rules, clock } = this.deps;
-		const [character, skillList, rows, finishedCampaigns, library, gameRules] = await Promise.all([
-			orNothing(() => characters.loadCharacter(), null),
+		const { game, skills, campaigns, books, rules, clock } = this.deps;
+		const [skillList, finishedCampaigns, library, { stages }] = await Promise.all([
 			orNothing(async () => (await skills.list()).skills, []),
-			orNothing(async () => (await ledger.readAll()).rows, []),
 			orNothing(() => campaigns.listCompleted(), []),
 			orNothing(() => books.list(), []),
 			orNothing(async () => (await rules.load()).rules, DEFAULT_RULES),
 		]);
+		const played = game.last()?.state;
+		if (!played) return { avatar: { stage: stageFor(null, stages), skills: [] }, stages: null };
 
-		const { skillXp } = foldLedger(rows, skillList, gameRules);
-		const earned = skillList
-			.filter((skill) => skill.unlocked)
-			.map((skill) => {
-				const xp = skillXp[skill.id] ?? 0;
-				return { id: skill.id, xp, standing: skillStanding(true, xp, gameRules) };
-			});
-
-		const evidence: StageEvidence | null =
-			character?.kind === 'found'
-				? {
-						level: character.character.level,
-						days: character.character.gameStart === null ? 0 : daysSince(character.character.gameStart, clock.today()),
-						earned: earned.map(({ standing }) => standing),
-						totalSkills: skillList.length,
-						campaigns: finishedCampaigns.length,
-						// "Terminar" writes `status: completed`; the reflection decides the seal, not whether the book was read.
-						books: library.filter((book) => book.status === 'completed').length,
-					}
-				: null;
-
-		const stage = stageFor(evidence, gameRules.stages);
-		const avatar: AvatarStanding = { stage, skills: earned.map(({ id, xp, standing }) => ({ id, level: standing.level, xp })).sort(byHighestSkill) };
-		if (evidence === null || character?.kind !== 'found') return { avatar, stages: null };
-
+		const { character } = played;
+		const earned = played.skills.filter(({ id, unlockedOn }) => unlockedOn !== null && skillList.some((skill) => skill.id === id));
+		const evidence: StageEvidence = {
+			level: character.level,
+			days: character.startedOn === null ? 0 : daysSince(character.startedOn, clock.today()),
+			earned,
+			totalSkills: skillList.length,
+			campaigns: finishedCampaigns.length,
+			// "Terminar" writes `status: completed`; the reflection decides the seal, not whether the book was read.
+			books: library.filter((book) => book.status === 'completed').length,
+		};
+		const stage = stageFor(evidence, stages);
 		const counted = countedEvidence(evidence);
-		const curve = new LevelCurve(gameRules.characterCurve);
-		const steps = LATER_STAGE_IDS.map((id) => {
-			const requirements = gameRules.stages[id];
-			return { stage: id, requirements: stageProgress(counted, requirements), xpLeft: xpLeft(character.character, requirements.level, curve) };
-		});
-		return { avatar, stages: { stage, evidence: counted, steps, totalXp: character.character.totalXp, gameStart: character.character.gameStart } };
+		const curve = new LevelCurve(played.rules.characterCurve);
+		const steps = LATER_STAGE_IDS.map((id) => ({ stage: id, requirements: stageProgress(counted, stages[id]), xpLeft: xpLeft(character, stages[id].level, curve) }));
+		return {
+			avatar: { stage, skills: earned.map(({ id, level, xp }) => ({ id, level, xp })).sort(byHighestSkill) },
+			stages: { stage, evidence: counted, steps, totalXp: character.xp, gameStart: character.startedOn },
+		};
 	}
 }
 
 /**
- * The XP still needed to reach `level`: what the note says is left of the current level, as the
+ * The XP still needed to reach `level`: what is left of the current level, as the
  * plaque's "Level 3 in 248 XP" does, then each level after it by the curve, up to `MAX_LEVELS_COUNTED` of them.
  */
-function xpLeft(character: Pick<Character, 'level' | 'xpIntoLevel' | 'xpToNext'>, level: number, curve: LevelCurve): number {
+function xpLeft(character: Pick<ServerCharacter, 'level' | 'xpIntoLevel' | 'xpToNext'>, level: number, curve: LevelCurve): number {
 	if (character.level >= level) return 0;
 	let left = Math.max(0, character.xpToNext - character.xpIntoLevel);
 	const last = Math.min(level, character.level + MAX_LEVELS_COUNTED);

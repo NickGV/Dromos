@@ -95,7 +95,7 @@ describe('TitlesCard: the lines at its foot and after a failed write (titles S5)
 
 	it('after a write that failed, says under the head that the title is unchanged, as an alert', () => {
 		expect(html(view(THREE, 'Constructor', true))).toContain(
-			'<p class="dromos-stage-since">Otorgado el 2 de junio de 2027 · 3 títulos otorgados por Esdras</p><p class="dromos-titles-problem is-error" role="alert">No se pudo escribir Character.md. Tu título sigue siendo Constructor.</p></div>',
+			'<p class="dromos-stage-since">Otorgado el 2 de junio de 2027 · 3 títulos otorgados por Esdras</p><p class="dromos-titles-problem is-error" role="alert">No se pudo guardar el título. Tu título sigue siendo Constructor.</p></div>',
 		);
 		expect(html()).not.toContain('role="alert"');
 	});

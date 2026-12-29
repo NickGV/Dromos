@@ -31,11 +31,11 @@ function snapshot(overrides: Partial<GameSnapshot> = {}): GameSnapshot {
 	return {
 		status: { kind: 'synced' },
 		lastSyncedAt: new Date('2026-11-03T15:00:00.000Z'),
+		version: 1,
 		character: { level: 1, totalXp: 0, xpIntoLevel: 0, xpToNext: 100 },
 		skills: [],
 		events: [],
 		invalidSkills: [],
-		unreadable: [],
 		invalidRules: null,
 		...overrides,
 	};
@@ -43,10 +43,9 @@ function snapshot(overrides: Partial<GameSnapshot> = {}): GameSnapshot {
 
 describe('skillsPageView: before there is anything to show', () => {
 	it.each([
-		[{ kind: 'idle' }, 'Las skills aparecerán después de sincronizar con Habitica.'],
+		[{ kind: 'idle' }, 'Las skills aparecerán después de sincronizar con tu servidor.'],
 		[{ kind: 'syncing' }, 'Cargando las skills…'],
-		[{ kind: 'offline' }, 'Las skills aparecerán después de sincronizar con Habitica.'],
-		[{ kind: 'no-character' }, 'No hay personaje: crea la nota Character.md para empezar a ganar skills.'],
+		[{ kind: 'offline' }, 'Las skills aparecerán después de sincronizar con tu servidor.'],
 	] as const)('says what to expect when the status is %j', (status, text) => {
 		const view = skillsPageView(snapshot({ status, skills: null, character: null, lastSyncedAt: null }), es);
 
@@ -60,7 +59,7 @@ describe('skillsPageView: before there is anything to show', () => {
 	});
 
 	it('speaks English when the interface is in English', () => {
-		expect(skillsPageView(snapshot({ status: { kind: 'idle' }, skills: null }), en).emptyText).toBe('Skills will appear after syncing with Habitica.');
+		expect(skillsPageView(snapshot({ status: { kind: 'idle' }, skills: null }), en).emptyText).toBe('Skills will appear after syncing with your server.');
 	});
 });
 
@@ -192,17 +191,16 @@ describe('skillsPageView: titles, notices and problems', () => {
 		expect(skillsPageView(snapshot({ skills: [earned()] }), es).notice).toBeNull();
 	});
 
-	it('lists the skill notes it could not read and the ledger rows it could not parse', () => {
+	it('lists the skill notes it could not read', () => {
 		const view = skillsPageView(
 			snapshot({
 				skills: [earned()],
 				invalidSkills: [{ path: 'Dromos/Skills/bad.md', reason: 'Unknown stat "x".' }],
-				unreadable: [{ path: 'Dromos/Ledger/2026-11.md', line: 12, text: '| x |' }],
 			}),
 			en,
 		);
 
-		expect(view.problems).toEqual(['Dromos/Skills/bad.md: Unknown stat "x".', 'Unreadable ledger row (Dromos/Ledger/2026-11.md, line 12)']);
+		expect(view.problems).toEqual(['Dromos/Skills/bad.md: Unknown stat "x".']);
 	});
 
 	it('names the fields of Rules.md it could not use, before anything else, in both languages', () => {
@@ -211,25 +209,9 @@ describe('skillsPageView: titles, notices and problems', () => {
 
 		const shown = (t: Translator) => skillsPageView(snapshot({ skills: [earned()], invalidRules, invalidSkills }), t).problems;
 
-		expect(shown(en)[0]).toBe('Dromos/Rules.md: could not use xp.todo.easy, rank_levels. The default values apply instead.');
-		expect(shown(createTranslator('es'))[0]).toBe('Dromos/Rules.md: no se pudo usar xp.todo.easy, rank_levels. Se aplican los valores por defecto.');
+		expect(shown(en)[0]).toBe('Dromos/Rules.md: could not use xp.todo.easy, rank_levels. Until it is fixed, the last valid rules still apply.');
+		expect(shown(createTranslator('es'))[0]).toBe('Dromos/Rules.md: no se pudo usar xp.todo.easy, rank_levels. Hasta que se corrija siguen las últimas reglas válidas.');
 		expect(shown(en)).toHaveLength(2);
-	});
-
-	it('lists each unreadable ledger row with its line, up to five, and counts the rest', () => {
-		const unreadable = Array.from({ length: 7 }, (_, index) => ({ path: 'a.md', line: index + 3, text: '' }));
-
-		const problems = skillsPageView(snapshot({ skills: [earned()], unreadable }), en).problems;
-
-		expect(problems).toEqual([
-			'Unreadable ledger row (a.md, line 3)',
-			'Unreadable ledger row (a.md, line 4)',
-			'Unreadable ledger row (a.md, line 5)',
-			'Unreadable ledger row (a.md, line 6)',
-			'Unreadable ledger row (a.md, line 7)',
-			'and 2 more unreadable ledger rows',
-		]);
-		expect(skillsPageView(snapshot({ skills: [earned()], unreadable: unreadable.slice(0, 6) }), en).problems.at(-1)).toBe('and 1 more unreadable ledger row');
 	});
 });
 

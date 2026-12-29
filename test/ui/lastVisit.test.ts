@@ -9,11 +9,11 @@ const clock = { today: () => '2026-11-03', now: () => new Date('2026-11-03T14:00
 const game = (totalXp: number, readerXp: number, completedQuests: number): GameSnapshot => ({
 	status: { kind: 'synced' },
 	lastSyncedAt: clock.now(),
+	version: 1,
 	character: { level: 5, totalXp, xpIntoLevel: totalXp - 400, xpToNext: 400 },
 	skills: [{ skill: skill({ id: 'lector', name: 'Reader', unlocked: true }), xp: readerXp, standing: { level: 1, xpIntoLevel: readerXp, xpToNext: 100, rankIndex: 0 }, rank: null, requirements: [], recent: [] }],
 	events: [],
 	invalidSkills: [],
-	unreadable: [],
 	invalidRules: null,
 	completedQuests,
 });

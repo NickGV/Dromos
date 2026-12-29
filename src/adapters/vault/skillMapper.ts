@@ -21,13 +21,15 @@ export interface BuiltSkills {
 
 const SKILL_NOTE_TYPE = 'dromos-skill';
 
+/** The ids the server takes (H3 S7). */
+const SKILL_ID = /^[a-z0-9_-]{1,60}$/;
+
 export function isSkillNote(note: SkillNote): boolean {
 	return asRecord(note.frontmatter).type === SKILL_NOTE_TYPE;
 }
 
 /**
- * Maps `Dromos/Skills/<id>.md` (S4, S6). The file name is the id. The derived fields
- * (`level`, `xp`, `xp_to_next`) are ignored: Dromos recomputes them. A note is either
+ * Maps `Dromos/Skills/<id>.md` (S4, S6). The file name is the id. A note is either
  * read whole or reported as invalid: a requirement that cannot be read is never
  * skipped, because skipping it would make the skill easier to unlock.
  */
@@ -38,6 +40,7 @@ export function skillFromNote(note: SkillNote): SkillReadResult {
 	const fail = (reason: string): SkillReadResult => ({ kind: 'invalid', path: note.path, reason });
 
 	if (id !== name) return fail(`The id "${id}" does not match the file name "${name}".`);
+	if (!SKILL_ID.test(id)) return fail(`The file name "${name}" can only have lowercase letters without accents, digits, "-" and "_", up to 60.`);
 	const stat = oneOf<StatId>(STAT_IDS, fields.stat);
 	if (stat === null) return fail(`Unknown stat "${String(fields.stat)}".`);
 	const tag = skillTag(id);

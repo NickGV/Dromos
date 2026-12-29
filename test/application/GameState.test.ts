@@ -5,11 +5,10 @@ const NOW = new Date('2026-11-03T15:00:00.000Z');
 
 function result(overrides: Partial<GameResult> = {}): GameResult {
 	return {
+		version: 4,
 		character: { level: 2, totalXp: 120, xpIntoLevel: 20, xpToNext: 141 },
 		skills: [],
-		events: [],
 		invalidSkills: [{ path: 'Dromos/Skills/bad.md', reason: 'Unknown stat "x".' }],
-		unreadable: [],
 		invalidRules: null,
 		questPrices: new Map(),
 		completedQuests: 7,
@@ -34,11 +33,11 @@ describe('GameState', () => {
 		expect(state.snapshot()).toEqual({
 			status: { kind: 'syncing' },
 			lastSyncedAt: NOW,
+			version: 4,
 			character: { level: 2, totalXp: 120, xpIntoLevel: 20, xpToNext: 141 },
 			skills: [],
 			events: [],
 			invalidSkills: [{ path: 'Dromos/Skills/bad.md', reason: 'Unknown stat "x".' }],
-			unreadable: [],
 			invalidRules: null,
 			questPrices,
 			completedQuests: 7,
@@ -47,18 +46,35 @@ describe('GameState', () => {
 		});
 	});
 
-	it('counts the writes of the game to the vault and keeps the count through every other change (perf S4)', () => {
+	it('shows the game of an earlier session with its hour, whatever the status says, and keeps the events', () => {
 		const state = new GameState();
-		expect(state.snapshot().writes).toBeUndefined();
-
-		state.markWrite();
-		state.recordSuccess(result(), NOW);
 		state.setStatus({ kind: 'syncing' });
-		state.addEvents([]);
-		state.dismissEvents();
-		expect(state.snapshot().writes).toBe(1);
+		state.addEvents([{ kind: 'character-level', level: 2 }]);
 
-		state.markWrite();
-		expect(state.snapshot().writes).toBe(2);
+		state.restore(result(), NOW);
+
+		expect(state.snapshot()).toMatchObject({ status: { kind: 'syncing' }, lastSyncedAt: NOW, version: 4, completedQuests: 7, events: [{ kind: 'character-level', level: 2 }] });
+	});
+
+	it('forgets the game shown when there is none to restore: it was of another account', () => {
+		const state = new GameState();
+		state.recordSuccess(result(), NOW);
+
+		state.restore(null, null);
+
+		expect(state.snapshot()).toEqual({ status: { kind: 'synced' }, lastSyncedAt: null, version: null, character: null, skills: null, events: [], invalidSkills: [], invalidRules: null });
+	});
+
+	it('hands each event over once, also after the banner was closed, and shows the ones only told in no banner', () => {
+		const state = new GameState();
+		state.addEvents([{ kind: 'skill-unlocked', skillId: 'lector', name: 'Lector' }]);
+		state.announce([{ kind: 'level-bonus', level: 2, gold: 20 }]);
+		expect(state.snapshot().events.map(({ kind }) => kind)).toEqual(['skill-unlocked']);
+
+		state.dismissEvents();
+
+		expect(state.snapshot().events).toEqual([]);
+		expect(state.takeAnnouncements().map(({ kind }) => kind)).toEqual(['skill-unlocked', 'level-bonus']);
+		expect(state.takeAnnouncements()).toEqual([]);
 	});
 });

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { characterFromFrontmatter } from '../../../src/adapters/vault/characterMapper';
 import { DEFAULT_STAGE_RULES } from '../../../src/domain/character/stageRules';
 import { foldLedger } from '../../../src/domain/ledger/foldLedger';
 import { nextRows, type TaskObservation } from '../../../src/domain/ledger/nextRows';
 import { rowsToAppend } from '../../../src/domain/ledger/planRows';
 import { streakRows } from '../../../src/domain/ledger/streakRows';
 import { DEFAULT_RULES, type GameRules } from '../../../src/domain/rules/GameRules';
+import { GOLD_RULES } from '../../../src/domain/rules/GoldRules';
 import { CHARACTER_CURVE, SKILL_CURVE } from '../../../src/domain/rules/LevelCurve';
 import { RANK_LEVELS, rankIndexFor } from '../../../src/domain/rules/Ranks';
 import { XP_TABLE } from '../../../src/domain/rules/XpRules';
@@ -22,6 +22,7 @@ const RULES: GameRules = {
 	skillCurve: { base: 20, exponent: 1 },
 	rankLevels: [1, 2, 3, 4, 5],
 	goldPerLevel: 10,
+	gold: GOLD_RULES,
 	stages: DEFAULT_STAGE_RULES,
 };
 
@@ -31,7 +32,7 @@ function observation(overrides: Partial<TaskObservation> = {}): TaskObservation 
 
 describe('DEFAULT_RULES: what rules the game with no Rules.md (S16)', () => {
 	it('are the values of 04-Game-Design', () => {
-		expect(DEFAULT_RULES).toEqual({ xp: XP_TABLE, characterCurve: CHARACTER_CURVE, skillCurve: SKILL_CURVE, rankLevels: RANK_LEVELS, goldPerLevel: 10, stages: DEFAULT_STAGE_RULES });
+		expect(DEFAULT_RULES).toEqual({ xp: XP_TABLE, characterCurve: CHARACTER_CURVE, skillCurve: SKILL_CURVE, rankLevels: RANK_LEVELS, goldPerLevel: 10, gold: GOLD_RULES, stages: DEFAULT_STAGE_RULES });
 	});
 });
 
@@ -79,9 +80,5 @@ describe('the rules reach every rule of the game (S16)', () => {
 		expect(rankIndexFor(3, RULES.rankLevels)).toBe(2);
 		expect(rankIndexFor(3)).toBe(0);
 		expect(rankIndexFor(1, [2, 4, 6, 8, 10])).toBeNull();
-	});
-
-	it('the character note derives its level from the curve of the rules', () => {
-		expect(characterFromFrontmatter({ total_xp: 30 }, RULES.characterCurve)).toMatchObject({ level: 3, xpIntoLevel: 0, xpToNext: 30 });
 	});
 });

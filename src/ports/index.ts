@@ -7,7 +7,7 @@ export * from './CampaignRepository';
 export * from './Clipboard';
 export * from './Clock';
 export * from './DeviceStore';
-export * from './GameStateRepository';
+export * from './CharacterRepository';
 export * from './GameMemory';
 export * from './GameServer';
 export * from './GameServerError';

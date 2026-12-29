@@ -63,7 +63,7 @@ describe('English: sync banner', () => {
 
 describe('English: quests', () => {
 	it('words the empty states and the due labels', () => {
-		expect(questListView(null, '2026-10-31', t).emptyText).toBe('Quests will appear after syncing with Habitica.');
+		expect(questListView(null, '2026-10-31', t).emptyText).toBe('Quests will appear after syncing with your server.');
 		expect(questListView([], '2026-10-31', t).emptyText).toBe('No quests for today');
 		const view = questListView(
 			[aQuest('a', { type: 'todo', dueDate: '2026-10-29', dueToday: true }), aQuest('b', { type: 'todo', dueDate: '2026-10-31', dueToday: true })],
