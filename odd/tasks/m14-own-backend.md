@@ -65,12 +65,12 @@ Operation and safety:
 
 | Task | Specs | What | Route | Status |
 |---|---|---|---|---|
-| T0.1 | S7 | `develop` from `main`, the M14 worktree, this document | inline | done (L11) |
+| T0.1 | S7 | `develop` from `main`, the M14 worktree, this document | inline | done (L11), commit `a5e96ce` |
 | T0.2 | S12 | Gold scale: simulation over the real ledger, then the user's choice | inline | done (L9) |
 | T0.3 | S13 | Gold in Kairos: map what it does today, then the user's amounts | read-only explorer (mapping trigger), then a user decision | map done (L10); amounts pending |
 | T0.4 | S4 | Hosting probe on Vercel + Neon: cold start and latency from Colombia | inline; needs the user's personal Vercel login | blocked on the login |
 | T0.5 | S16-S18 | API v1 contract draft (OpenAPI) in `dromos-api` | inline | pending |
-| T0.6 | S24 | Branch check in `release.yml`; verify what BRAT reads | inline, then an independent verifier (Risk item 5: release) | pending |
+| T0.6 | S24 | Branch check in `release.yml`; verify what BRAT reads | inline, then an independent verifier (Risk item 5: release) | written and probed (L12), commit `391930f`; BRAT checked (L13); verifier running |
 | T0.7 | S8, S19 | Vault notes | Esdras, when the user asks | pending |
 | H1 | S3, S4, S6, S23 | `dromos-api`: repository, deploy, keys, a backup really restored | own ODD document there | pending |
 | H2 | S9-S17, S26 | Engine: tasks, rollover, ledger, XP, gold, rewards, skills, importer; the contract freezes at the end | own ODD document there | pending |
@@ -106,3 +106,5 @@ Forecast: H0 is documents and one CI check, well under 400 authored lines in thi
   - Outbox keys: `score:<alias>:<yyyy-MM-dd>:<up|down>`, unique. Found by reading, not reproduced: a process death after Habitica accepts and before the entry is marked sent would resend it.
   - The day is midnight in a hardcoded `America/Bogota`. `Kairos/<yyyy-MM-dd>.md` (`type: kairos-day`) already carries `gold_spent` and `gold_earned`; the second is an estimate today.
 - **L11 (2026-12-29):** `develop` created from `main` at `3a419f6`; worktree `../dromos-worktrees/m14` on `feat/m14-h0-design`, so the main checkout stays on `main` for M13 and M12. This document opened with 14 tasks.
+- **L12 (2026-12-29), T0.6, the branch check.** `release.yml` now checks out the full history and stops unless the tagged commit is an ancestor of the remote `main` (`git merge-base --is-ancestor HEAD FETCH_HEAD` after `git fetch --no-tags origin main`). No Vitest RED is possible for a workflow step, so the step's script was extracted from the YAML and run in a throwaway repository: an annotated tag on a develop-only commit exits 1 with "Tag 2.0.0-dev points to a commit that is not on main. Nothing was published."; a tag on the tip of `main` exits 0; an annotated tag on a release commit merged with `--no-ff` (the shape of 0.37.0) exits 0; a tag on a release commit that is not on `main` exits 1, and exits 0 once `main` receives it. `CLAUDE.md` (Releases) says so. Risk: item 5 (release workflow). The check lives on this branch only: `main` keeps today's workflow until `develop` is merged at the cutover, and a tag on a `develop` commit runs the workflow of that commit, which has the check.
+- **L13 (2026-12-29), what BRAT reads.** BRAT's developer guide (`BRAT-DEVELOPER-GUIDE.md` in TfTHacker/obsidian42-brat, read on 2026-12-29 through a summarising fetch, so the wording may not be verbatim): "Since v1.1.0, BRAT primarily works with GitHub releases", the `manifest.json` comes from the release assets, and a `manifest-beta.json` in the repository root is ignored. Pre-releases are considered; draft releases are not mentioned. So a commit on `develop` with no release cannot reach a device through BRAT. Not stated there in so many words: that a bare branch can never be installed.
