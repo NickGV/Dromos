@@ -2,6 +2,32 @@
 
 All notable changes to Dromos are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] - Unreleased
+
+Dromos leaves Habitica. The tasks, the progress and the gold live on [a server of your own](docs/server.md), and quests are played from the tab.
+
+**Before updating:** you need the server running, and your history moved to it. Sync every device with the version before this one, run the import, and then update them all and connect them. [Moving from Habitica](docs/habitica.md) has the steps. Your notes need no change.
+
+### Added
+
+- **Play your quests**: complete them and take them back from the list, tick their subtasks, score habits for and against, and mark yesterday's dailies until today ends. A line says what each one paid, with **Undo**.
+- **Create and change quests** in a card: the title, the kind, the day or the days, the subtasks, the difficulty, the skills it feeds and the notes. They can be deleted too.
+- **Everything works without a connection**: what you do shows at once, waits on the device and is sent once, in order, when the server answers. What the server refuses is dropped and told. Only buying and sending a task from a note need a connection.
+- **Gold for what you do**: to-dos, dailies and streaks pay gold, and habits pay or cost it. The amounts can be changed in the new `gold` section of `Rules.md`.
+- **Copy in the vault**: a setting, off by default and for one device only, that writes the ledger, the purse and the progress into your notes after each sync, for whoever reads them there. The ledger notes of before are never touched.
+- **Check**, in the settings: asks the server whose key it is and what it can do.
+
+### Changed
+
+- **The game comes from the server**: the same level, skills, gold and title on every device, asked once for all the screens. The tab opens with what the device last heard, also without a connection.
+- **The Shop** buys with the gold of your server. An offer is bought in one step, and a level bonus is paid by the server, once.
+- **The title you choose** is kept on the server and not in `Character.md`.
+
+### Removed
+
+- Habitica: its settings, its requests, and the exception for rewards tagged `kairos`. The credentials an earlier version saved stay in `data.json`, unused, until a later version removes them.
+- The commands **Rebuild state from ledger** and **Repair the ledger**: the server keeps the totals, and no device writes the old ledger notes any more.
+
 ## [0.37.0] - 2026-12-23
 
 ### Changed

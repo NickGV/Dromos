@@ -10,47 +10,38 @@ If you use Obsidian Sync with community plugins, the new files can arrive a few 
 
 ## XP and levels
 
-### My old tasks gave no XP
+### A quest gave XP to the character but not to a skill
 
-Dromos counts from the day of its first sync, so past completions never become progress.
+Check these two things:
 
-### A task gave XP to the character but not to a skill
+1. The skill is chosen in the quest's card, under **Skills it feeds**.
+2. The skill was already unlocked the day before. Its XP counts from the day after it unlocks; until then, its to-dos count toward unlocking it.
 
-Check these three things:
+### I forgot to mark a daily
 
-1. The task has the tag `skill/<id>`, matching the file name of the skill note, which must be lowercase with no spaces.
-2. The skill is unlocked. While it is locked, tagged to-dos count toward unlocking it instead.
-3. The skill was already unlocked the day before. Its XP counts from the day after it unlocks.
+Yesterday's can be marked until today ends, under **Left from yesterday**. An older day is closed.
 
-### A daily gave no XP
+### I marked something by mistake
 
-A daily counts only if Dromos sees it completed on the day it was done, so open the tab that day. Its streak still counts for habits and unlocks.
-
-### A daily counted again after midnight
-
-Habitica may still show it as done before your day rolls over. A sync on that same day after the rollover takes it back; a later sync does not.
-
-### I unchecked a task
-
-The next sync adds a `revert` row and takes the XP back. The old row stays, because the ledger only grows.
+Select its circle again, or **Undo** in the line that appears. It takes back the XP and the gold.
 
 ### I changed a number in `Rules.md` and old rows did not change
 
-That is by design: a row keeps what it paid. A changed curve or rank level does recompute every level at the next sync or rebuild.
+That is by design: a row keeps what it paid. A changed curve or rank level does recompute every level at the next sync.
 
 ## Notes
 
-### Something in my notes looks wrong after a sync
+### The progress in my notes is old
 
-Run `Dromos: Rebuild state from ledger`. It recomputes the notes from the ledger, with no Habitica request.
+Only the device with **Copy in the vault** on writes it, after each sync. The line under that setting says when the last copy was and whether it was whole.
+
+### Copy in the vault does not turn on
+
+The line under it says why. When your notes hold more progress than the game on your server, [import your history](habitica.md) first: the copy never writes over a progress the server does not have.
 
 ### I deleted `Character.md`
 
-The same command creates it again. `name` and `title` lived only in that note, so write them back. A `game_start` created again is the oldest day in the ledger.
-
-### I edited a ledger row by hand
-
-A damaged row is listed as unreadable in the Skills section. Dromos cannot know what it said, so it may add that change again. A row repeated exactly counts once, and so does a to-do's change that two devices wrote on different days.
+Dromos needs it for your name, and does not create it. Write it again [with its format](frontmatter.md#character); the next copy fills in the progress.
 
 ### A skill does not appear, or the Skills section names a note
 
@@ -64,11 +55,11 @@ Obsidian rewrites the frontmatter when Dromos saves a note. Keep comments in the
 
 ### Can I use Dromos on several devices?
 
-Yes. Install it on each one and enter your credentials on each, because they stay on that device. Rows two devices add alike count once.
+Yes. Install it on each one and connect each to your server, better with a key of its own. All of them show the same game. Turn **Copy in the vault** on in one only.
 
 ### `last_sync` did not change after a sync
 
-It changes only when the sync changed something, so it does not prove that a sync ran.
+It is written only by the device with **Copy in the vault** on, and only when something changed.
 
 ### A note written on one device does not reach another
 
@@ -100,11 +91,19 @@ The panel reads the note when the tab opens and on **Sync**. Select **Sync**.
 
 The briefing comes from your notes, so check the note it cites. Most often `phases` in the project note is out of date.
 
-## Habitica
+## Your server
 
-### "Too many requests to Habitica"
+### "Too many requests to the server"
 
-Habitica allows 30 requests per minute, and each sync makes about eight. Wait the time it shows.
+Wait the time it shows, then select **Sync**.
+
+### Some changes wait for my server
+
+They were done without a connection and are kept on this device. They are sent when it comes back, or when you select **Sync**. If they do not go out with a connection, select **Check** in the settings: the key may lack a permission.
+
+### A change was refused
+
+The line says which quest and why. The most common cause is a day that closed before the change was sent.
 
 ### A campaign is stamped "Stalled"
 

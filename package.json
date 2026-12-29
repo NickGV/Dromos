@@ -1,7 +1,7 @@
 {
 	"name": "dromos",
-	"version": "0.37.0",
-	"description": "Obsidian plugin that shows your productive life as a calm RPG: character, skills, quests from Habitica, campaigns and a scribe guide.",
+	"version": "2.0.0",
+	"description": "Obsidian plugin that shows your productive life as a calm RPG: character, skills, quests from your own server, campaigns and a scribe guide.",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {
@@ -17,7 +17,6 @@
 		"obsidian",
 		"obsidian-plugin",
 		"gamification",
-		"habitica",
 		"rpg"
 	],
 	"license": "MIT",
