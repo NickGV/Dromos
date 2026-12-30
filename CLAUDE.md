@@ -59,7 +59,7 @@ Which number goes up (Semantic Versioning, by what changed for the user, not by 
 | Something new the user can use | `npm version minor` | 0.6.0 → 0.7.0 |
 | Something that forces the user to change their notes or data | `npm version major` | 1.0.0 → 2.0.0 |
 
-- Before 1.0 the first number stays at 0: a breaking change raises the second number and the changelog says so. 1.0.0 is the user's decision, and it closes M13. Its done criteria live in the vault (`02-Phases.md`, M13): the per-device ledger on every device and the old ledger repaired, two weeks without errors on all of them, and the docs up to date. M13 adds no features: during those two weeks only fixes are released, and a version that changes behavior restarts the count.
+- Before 1.0 the first number stays at 0: a breaking change raises the second number and the changelog says so. There is no 1.0.0: the user decided on 2026-12-30 to go from 0.37.0 straight to 2.0.0 (M14, `odd/tasks/m14-own-backend.md`, L24), without waiting for the two weeks of M13.
 - Tag only when there is something the user wants on their devices, not per commit, and only with their go-ahead, because a pushed tag publishes. Changes that do not reach the plugin (internal notes, CI) get no tag of their own.
 
 ## Vault contracts (live in the Logos vault, not here)

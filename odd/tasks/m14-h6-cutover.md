@@ -24,7 +24,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 | T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | done (L2 to L5, L13); the daily backup ran on its own (L20) |
 | T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated over the app of today. Not needed if Kairos is reinstalled with its data (L16) | replaced by L16; the key stays as the other way |
 | T6.4 | with Nick | The rehearsal, below | done (L8 to L15) |
-| T6.5 | with Nick | The cutover, below | pending, after T6.3 and T6.4, and after Dromos 1.0.0 closes M13 (assumption: 2.0.0 comes after it) |
+| T6.5 | with Nick | The cutover, below | ready: it waits only for the date, from Nick. It does not wait for Dromos 1.0.0 (L21) |
 
 ## The rehearsal
 
@@ -37,7 +37,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 
 ## The day
 
-1. **Close what is open.** Kairos: no purchase waiting for an answer, and a backup made from the application. Dromos 1.x: open it on the 4 devices, sync, and let the vault finish syncing.
+1. **Close what is open.** Kairos: no purchase waiting for an answer, and a backup made from the application. Habitica: mark the dailies of yesterday that were done, which the import cannot bring later. Dromos 0.37.0: open it on the 4 devices, sync, and let the vault finish syncing; one that is on an older version is updated first, so that it writes its own ledger.
 2. **Import.** Create Nick's user in production, with the commands pointed at it as the README of `dromos-api` says in "Databases"; run the import without writing; solve every problem; run it with `--write`.
 3. **Compare** as in the rehearsal. If something differs, stop here: nothing has changed for any application.
 4. **Keys.** One for each device and application, with the permissions it needs: `read`, `play` and `edit` for Dromos, Kairos and Esdras; none has `admin`.
@@ -53,7 +53,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 - **Sign in again.** GitHub, and Vercel with the personal account. No key or password is in the repositories.
 - **The daily backup.** Seen starting on its own on 2026-12-30 (L20). To look at it: `gh api 'repos/NickGV/dromos-api/actions/runs?event=schedule' --jq '.workflow_runs[]|[.conclusion,.created_at]|join(" ")'`, or the runs marked "Scheduled" in the Actions tab.
 - **Kairos.** The key that signs it depends on the computer that builds it. On the Omarchy machine, compare its key first: if it is the one of the phone, 2.0.0 installs over the version of today with nothing to uninstall (Camino B). From any other, only Camino A. In both cases on the day of the cutover, not before.
-- **Open decision.** Whether the cutover waits for 1.0.0 (L17).
+- **What is missing.** The date of the cutover, from Nick (L21).
 
 ## Log
 
@@ -126,3 +126,5 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
   - 2233 tests passed. On a virtual phone with Android 16: with the service stopped and the process killed it came back on its own; with neither of the two exemptions of Android it is refused and warns.
   - Not seen on the tablet, where the system of TCL may still stop it. It gets there with 2.0.0, on the day.
   - Nothing technical is left before the day. What is left is Nick's: whether it waits for 1.0.0, and the date.
+- **L21 (2026-12-30), 1.0.0 is not waited for.** Nick: "si dale porfavor" (L24 of `m14-own-backend.md`). Only the date is missing. It is not a go-ahead for the day itself: importing, publishing 2.0.0 and reinstalling Kairos are asked for on that day.
+  - Added to step 1: the dailies of yesterday, a finding of the rehearsal that was only in this log, and 0.37.0 on the four devices. On 2026-12-30 three have written their ledger of December (desktop, phone and tablet).

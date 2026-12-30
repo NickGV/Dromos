@@ -167,7 +167,7 @@ Run **Show performance report** from the command palette to see how Dromos behav
 | M9 Chronicle | XP history: every week, the days of a week and where the XP went |
 | M10 Shop | Rewards and Esdras's offers bought with gold, and a gold bonus for each level |
 | M11 The stages of life | The character grows by stages, from runner to sage, on the plaque and on the road, with an object for each skill |
-| M13 Version 1 (in progress) | Dromos 1.0.0: a ledger that is safe across devices, two weeks without errors, docs up to date |
+| M13 Version 1 | A ledger that is safe across devices and the docs up to date, in 0.37.0. There is no 1.0.0: version 2.0.0 comes next |
 | M14 Your own server (in progress) | Dromos 2.0.0: the tasks, the progress and the gold on a server of your own in place of Habitica; quests played from the tab, also without a connection |
 | M12 Your week and the letter (planned) | Esdras's weekly letter, and **Your week** with all seven days |
 
