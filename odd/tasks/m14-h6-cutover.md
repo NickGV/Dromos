@@ -46,6 +46,15 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 7. **Esdras.** The MCP configuration and the `study-research` skill, written by Esdras.
 8. **From here** nothing is played in Habitica. The daily backup is looked at every day for 14 days; then H7.
 
+## To go on from another computer
+
+- **Code.** Everything is on GitHub: `develop` of Dromos and of Kairos, `main` of `dromos-api`. Dromos and Kairos stay on `develop` until the day of the cutover.
+- **Read first.** This document, then the last entries of its log. Kairos: "Firma del APK" in its `HANDOFF.md`. The server: "Databases" in the README of `dromos-api`.
+- **Sign in again.** GitHub, and Vercel with the personal account. No key or password is in the repositories.
+- **The daily backup.** It has to be seen starting on its own once: `gh api 'repos/NickGV/dromos-api/actions/runs?event=schedule' --jq '.workflow_runs[]|[.conclusion,.created_at]|join(" ")'`, or the runs marked "Scheduled" in the Actions tab.
+- **Kairos.** The key that signs it depends on the computer that builds it. On the Omarchy machine, compare its key first: if it is the one of the phone, 2.0.0 installs over the version of today with nothing to uninstall (Camino B). From any other, only Camino A. In both cases on the day of the cutover, not before.
+- **Open decision.** Whether the cutover waits for 1.0.0 (L17).
+
 ## Log
 
 - **L1 (2026-12-29), written.** Gathered from the master document, the operating guide of `dromos-api`, `HANDOFF.md` of Kairos and what H3, H4 and H5 left for this milestone. Nothing of it has been done.
