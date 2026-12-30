@@ -22,7 +22,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 |---|---|---|---|
 | T6.1 | Nick | See what the import would do with the real account, without writing (commands in `README.md` of `dromos-api`, "Importing from Habitica") | done: clean, with one fault of the importer fixed (L6, L7); the counts are those of Habitica (L11) |
 | T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | done (L2 to L5); still to be seen by Nick: that the kept passphrase opens a copy |
-| T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated over the app of today. Another way is proposed in L15 | pending: the way is for Nick to choose |
+| T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated over the app of today. Not needed if Kairos is reinstalled with its data (L16) | replaced by L16; the key stays as the other way |
 | T6.4 | with Nick | The rehearsal, below | done (L8 to L15) |
 | T6.5 | with Nick | The cutover, below | pending, after T6.3 and T6.4, and after Dromos 1.0.0 closes M13 (assumption: 2.0.0 comes after it) |
 
@@ -42,7 +42,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 3. **Compare** as in the rehearsal. If something differs, stop here: nothing has changed for any application.
 4. **Keys.** One for each device and application, with the permissions it needs: `read`, `play` and `edit` for Dromos, Kairos and Esdras; none has `admin`.
 5. **Dromos.** `develop` into `main`, the tag `2.0.0`, BRAT on the 4 devices, and the account in the settings. The copy in the vault is turned on in one of them.
-6. **Kairos.** Its version goes up, it is installed over the one of today, never uninstalling, and the account is saved at once: the variant on the phone is the debug one, and until it has an account its purchases go to a fake that gives time for no gold. The first score and the first purchase are looked at in the purse.
+6. **Kairos.** Its version goes up. It is reinstalled with its data, by "Camino A" of "Firma del APK" in the `HANDOFF.md` of Kairos, and only with Nick's word on that day, since it uninstalls. The permissions of Android are granted again and the account is saved at once: the variant on the phone is the debug one, and until it has an account its purchases go to a fake that gives time for no gold. The first score and the first purchase are looked at in the purse.
 7. **Esdras.** The MCP configuration and the `study-research` skill, written by Esdras.
 8. **From here** nothing is played in Habitica. The daily backup is looked at every day for 14 days; then H7.
 
@@ -92,3 +92,9 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
   - That backup leaves out the sessions of the modes, the garden, the proverbs and the review of verses. The build is a debug one, so `run-as` reaches its private folder: the whole database can be copied out before and put back after. That way is **not tried yet**.
   - Lost either way: the key of the account, which changes in the cutover anyway, and the permissions of Android, to be granted again.
   - Nothing of Kairos was changed on the phone. To be tried first on an emulator, which this computer does not have installed.
+- **L16 (2026-12-30), Kairos reinstalled on a virtual phone.** Nick: "te doy el  si", to installing the emulator of Android on this computer and copying the data of Kairos to it, changing nothing on the phone.
+  - The virtual phone had Android 16 and no network. With the application and the data taken from the Samsung it opened as on the phone. The new version over it was refused (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`), as expected without the key.
+  - Uninstalled, installed again and the data put back before opening it: the database went from version 19 to 20 with the 17 tables identical row by row, and no crash in the five tabs. Going back to the version of today with the same copy worked too.
+  - After opening it, only the unlocks of that day changed: Kairos counts them again from the phone it is on.
+  - Not tried: the Samsung itself, and a copy that Android may restore on its own from the account of Google. The steps delete it before writing ours.
+  - The virtual phone and every copy of the data and of the application are deleted. The emulator stays installed, for the day. The steps are in the `HANDOFF.md` of Kairos.
