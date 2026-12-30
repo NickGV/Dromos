@@ -20,7 +20,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 
 | Task | Who | What | Status |
 |---|---|---|---|
-| T6.1 | Nick | See what the import would do with the real account, without writing (commands in `README.md` of `dromos-api`, "Importing from Habitica") | done: clean, with one fault of the importer fixed (L6, L7); Nick still says whether his own rewards are 4 |
+| T6.1 | Nick | See what the import would do with the real account, without writing (commands in `README.md` of `dromos-api`, "Importing from Habitica") | done: clean, with one fault of the importer fixed (L6, L7); the counts are those of Habitica (L11) |
 | T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | done (L2 to L5); still to be seen by Nick: that the kept passphrase opens a copy |
 | T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated without losing its data | pending |
 | T6.4 | with Nick | The rehearsal, below | in progress: steps 1, 2, 3 and 5 done (L8 to L10); left: the phone (4) and revoking the key `ensayo` (6) |
@@ -77,3 +77,4 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
   - An agent (Claude Code, with the configuration of the README of `dromos-api` and its own key) read the character and created, completed and deleted a to-do through `/mcp`.
   - Left in the test user: 10 XP and 2 gold of the agent's to-do (1825 XP, 169 gold). The key `rehearsal-agent` is revoked, and the private copy is deleted. `logos-ensayo` did not change.
   - Not seen: the phone, and the plugin in a visible window with the settings open in another one, where a hidden Obsidian opened the card of a quest over the settings.
+- **L11 (2026-12-29), the import against Habitica.** Asked whether 173 gold, 22 open to-dos, 4 dailies and 4 rewards of their own (without those of Kairos) are what Habitica shows, Nick: "Si coincide". With L8, step 2 of the rehearsal is closed.
