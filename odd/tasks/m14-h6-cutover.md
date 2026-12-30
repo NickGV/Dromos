@@ -21,7 +21,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 | Task | Who | What | Status |
 |---|---|---|---|
 | T6.1 | Nick | See what the import would do with the real account, without writing (commands in `README.md` of `dromos-api`, "Importing from Habitica") | done: clean, with one fault of the importer fixed (L6, L7); the counts are those of Habitica (L11) |
-| T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | done (L2 to L5); still to be seen by Nick: that the kept passphrase opens a copy |
+| T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | done (L2 to L5, L13); the daily backup ran on its own (L20) |
 | T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated over the app of today. Not needed if Kairos is reinstalled with its data (L16) | replaced by L16; the key stays as the other way |
 | T6.4 | with Nick | The rehearsal, below | done (L8 to L15) |
 | T6.5 | with Nick | The cutover, below | pending, after T6.3 and T6.4, and after Dromos 1.0.0 closes M13 (assumption: 2.0.0 comes after it) |
@@ -51,7 +51,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 - **Code.** Everything is on GitHub: `develop` of Dromos and of Kairos, `main` of `dromos-api`. Dromos and Kairos stay on `develop` until the day of the cutover.
 - **Read first.** This document, then the last entries of its log. Kairos: "Firma del APK" in its `HANDOFF.md`. The server: "Databases" in the README of `dromos-api`.
 - **Sign in again.** GitHub, and Vercel with the personal account. No key or password is in the repositories.
-- **The daily backup.** It has to be seen starting on its own once: `gh api 'repos/NickGV/dromos-api/actions/runs?event=schedule' --jq '.workflow_runs[]|[.conclusion,.created_at]|join(" ")'`, or the runs marked "Scheduled" in the Actions tab.
+- **The daily backup.** Seen starting on its own on 2026-12-30 (L20). To look at it: `gh api 'repos/NickGV/dromos-api/actions/runs?event=schedule' --jq '.workflow_runs[]|[.conclusion,.created_at]|join(" ")'`, or the runs marked "Scheduled" in the Actions tab.
 - **Kairos.** The key that signs it depends on the computer that builds it. On the Omarchy machine, compare its key first: if it is the one of the phone, 2.0.0 installs over the version of today with nothing to uninstall (Camino B). From any other, only Camino A. In both cases on the day of the cutover, not before.
 - **Open decision.** Whether the cutover waits for 1.0.0 (L17).
 
@@ -120,3 +120,9 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
   - Kairos notices every 15 minutes and only warns: it does not start the service again. Proposed to Nick for 2.0.0, not approved yet.
   - It has no score rule and no Obsidian folder, so today it neither scores nor writes the note of the day. The server would not stop two of them: a repeated request is recognized by the key of each application.
   - Step 6 of the day covers both devices now.
+- **L20 (2026-12-30), the last check before the day, and Kairos starts its protection again.**
+  - The backup ran on its own for the first time: run `52797212520`, event `schedule`, 16:58 UTC, on `c0763ab`, green, with its restore compared. It came with the second hour (16:43 UTC), 15 minutes late. The one of 09:17 UTC never appeared that day.
+  - Nick: "dale is", to Kairos starting its own protection again. Done, merged into its local `develop`, not pushed. Every 15 minutes, a stopped protection is started; the warning comes only if it could not be.
+  - 2233 tests passed. On a virtual phone with Android 16: with the service stopped and the process killed it came back on its own; with neither of the two exemptions of Android it is refused and warns.
+  - Not seen on the tablet, where the system of TCL may still stop it. It gets there with 2.0.0, on the day.
+  - Nothing technical is left before the day. What is left is Nick's: whether it waits for 1.0.0, and the date.
