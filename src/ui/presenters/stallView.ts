@@ -1,7 +1,7 @@
 import type { ShopSnapshot } from '../../application';
 import { canAfford, goldShort, wholeGold } from '../../domain';
 import { plural, type Translator } from '../../i18n';
-import { goldText, shopView, spendableGold, type PurchasesView, type ShopBuyView, type ShopGoldView, type ShopItemView, type ShopNoteView } from './shopView';
+import { goldText, shopView, spendableGold, type GoldListView, type ShopBuyView, type ShopGoldView, type ShopItemView, type ShopNoteView } from './shopView';
 
 /**
  * The drawn set of the stall's wares (M10 S6), cheaper to dearer: a basket of figs, a clay oil lamp,
@@ -25,10 +25,12 @@ export function wareObject(price: number, prices: readonly number[]): WareObject
 	return WARE_OBJECTS[tier] ?? 'scroll';
 }
 
-/** The tabs over the tiles: the user's rewards, Esdras's offers, the last purchases. */
-export type ShopTab = 'rewards' | 'offers' | 'purchases';
+/** The tabs over the tiles: the user's rewards, Esdras's offers, the last purchases, the movements of the gold. */
+export type ShopTab = 'rewards' | 'offers' | 'purchases' | 'movements';
+/** A tab of lines of the purse. */
+export type GoldTab = Extract<ShopTab, 'purchases' | 'movements'>;
 /** A tab of tiles. */
-export type WareTab = Exclude<ShopTab, 'purchases'>;
+export type WareTab = Exclude<ShopTab, GoldTab>;
 
 /** What the user picked: a tab, and the ware chosen in each tab of tiles. Local to the open Shop. */
 export interface StallChoice {
@@ -116,7 +118,8 @@ export interface StallView {
 	readonly tabs: readonly StallTabView[];
 	readonly rewards: WaresView | null;
 	readonly offers: WaresView | null;
-	readonly purchases: PurchasesView | null;
+	readonly purchases: GoldListView | null;
+	readonly movements: GoldListView | null;
 }
 
 /** What `busy` is while the reward with this key is deleted, which is not the same as buying it. */
@@ -137,7 +140,7 @@ export function stallView(shop: ShopSnapshot | null, busy: string | null, choice
 	const list = shopView(shop, busy, t);
 	const tabsLabel = t('shop.tabs.aria');
 	const offline = shop?.status.kind === 'offline';
-	if (shop === null || list.offers === null || list.purchases === null) return { title: list.title, gold: null, note: list.note, offline, tabsLabel, tabs: [], rewards: null, offers: null, purchases: null };
+	if (shop === null || list.offers === null) return { title: list.title, gold: null, note: list.note, offline, tabsLabel, tabs: [], rewards: null, offers: null, purchases: null, movements: null };
 	// The gold Buy weighs against: only when the shop can sell, as the list's buttons.
 	const gold = spendableGold(shop);
 	const rows = [...(list.rewards?.rows ?? []), ...list.offers.rows];
@@ -157,10 +160,10 @@ export function stallView(shop: ShopSnapshot | null, busy: string | null, choice
 	};
 	const rewards = list.rewards ? wares('rewards', list.rewards, null) : null;
 	const offers = wares('offers', list.offers, list.offers.unreadable);
-	const shown: readonly ShopTab[] = rewards ? ['rewards', 'offers', 'purchases'] : ['offers', 'purchases'];
+	const shown: readonly ShopTab[] = rewards ? ['rewards', 'offers', 'purchases', 'movements'] : ['offers', 'purchases', 'movements'];
 	const selected = shown.find((tab) => tab === choice.tab) ?? shown[0];
-	const labels: Record<ShopTab, string> = { rewards: t('shop.rewards.title'), offers: t('shop.offers.title'), purchases: t('shop.purchases.title') };
-	const shorts: Record<ShopTab, string> = { rewards: t('shop.tab.rewards'), offers: t('shop.tab.offers'), purchases: t('shop.tab.purchases') };
+	const labels: Record<ShopTab, string> = { rewards: t('shop.rewards.title'), offers: t('shop.offers.title'), purchases: t('shop.purchases.title'), movements: t('shop.movements.title') };
+	const shorts: Record<ShopTab, string> = { rewards: t('shop.tab.rewards'), offers: t('shop.tab.offers'), purchases: t('shop.tab.purchases'), movements: t('shop.tab.movements') };
 	return {
 		title: list.title,
 		gold: list.gold,
@@ -171,6 +174,7 @@ export function stallView(shop: ShopSnapshot | null, busy: string | null, choice
 		rewards,
 		offers,
 		purchases: list.purchases,
+		movements: list.movements,
 	};
 }
 

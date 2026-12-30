@@ -1,5 +1,5 @@
 import type { PurchaseOutcome, ShopSnapshot, ShopStatus } from '../../application';
-import { canAfford, goldShort, wholeGold, type Offer, type PurseEntry } from '../../domain';
+import { canAfford, goldShort, wholeGold, type GoldMovement, type Offer } from '../../domain';
 import { plural, type Translator } from '../../i18n';
 import { dayMonth } from './dates';
 import { waitText } from './syncBanner';
@@ -60,22 +60,22 @@ export interface ShopOffersView extends ShopSectionView {
 	readonly unreadable: string | null;
 }
 
-/** One purchase of the purse: its day, what it was, and the gold it took. */
-export interface PurchaseRowView {
+/** One movement of the gold: its day, what it was, and the gold it brought or took. */
+export interface GoldRowView {
 	readonly key: string;
 	/** "11 Nov". */
 	readonly date: string;
 	readonly what: string;
-	/** "−20". */
+	/** "−20", "+2". */
 	readonly gold: string;
-	/** "20 gold spent". */
+	/** "20 gold spent", "2 gold earned". */
 	readonly goldLabel: string;
 }
 
-/** The last purchases (M10 S3, S4). */
-export interface PurchasesView {
+/** A list of the purse: the last purchases (M10 S3, S4) or the last movements (M14 H3 S18). */
+export interface GoldListView {
 	readonly title: string;
-	readonly rows: readonly PurchaseRowView[];
+	readonly rows: readonly GoldRowView[];
 	/** Said in place of the rows when there are none; `null` otherwise. */
 	readonly empty: string | null;
 }
@@ -91,7 +91,9 @@ export interface ShopView {
 	/** `null` while the shop is read; shown offline too, since `Shop.md` is in the vault. */
 	readonly offers: ShopOffersView | null;
 	/** `null` while the shop is read. */
-	readonly purchases: PurchasesView | null;
+	readonly purchases: GoldListView | null;
+	/** `null` while the shop is read. */
+	readonly movements: GoldListView | null;
 }
 
 /** The key the screen hands back for the reward `id`. */
@@ -117,7 +119,7 @@ export function goldText(gold: number, t: Translator): string {
  */
 export function shopView(shop: ShopSnapshot | null, busy: string | null, t: Translator): ShopView {
 	const title = t('screen.shop');
-	if (shop === null) return { title, gold: null, note: { text: t('shop.loading'), tone: 'quiet' }, rewards: null, offers: null, purchases: null };
+	if (shop === null) return { title, gold: null, note: { text: t('shop.loading'), tone: 'quiet' }, rewards: null, offers: null, purchases: null, movements: null };
 	const gold = spendableGold(shop);
 	return {
 		title,
@@ -129,7 +131,8 @@ export function shopView(shop: ShopSnapshot | null, busy: string | null, t: Tran
 			empty: shop.rewards.length === 0 ? t('shop.rewards.empty') : null,
 		},
 		offers: offersView(shop, gold, busy, t),
-		purchases: purchasesView(shop, t),
+		purchases: goldList('shop.purchases', shop.purchases, t),
+		movements: goldList('shop.movements', shop.movements, t),
 	};
 }
 
@@ -149,19 +152,37 @@ function offersView(shop: ShopSnapshot, gold: number | null, busy: string | null
 	};
 }
 
-function purchasesView(shop: ShopSnapshot, t: Translator): PurchasesView {
-	const title = t('shop.purchases.title');
-	if (shop.purchases === null) return { title, rows: [], empty: t('shop.purchases.unknown') };
+function goldList(copy: 'shop.purchases' | 'shop.movements', movements: readonly GoldMovement[] | null, t: Translator): GoldListView {
+	const title = t(`${copy}.title`);
+	if (movements === null) return { title, rows: [], empty: t(`${copy}.unknown`) };
 	return {
 		title,
-		rows: shop.purchases.map((entry, index) => purchaseRow(entry, String(index), t)),
-		empty: shop.purchases.length === 0 ? t('shop.purchases.empty') : null,
+		rows: movements.map((movement, index) => goldRow(movement, String(index), t)),
+		empty: movements.length === 0 ? t(`${copy}.empty`) : null,
 	};
 }
 
-function purchaseRow(entry: PurseEntry, key: string, t: Translator): PurchaseRowView {
-	const spent = wholeGold(Math.abs(entry.gold));
-	return { key, date: dayMonth(entry.date, t), what: entry.what, gold: `${entry.gold > 0 ? '+' : '−'}${spent}`, goldLabel: plural(t, 'shop.spent', spent) };
+function goldRow(movement: GoldMovement, key: string, t: Translator): GoldRowView {
+	const { date, kind, gold } = movement;
+	const amount = wholeGold(Math.abs(gold));
+	const label = gold > 0 ? 'shop.earned' : kind === 'purchase' ? 'shop.spent' : 'shop.lost';
+	return { key, date: dayMonth(date, t), what: movementText(movement, t), gold: `${gold > 0 ? '+' : '−'}${amount}`, goldLabel: plural(t, label, amount) };
+}
+
+/** What moved the gold, in the words of the interface: the server says only the name, and "Level 3" in English. */
+function movementText({ kind, what, gold, level }: GoldMovement, t: Translator): string {
+	switch (kind) {
+		case 'task':
+			return gold < 0 ? t('shop.movement.task.undone', { what }) : what;
+		case 'streak':
+			return t(gold < 0 ? 'shop.movement.streak.undone' : 'shop.movement.streak', { what });
+		case 'bonus':
+			return level === null ? what : t('shop.movement.bonus', { level });
+		case 'opening':
+			return t('shop.movement.opening', { what });
+		default:
+			return what;
+	}
 }
 
 /** "1 row of Dromos/Shop.md could not be read (line 9).", or `null` when every row could. */

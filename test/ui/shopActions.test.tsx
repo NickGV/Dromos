@@ -111,12 +111,12 @@ describe('shopAfter: the shop once a purchase settles (M10 S1-S3)', () => {
 	const COFFEE = aReward('r-coffee', 'Coffee out', 20);
 	const BOOK_WEEK = { id: 'book-week', offer: 'A book of the week', price: 40, why: null, until: null };
 	const row = (what: string, gold: number, offer: string | null = null) => ({ date: '2026-11-11', kind: 'purchase', what, gold, level: null, offer }) as const;
-	const shop: ShopSnapshot = { status: { kind: 'ready' }, gold: 124, rewards: [COFFEE], purchases: [], offers: [BOOK_WEEK], offersUnreadable: [] };
+	const shop: ShopSnapshot = { status: { kind: 'ready' }, gold: 124, rewards: [COFFEE], purchases: [], movements: [], offers: [BOOK_WEEK], offersUnreadable: [] };
 
 	it('shows the gold left, the purchase first, and takes a bought offer away', () => {
 		const entry = row('A book of the week', -40, 'book-week');
 
-		expect(shopAfter(shop, { kind: 'bought', item: { name: 'A book of the week', price: 40 }, gold: 84, entry })).toEqual({ ...shop, gold: 84, purchases: [entry], offers: [] });
+		expect(shopAfter(shop, { kind: 'bought', item: { name: 'A book of the week', price: 40 }, gold: 84, entry })).toEqual({ ...shop, gold: 84, purchases: [entry], movements: [entry], offers: [] });
 	});
 
 	it('keeps the offers after buying a reward, and only the last five purchases', () => {
@@ -125,6 +125,14 @@ describe('shopAfter: the shop once a purchase settles (M10 S1-S3)', () => {
 
 		expect(after.offers).toEqual([BOOK_WEEK]);
 		expect(after.purchases?.map(({ what }) => what)).toEqual(['Coffee out', 'a', 'b', 'c', 'd']);
+	});
+
+	it('puts the purchase first among the movements too, and only the last twenty (M14 H3 S18)', () => {
+		const before = Array.from({ length: 20 }, (_, index) => ({ date: '2026-11-10', kind: 'task', what: `Run ${index}`, gold: 2, level: null }) as const);
+		const after = shopAfter({ ...shop, movements: before }, { kind: 'bought', item: COFFEE, gold: 104, entry: row('Coffee out', -20) });
+
+		expect(after.movements).toHaveLength(20);
+		expect(after.movements?.slice(0, 2).map(({ what }) => what)).toEqual(['Coffee out', 'Run 0']);
 	});
 
 	it('shows the gold a refusal read, and changes nothing after any other outcome', () => {

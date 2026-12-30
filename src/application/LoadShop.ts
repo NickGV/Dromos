@@ -1,4 +1,4 @@
-import { lastPurchases, openOffers, type Offer, type PurseEntry, type Reward } from '../domain';
+import { lastMovements, lastPurchases, openOffers, type GoldMovement, type Offer, type PurseEntry, type Reward } from '../domain';
 import type { Clock, OfferLoadResult, OfferRepository, RememberedGame, ServerPurse, ServerReward, ServerState, UnreadableNoteRow } from '../ports';
 import type { ServedGame } from './ServedGame';
 import { statusForFailure, type FailedStatus } from './statusForFailure';
@@ -19,10 +19,14 @@ export interface ShopSnapshot {
 	readonly offersUnreadable: readonly UnreadableNoteRow[];
 	/** The last purchases of the last year, newest first (M10 S4); `null` when this device has never known them. */
 	readonly purchases: readonly PurseEntry[] | null;
+	/** The last movements of the gold in the last year, of any kind, newest first (M14 H3 S18); `null` as the purchases. */
+	readonly movements: readonly GoldMovement[] | null;
 }
 
 /** How many purchases the Shop lists. */
 export const SHOP_PURCHASES = 5;
+/** How many movements of the gold it lists: some days of play. */
+export const SHOP_MOVEMENTS = 20;
 
 export interface LoadShopDeps {
 	readonly game: Pick<ServedGame, 'last' | 'state' | 'purse'>;
@@ -73,6 +77,7 @@ export class LoadShop {
 			offers: openOffers(offers, new Set(purse?.offersBought), this.deps.clock.today()),
 			offersUnreadable: unreadable,
 			purchases: purse && lastPurchases(purchasesOf(purse), SHOP_PURCHASES),
+			movements: purse && lastMovements(movementsOf(purse), SHOP_MOVEMENTS),
 		};
 	}
 
@@ -92,4 +97,8 @@ export function rewardOf({ id, name, notes, price }: ServerReward): Reward {
 
 function purchasesOf(purse: ServerPurse): PurseEntry[] {
 	return purse.entries.flatMap(({ day, kind, what, gold, offer }) => (kind === 'purchase' ? [{ date: day, kind, what, gold, level: null, offer }] : []));
+}
+
+function movementsOf(purse: ServerPurse): GoldMovement[] {
+	return purse.entries.map(({ day, kind, what, gold, level }) => ({ date: day, kind, what, gold, level }));
 }

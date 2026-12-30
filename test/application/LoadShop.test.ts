@@ -26,7 +26,7 @@ describe('LoadShop: the gold, the rewards and the purchases (H3 S11)', () => {
 	it('reads them from the server, and can sell', async () => {
 		const { load, server } = setup();
 
-		expect(await load.execute()).toEqual({ status: { kind: 'ready' }, gold: 124, rewards: REWARDS, offers: [], offersUnreadable: [], purchases: [] });
+		expect(await load.execute()).toEqual({ status: { kind: 'ready' }, gold: 124, rewards: REWARDS, offers: [], offersUnreadable: [], purchases: [], movements: [] });
 		expect(server.told).toEqual([]);
 	});
 
@@ -39,6 +39,30 @@ describe('LoadShop: the gold, the rewards and the purchases (H3 S11)', () => {
 		expect(purchases?.[4]).toEqual({ date: '2026-11-02', kind: 'purchase', what: 'Film', gold: -15, level: null, offer: 'film' });
 	});
 
+	it('lists the last twenty movements of any kind, newest first (S18)', async () => {
+		const entries = [
+			entry('2026-11-01', 'Tea'),
+			...Array.from({ length: 16 }, (_, index) => entry('2026-11-02', `Run ${index}`, { kind: 'task', gold: 2, taskId: 't-run' })),
+			entry('2026-11-03', 'Read', { kind: 'streak', gold: 5, taskId: 't-read', taskDay: '2026-11-03' }),
+			entry('2026-11-03', 'Level 3', { kind: 'bonus', gold: 30, level: 3 }),
+			entry('2026-11-03', 'Screen time', { kind: 'habit', gold: -5, taskId: 't-screen', taskDay: '2026-11-02' }),
+			entry('2026-11-04', 'Film', { gold: -15, offer: 'film' }),
+			entry('2026-10-31', 'Habitica', { kind: 'opening', gold: 90 }),
+		];
+
+		const { movements } = await setup({ entries }).load.execute();
+
+		expect(movements).toHaveLength(20);
+		expect(movements?.slice(0, 5)).toEqual([
+			{ date: '2026-11-04', kind: 'purchase', what: 'Film', gold: -15, level: null },
+			{ date: '2026-11-03', kind: 'habit', what: 'Screen time', gold: -5, level: null },
+			{ date: '2026-11-03', kind: 'bonus', what: 'Level 3', gold: 30, level: 3 },
+			{ date: '2026-11-03', kind: 'streak', what: 'Read', gold: 5, level: null },
+			{ date: '2026-11-02', kind: 'task', what: 'Run 15', gold: 2, level: null },
+		]);
+		expect(movements?.map(({ what }) => what)).not.toContain('Tea');
+	});
+
 	it('gives what this device remembers before the server answers, and sells nothing with it', async () => {
 		const { load, reopen, server } = setup({ offers: [anOffer('walk'), anOffer('film')], entries: [entry('2026-11-02', 'Film')], offersBought: ['film'] });
 		await load.execute();
@@ -47,7 +71,7 @@ describe('LoadShop: the gold, the rewards and the purchases (H3 S11)', () => {
 
 		const shop = await reopen().execute((remembered) => shown.push(remembered));
 
-		expect(shown).toEqual([{ status: { kind: 'reading' }, gold: 124, rewards: REWARDS, offers: [anOffer('walk')], offersUnreadable: [], purchases: [expect.objectContaining({ what: 'Film' })] }]);
+		expect(shown).toEqual([{ status: { kind: 'reading' }, gold: 124, rewards: REWARDS, offers: [anOffer('walk')], offersUnreadable: [], purchases: [expect.objectContaining({ what: 'Film' })], movements: [expect.objectContaining({ what: 'Film' })] }]);
 		expect(shop).toMatchObject({ status: { kind: 'ready' }, gold: 90 });
 	});
 
@@ -68,7 +92,7 @@ describe('LoadShop: the gold, the rewards and the purchases (H3 S11)', () => {
 		const { load, server } = setup({ offers: [anOffer('walk')] });
 		server.failure = new GameServerError('offline');
 
-		expect(await load.execute()).toEqual({ status: { kind: 'offline' }, gold: null, rewards: null, offers: [anOffer('walk')], offersUnreadable: [], purchases: null });
+		expect(await load.execute()).toEqual({ status: { kind: 'offline' }, gold: null, rewards: null, offers: [anOffer('walk')], offersUnreadable: [], purchases: null, movements: null });
 	});
 
 	it('cannot sell when only the purse fails: an offer may be bought already', async () => {

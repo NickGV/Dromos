@@ -19,7 +19,7 @@ const es = createTranslator('es');
 
 const COFFEE = aReward('r-coffee', 'Coffee out', 20, { notes: 'At the corner café' });
 const BOOK = aReward('r-book', 'A new book', 175);
-const READY: ShopSnapshot = { status: { kind: 'ready' }, gold: 124.62, rewards: [COFFEE, BOOK], purchases: [], offers: [], offersUnreadable: [] };
+const READY: ShopSnapshot = { status: { kind: 'ready' }, gold: 124.62, rewards: [COFFEE, BOOK], purchases: [], movements: [], offers: [], offersUnreadable: [] };
 
 const screen = (shop: ShopSnapshot | null, busy: string | null = null, t = en, choice: StallChoice = NO_CHOICE) => renderToStaticMarkup(<ShopScreen view={stallView(shop, busy, choice, t)} onBuy={noop} onTab={noop} onChoose={noop} onAdd={noop} onDelete={noop} />);
 
@@ -69,13 +69,14 @@ describe('ShopScreen: the stall (M10 S1, S4, S6)', () => {
 			['Your rewards', 'true', '0'],
 			['Esdras&#x27;s offers', 'false', '-1'],
 			['Last purchases', 'false', '-1'],
+			['Gold movements', 'false', '-1'],
 		]);
 		expect(html).toContain('<span class="dromos-stall-tab-long">Your rewards</span><span class="dromos-stall-tab-short">Rewards</span>');
 		for (const { tag } of tabs) {
 			const panel = attribute(tag, 'aria-controls') ?? '';
 			expect(html).toMatch(new RegExp(`<div role="tabpanel" id="${panel}" aria-labelledby="${attribute(tag, 'id') ?? ''}"`));
 		}
-		expect(html.match(/<div role="tabpanel"[^>]*hidden=""/g)).toHaveLength(2);
+		expect(html.match(/<div role="tabpanel"[^>]*hidden=""/g)).toHaveLength(3);
 	});
 
 	it('shows the tab the user chose and hands a tab its click', () => {
@@ -98,8 +99,8 @@ describe('ShopScreen: the stall (M10 S1, S4, S6)', () => {
 		keyDown(event('End'));
 		keyDown(event('Tab'));
 
-		expect(chosen).toEqual(['offers', 'purchases']);
-		expect(focused).toEqual(['[data-tab="offers"]', '[data-tab="purchases"]']);
+		expect(chosen).toEqual(['offers', 'movements']);
+		expect(focused).toEqual(['[data-tab="offers"]', '[data-tab="movements"]']);
 	});
 
 	it('lists the rewards as tiles, each a button named by its ware, its price and whether it can be bought, the first affordable pressed', () => {
@@ -162,7 +163,7 @@ describe('ShopScreen: the stall (M10 S1, S4, S6)', () => {
 	});
 
 	it('says offline that nothing can be bought, and draws no Buy', () => {
-		const html = screen({ status: { kind: 'offline' }, gold: null, rewards: null, purchases: [], offers: [], offersUnreadable: [] });
+		const html = screen({ status: { kind: 'offline' }, gold: null, rewards: null, purchases: [], movements: [], offers: [], offersUnreadable: [] });
 
 		expect(html).toContain('Your server cannot be reached, so nothing can be bought now. Select Sync to try again.');
 		expect(buttons(html).filter(({ tag }) => tag.includes('data-shop-key'))).toEqual([]);
@@ -242,6 +243,23 @@ describe('ShopScreen: the last purchases (M10 S3, S4)', () => {
 		const html = screen(READY, null, en, ON_PURCHASES);
 
 		expect(shownPanels(html)).toContain('Nothing bought yet.');
+	});
+});
+
+describe('ShopScreen: the movements of gold (M14 H3 S18)', () => {
+	const ON_MOVEMENTS: StallChoice = { tab: 'movements', chosen: {} };
+
+	it('lists them in their own tab, what came in and what left', () => {
+		const html = screen({ ...READY, movements: [{ date: '2026-11-11', kind: 'task', what: 'Call the bank', gold: 2, level: null }, { date: '2026-11-10', kind: 'purchase', what: 'A film', gold: -4, level: null }] }, null, en, ON_MOVEMENTS);
+		const shown = shownPanels(html);
+
+		expect(shown).toMatch(/aria-labelledby="[^"]*-tab-movements"/);
+		expect(shown).toMatch(/<span class="dromos-shop-purchase-what">Call the bank<\/span><span class="dromos-shop-purchase-gold"><span aria-hidden="true">\+2<\/span><span class="dromos-visually-hidden">2 gold earned<\/span>/);
+		expect(shown).toContain('4 gold spent');
+	});
+
+	it('says when no gold has moved yet', () => {
+		expect(shownPanels(screen(READY, null, en, ON_MOVEMENTS))).toContain('No gold has moved yet.');
 	});
 });
 

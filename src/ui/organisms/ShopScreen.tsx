@@ -5,8 +5,8 @@ import { StallArt } from '../atoms/StallArt';
 import { WareArt, WareLock } from '../atoms/WareArt';
 import type { DayPeriod } from '../presenters/dayPeriod';
 import type { ScenePaintingView } from '../presenters/sceneArtView';
-import type { PurchasesView } from '../presenters/shopView';
-import { nextTab, type ShopTab, type StallTabView, type StallView, type WareDetailView, type WaresView, type WareTab, type WareTileView } from '../presenters/stallView';
+import type { GoldListView } from '../presenters/shopView';
+import { nextTab, type GoldTab, type ShopTab, type StallTabView, type StallView, type WareDetailView, type WaresView, type WareTab, type WareTileView } from '../presenters/stallView';
 import { ScreenHeader } from './ScreenHeader';
 
 export interface ShopScreenProps {
@@ -33,13 +33,13 @@ export interface ShopScreenProps {
  * The Shop as a stall of the era (M10 S1, S2, S4, S6): its header card, "Shop", then the stall, the
  * merchant behind his counter with the gold on a coin plaque hung at its corner, and on the counter
  * below it a note when the shop cannot sell (offline, without credentials) or is being read, then the
- * tabs: the user's rewards, Esdras's offers and the last purchases. A tab of wares holds a
+ * tabs: the user's rewards, Esdras's offers, the last purchases and the movements of the gold. A tab of wares holds a
  * grid of tiles, each the ware's drawing, name and price, locked with the gold it lacks when the gold
  * cannot reach it, and the detail panel of the chosen one: drawn large, with its notes or Esdras's
  * why and last day, its price, the gold left after it, and Buy, which names what it buys and its
  * price. Buy dearer than the gold stays focusable but held, described by how much is missing. Every
- * tab panel stays in the page, hidden but the chosen one. Offline the offers and the purchases show
- * with no Buy. Every amount is words for screen readers; the drawings are skipped. The stall shows the
+ * tab panel stays in the page, hidden but the chosen one. Offline the offers, the purchases and
+ * the movements show, with no Buy. Every amount is words for screen readers; the drawings are skipped. The stall shows the
  * user's painting of it from the vault in each theme that has one (shop-art S1, S2), the plaque over it.
  */
 export function ShopScreen({ view, period = 'day', painting = null, onBuy, onTab, onChoose, onAdd, onDelete, idPrefix = 'dromos-shop' }: ShopScreenProps) {
@@ -65,7 +65,8 @@ export function ShopScreen({ view, period = 'day', painting = null, onBuy, onTab
 					{view.tabs.length > 0 ? tabList(view, onTab, idPrefix) : null}
 					{view.rewards ? waresPanel(view.rewards, selected === 'rewards', does, idPrefix) : null}
 					{view.offers ? waresPanel(view.offers, selected === 'offers', does, idPrefix) : null}
-					{view.purchases ? purchasesPanel(view.purchases, selected === 'purchases', idPrefix) : null}
+					{view.purchases ? goldPanel('purchases', view.purchases, selected === 'purchases', idPrefix) : null}
+					{view.movements ? goldPanel('movements', view.movements, selected === 'movements', idPrefix) : null}
 				</div>
 			</div>
 		</div>
@@ -227,9 +228,9 @@ function wareDetail(detail: WareDetailView, onBuy: (key: string) => void, onDele
 	);
 }
 
-function purchasesPanel(view: PurchasesView, shown: boolean, idPrefix: string) {
+function goldPanel(tab: GoldTab, view: GoldListView, shown: boolean, idPrefix: string) {
 	return (
-		<div role="tabpanel" id={panelId(idPrefix, 'purchases')} aria-labelledby={tabId(idPrefix, 'purchases')} hidden={!shown} tabIndex={0} className="dromos-stall-panel is-purchases">
+		<div role="tabpanel" id={panelId(idPrefix, tab)} aria-labelledby={tabId(idPrefix, tab)} hidden={!shown} tabIndex={0} className={`dromos-stall-panel is-${tab}`}>
 			<div className="dromos-panel dromos-shop-ledger">
 				{view.empty ? <p className="dromos-shop-ledger-empty">{view.empty}</p> : null}
 				{view.rows.length > 0 ? (

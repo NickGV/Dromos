@@ -111,7 +111,9 @@ The Shop shows the offers not bought yet whose last day is today or later. Dromo
 
 ### The purse
 
-Every movement of gold is kept on the server. `<folder>/Purse.md` (`type: dromos-purse`) holds the purchases and the level bonuses, a table `| date | kind | what | gold | level | offer |`, when [the copy in the vault](frontmatter.md#copy-in-the-vault) is on.
+Every movement of gold is kept on the server, and the **Gold** tab of the Shop lists the last 20 of the last year, newest first: what each quest, streak, habit and level paid, what you bought, and what you took back. Without a connection it shows what this device last knew.
+
+`<folder>/Purse.md` (`type: dromos-purse`) holds the purchases and the level bonuses, a table `| date | kind | what | gold | level | offer |`, when [the copy in the vault](frontmatter.md#copy-in-the-vault) is on.
 
 ## When Dromos talks to your server
 
