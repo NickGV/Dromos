@@ -42,7 +42,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 3. **Compare** as in the rehearsal. If something differs, stop here: nothing has changed for any application.
 4. **Keys.** One for each device and application, with the permissions it needs: `read`, `play` and `edit` for Dromos, Kairos and Esdras; none has `admin`.
 5. **Dromos.** `develop` into `main`, the tag `2.0.0`, BRAT on the 4 devices, and the account in the settings. The copy in the vault is turned on in one of them.
-6. **Kairos.** Its version goes up. It is reinstalled with its data, by "Camino A" of "Firma del APK" in the `HANDOFF.md` of Kairos, and only with Nick's word on that day, since it uninstalls. The permissions of Android are granted again and the account is saved at once: the variant on the phone is the debug one, and until it has an account its purchases go to a fake that gives time for no gold. The first score and the first purchase are looked at in the purse.
+6. **Kairos.** Version 2.0.0 (versionCode 9), ready on `develop`. It is reinstalled with its data, by "Camino A" of "Firma del APK" in the `HANDOFF.md` of Kairos, and only with Nick's word on that day, since it uninstalls. The permissions of Android are granted again and the account is saved at once: the variant on the phone is the debug one, and until it has an account its purchases go to a fake that gives time for no gold. The first score and the first purchase are looked at in the purse.
 7. **Esdras.** The MCP configuration and the `study-research` skill, written by Esdras.
 8. **From here** nothing is played in Habitica. The daily backup is looked at every day for 14 days; then H7.
 
@@ -98,3 +98,9 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
   - After opening it, only the unlocks of that day changed: Kairos counts them again from the phone it is on.
   - Not tried: the Samsung itself, and a copy that Android may restore on its own from the account of Google. The steps delete it before writing ours.
   - The virtual phone and every copy of the data and of the application are deleted. The emulator stays installed, for the day. The steps are in the `HANDOFF.md` of Kairos.
+- **L17 (2026-12-30), brought forward.** Nick: "no podemos ir  avanzando en algo mas?".
+  - The scheduled backup: no cause found on our side. The workflow is active on `main` and passes when started by hand; no run of `17 9 * * *` had appeared by 15:01 UTC. A second hour, 16:43 UTC, is on the local `main` of `dromos-api` (`c0763ab`), not pushed.
+  - Kairos 2.0.0 (versionCode 9) on its local `develop`: 2225 tests passed and the build gives that version.
+  - What 1.0.0 waits for, read in the vault: no broken row is left in the ledgers of November and December, and three devices write their own file since 2026-12-28 (desktop, phone and tablet). The fourth has none. Two weeks from that day end on 2027-01-11.
+  - Whether the cutover has to wait for 1.0.0 is for Nick to decide: S7 of `m14-own-backend.md` says that 1.0.0 ships with Habitica.
+  - `develop` of Dromos has never been pushed. Looked at for private data before proposing it: no key, database address, email or device serial; the test data is invented; the address of the server is in L4 of this document.
