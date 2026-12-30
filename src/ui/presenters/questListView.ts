@@ -20,8 +20,8 @@ export interface QuestRowView {
 	readonly xp: number | null;
 	/** The skills that XP goes to; empty when the task has none or is not priced yet. */
 	readonly skills: readonly SkillRef[];
-	/** Its subtasks, present only when they make it a mission (missions S1). */
-	readonly mission?: Checklist;
+	/** Its subtasks, however few: enough of them make it a mission (missions S1). */
+	readonly checklist?: Checklist;
 }
 
 /** Today's quests split for the list (S8): dailies first, then to-dos. */
@@ -52,7 +52,7 @@ export function questListView(quests: readonly Quest[] | null, today: string, t:
 function row(quest: Quest, due: QuestRowView['due'], prices: ReadonlyMap<string, QuestPrice> | undefined): QuestRowView {
 	const price = prices?.get(quest.id);
 	const view = { id: quest.id, title: quest.title, completed: quest.completed, due, xp: price?.xp ?? null, skills: price?.skills ?? [] };
-	return isMission(quest.checklist) ? { ...view, mission: quest.checklist } : view;
+	return quest.checklist ? { ...view, checklist: quest.checklist } : view;
 }
 
 // ISO dates compare as plain strings; future dates get no label.
@@ -73,7 +73,7 @@ export interface QuestPanelRowView {
 	readonly completed: boolean;
 	/** The kind, "Mission · 2/5" for a mission, each skill, "+X XP" when priced and the due label, in that order. */
 	readonly chips: readonly QuestChipView[];
-	/** A mission's toggle and, once open, its subtasks (missions S5); absent on a plain quest. */
+	/** The toggle of a quest with subtasks and, once open, the subtasks (missions S5, H3 S12); absent on one without. */
 	readonly subtasks?: SubtasksView;
 }
 
@@ -139,7 +139,7 @@ export interface QuestFiltersView {
 export interface QuestPanelOptions {
 	/** The long list is expanded; folded, it shows `QUEST_LIMIT` rows (missions S3, home-fit S3). */
 	readonly expanded?: boolean;
-	/** Ids of the missions whose subtasks are open (missions S5). */
+	/** Ids of the quests whose subtasks are open (missions S5). */
 	readonly openMissions?: ReadonlySet<string>;
 	/** The filter chosen above the list; All by default (missions S6). The header ignores it. */
 	readonly filter?: QuestFilter;
@@ -193,7 +193,7 @@ interface QuestEntry {
 }
 
 function kept({ quest, kind }: QuestEntry, filter: QuestFilter): boolean {
-	if (filter === 'missions') return quest.mission !== undefined;
+	if (filter === 'missions') return isMission(quest.checklist);
 	if (filter === 'todos') return kind === 'quests.kind.todo';
 	if (filter === 'dailies') return kind === 'quests.kind.daily';
 	return filter === 'all';
@@ -213,10 +213,10 @@ function habitRow({ id, title, up, down }: HabitToScore, busy: boolean, t: Trans
 
 function panelRow(row: QuestRowView, kind: QuestKindKey, t: Translator, open: boolean): QuestPanelRowView {
 	const chips: QuestChipView[] = [{ kind: 'type', label: t(kind) }];
-	if (row.mission) chips.push({ kind: 'mission', label: t('quests.mission', { done: row.mission.done, total: row.mission.total }) });
+	if (isMission(row.checklist)) chips.push({ kind: 'mission', label: t('quests.mission', { done: row.checklist.done, total: row.checklist.total }) });
 	chips.push(...row.skills.map((skill) => ({ kind: 'skill' as const, label: skill.name })));
 	if (row.xp !== null) chips.push({ kind: 'xp', label: t('quests.xp', { xp: row.xp }) });
 	if (row.due) chips.push({ kind: 'due', label: row.due.label, tone: row.due.tone });
-	const subtasks = subtasksView(row.mission, open, row.title, t);
+	const subtasks = subtasksView(row.checklist, open, row.title, t);
 	return subtasks ? { id: row.id, title: row.title, completed: row.completed, chips, subtasks } : { id: row.id, title: row.title, completed: row.completed, chips };
 }

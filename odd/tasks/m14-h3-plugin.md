@@ -49,6 +49,7 @@ Branch `feat/h3-plugin` from `develop`, in the worktree `../dromos-worktrees/m14
 | T3.8 | S15, S16 | Texts, documents, fixtures and version 2.0.0 | inline, on `feat/h3-docs` | done: `df34596`, `7a663f1` (L18) |
 | T3.9 | S17 | Adding and deleting rewards in the Shop | inline, on `feat/h3-rewards` | done: the commit of L20 |
 | T3.10 | S18 | The movements of gold in the Shop | inline, on `feat/h3-gold-movements` | done: the commit of L22 |
+| T3.11 | S12 | The subtasks of a quest that is no mission | inline, on `fix/h3-few-subtasks` | done: the commit of L23 |
 
 T3.3 and T3.4 leave `develop` without a working game between them only on the branch: they are merged together.
 
@@ -158,3 +159,6 @@ T3.3 and T3.4 leave `develop` without a working game between them only on the br
   - Seen in a hidden Obsidian with the test user, in English and in Spanish: 19 movements, which add up to the 169 gold on the plaque.
   - Found there and corrected: with four tabs, **Oro** fell alone to a second line at 360 px. The short labels are now closer together on narrow panes, and the four share one line at 360 px. At 320 px one still falls.
   - Not seen: a real phone, which is step 4 of the rehearsal.
+- **L23 (2026-12-30), a quest with one or two subtasks.** Found in the rehearsal on the phone. The user: "no me estan apareciendo las subtareas". Only a mission, 3 subtasks or more (`missions.md` S1), had the chevron that lists them. That was right while they were ticked in Habitica; now Dromos is the only place, so with one or two they could not be ticked at all (S12). Every quest with subtasks has the chevron now. What a mission is does not change: its chip, its filter and the campaigns keep the 3.
+  - Four tests seen failing first; then the whole suite (2969), the lint and the build passed. Risk: none.
+  - Seen in a hidden Obsidian at 384 px: the two subtasks of a to-do ticked, one unticked and the to-do completed, and each step read back from the test server.
