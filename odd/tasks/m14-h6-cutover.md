@@ -11,7 +11,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 - **S2 Rehearsed.** The same import, with the real account, is first written for a user that is not Nick's, and played with a vault that is not the real one.
 - **S3 The same game.** "After importing, the level and the XP per skill that the server computes equal what `Character.md` shows that day." The gold is the one of Habitica, rounded down. The number of open to-dos and dailies is the one Habitica shows.
 - **S4 The way back.** For 14 days the Habitica account is not touched, and the notes of before the server are not written.
-  - Dromos goes back by installing the last 1.x. What was done on the server since the cutover is not in Habitica.
+  - Dromos goes back by installing 0.37.0. What was done on the server since the cutover is not in Habitica.
   - Kairos does not go back: its database moves to version 20, and an older Kairos cannot open it. If the server fails, no time can be bought and the blocks stay; the scores wait in the queue.
 - **S5 A copy that is proven.** No real data is written in production before the daily backup has run once in green, and its passphrase is kept outside GitHub.
 - **S6 The importer is Nick's.** Only Nick runs it, with his credentials of Habitica in his own terminal.
@@ -24,7 +24,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 | T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | done (L2 to L5, L13); the daily backup ran on its own (L20) |
 | T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated over the app of today. Not needed if Kairos is reinstalled with its data (L16) | replaced by L16; the key stays as the other way |
 | T6.4 | with Nick | The rehearsal, below | done (L8 to L15) |
-| T6.5 | with Nick | The cutover, below | ready: it waits only for the date, from Nick. It does not wait for Dromos 1.0.0 (L21) |
+| T6.5 | with Nick | The cutover, below | set for the night of 2026-12-30, from another computer (L22). It does not wait for Dromos 1.0.0 (L21) |
 
 ## The rehearsal
 
@@ -46,14 +46,106 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 7. **Esdras.** The MCP configuration and the `study-research` skill, written by Esdras.
 8. **From here** nothing is played in Habitica. The daily backup is looked at every day for 14 days; then H7.
 
-## To go on from another computer
+## The day, from another computer
 
-- **Code.** Everything is on GitHub: `develop` of Dromos and of Kairos, `main` of `dromos-api`. Dromos and Kairos stay on `develop` until the day of the cutover.
-- **Read first.** This document, then the last entries of its log. Kairos: "Firma del APK" in its `HANDOFF.md`. The server: "Databases" in the README of `dromos-api`.
-- **Sign in again.** GitHub, and Vercel with the personal account. No key or password is in the repositories.
-- **The daily backup.** Seen starting on its own on 2026-12-30 (L20). To look at it: `gh api 'repos/NickGV/dromos-api/actions/runs?event=schedule' --jq '.workflow_runs[]|[.conclusion,.created_at]|join(" ")'`, or the runs marked "Scheduled" in the Actions tab.
-- **Kairos.** The key that signs it depends on the computer that builds it. On the Omarchy machine, compare its key first: if it is the one of the phone, 2.0.0 installs over the version of today with nothing to uninstall (Camino B). From any other, only Camino A. In both cases on the day of the cutover, not before.
-- **What is missing.** The date of the cutover, from Nick (L21).
+Set for the night of 2026-12-30, on a computer that is not the one where this was prepared (L22). It is "The day" with its commands. An agent that helps reads this section whole before the first one: it does not have the memory of the sessions before.
+
+**Rules**
+
+- Nick says yes before each of these, one yes for one step: `--write`, the push of `main` with its tag, and installing or uninstalling on each device.
+- Nick alone types the credentials of Habitica and makes the keys, in a terminal of their own. No key, token or password goes into a chat, a note or a commit.
+- The commits are of NickGV, with no attribution line: look at `git config user.name` and `user.email` in each clone first.
+- The vault is only read. On a device, always `adb -s <serial>`, and never `connectedAndroidTest`.
+- Nothing is played between A and F: no task completed, nothing bought.
+- C ends before midnight, or it is left for another day: on the day of the import, the dailies of the day before cannot be marked any more (E14 of `h2-engine.md`).
+
+**Where it can stop**
+
+- Before the `--write` of C: nothing has changed.
+- After it and before E: no application uses it yet. Another day it is done again with a new user, since Habitica goes on.
+- After E: Dromos goes back by installing 0.37.0 (S4).
+- After F: Kairos does not go back. That is why it goes last.
+
+### A. Prepare (changes nothing)
+
+1. The code, with Node 24. If there are clones of before, use them after `git fetch` and a look at `git status`.
+
+   ```bash
+   mkdir -p ~/m14 && cd ~/m14
+   git clone https://github.com/NickGV/dromos-api.git
+   git clone -b develop https://github.com/NickGV/Dromos.git
+   git clone -b develop https://github.com/NickGV/kairos.git
+   npm ci --prefix dromos-api && npm ci --prefix Dromos
+   ```
+
+2. Vercel, with the personal account: `npm i -g vercel`, `vercel login`, and `vercel whoami` says `nickgv`.
+3. The short way to production, in the terminal of C and D. It has to be an empty folder:
+
+   ```bash
+   cd "$(mktemp -d)"
+   prod() { vercel env run -p dromos-api --scope nickgvs-projects -e production -- npm --prefix ~/m14/dromos-api run -s "$@"; }
+   prod admin -- list-keys 00000000-0000-0000-0000-000000000000
+   ```
+
+   **Expected result:** "There is no such user".
+
+4. The key that signs Kairos: `keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep SHA256`. If it is `07:45:27:DA…A7:5D:D2:4F` (whole in the `HANDOFF.md` of Kairos), F is Camino B, with nothing to uninstall. If not, Camino A.
+5. Build Kairos: `./gradlew :app:assembleDebug` in `~/m14/kairos`. `gradle.properties` has the paths of the JDK of the Omarchy machine.
+
+### B. Close what is open (Nick)
+
+1. Habitica: open it, start the day if it asks, and mark the dailies of yesterday and of today that were done.
+2. Kairos, on the phone and on the tablet: no purchase waiting for an answer, and a backup made from the application.
+3. Dromos 0.37.0 on the 4 devices: open, **Sync**, and wait for the vault to finish syncing. One on an older version is updated first.
+4. Write down what Dromos shows: the level, the XP and each skill; and the gold of Habitica.
+
+### C. Import (Nick)
+
+```bash
+prod admin -- create-user America/Bogota        # prints: User <id>
+export HABITICA_USER_ID=<user id of Habitica>
+read -rs HABITICA_API_TOKEN && export HABITICA_API_TOKEN
+prod import -- <id> ~/Documents/logos/Dromos    # writes nothing
+```
+
+A `Problem` is solved before going on, and every `Warning` is read. In the rehearsal there were 4 rewards, and those of Kairos were left out. Then the same command with `--write`, which ends in "Written".
+
+Compare with B4: the level, the XP of each skill, the gold rounded down, and the open to-dos and dailies of Habitica. **If something differs, stop here.** Then `unset HABITICA_API_TOKEN`.
+
+With the data inside, one backup by hand: `gh workflow run backup.yml -R NickGV/dromos-api`, and it has to end in green.
+
+### D. Keys (Nick)
+
+One for each device and application: `prod admin -- create-key <id> <name> read,play,edit`. Each is shown once: straight to the password manager.
+
+- Dromos, four: `dromos-desktop`, `dromos-phone`, `dromos-tablet` and one for the fourth device.
+- Kairos, two: `kairos-phone` and `kairos-tablet`.
+- Esdras, one: `esdras`.
+
+### E. Dromos 2.0.0
+
+1. On `develop`: in `CHANGELOG.md`, the date in place of "Unreleased", as `chore(release): 2.0.0`. The version is already in the files.
+2. `git switch main && git pull --ff-only && git merge --no-ff develop`, then `npm test && npm run lint && npm run build`.
+3. With Nick's yes: `git push origin develop main`, `git tag 2.0.0 && git push origin 2.0.0`. The tag publishes: wait for "Release Obsidian plugin" in green.
+4. On each device: update Dromos from BRAT and see 2.0.0 in the list of plugins; then in the settings of Dromos the address `https://dromos-api.vercel.app`, the user id and the key of that device, and **Check**.
+5. On one of them only, turn on **Copy in the vault**.
+6. Try one: complete a quest, look at what it paid, and **Undo**.
+
+### F. Kairos 2.0.0
+
+The phone first, then the tablet, each with Nick's yes.
+
+1. Copy the data out and check the copy: steps 2 and 3 of Camino A, also with Camino B.
+2. Camino B: `adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk`. Camino A: steps 4 and 5.
+3. At once, in **Cuenta de tu servidor**: the address, the user id and its key, and **Guardar y verificar**. Until then its purchases are pretended.
+4. The protection runs: `adb -s <serial> shell dumpsys activity services com.nickgv.kairos | grep isForeground=true`.
+5. On the phone: one purchase, and it shows in the **Gold** tab of the Shop. On the tablet: no score rule and no Obsidian folder, and auto-start allowed in the settings of Android.
+
+### G. After
+
+- Esdras is connected in its own session (T5.3). It can be another day; until then it does not write in Habitica.
+- Nothing is played in Habitica from here. Its account is not deleted.
+- What happened goes in the log below, and the backup is looked at every day for 14 days: `gh api 'repos/NickGV/dromos-api/actions/runs?event=schedule' --jq '.workflow_runs[]|[.conclusion,.created_at]|join(" ")'`.
 
 ## Log
 
@@ -128,3 +220,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
   - Nothing technical is left before the day. What is left is Nick's: whether it waits for 1.0.0, and the date.
 - **L21 (2026-12-30), 1.0.0 is not waited for.** Nick: "si dale porfavor" (L24 of `m14-own-backend.md`). Only the date is missing. It is not a go-ahead for the day itself: importing, publishing 2.0.0 and reinstalling Kairos are asked for on that day.
   - Added to step 1: the dailies of yesterday, a finding of the rehearsal that was only in this log, and 0.37.0 on the four devices. On 2026-12-30 three have written their ledger of December (desktop, phone and tablet).
+- **L22 (2026-12-30), tonight, from another computer.** Nick: "hoy mismo podriamos hacerlo no? seria en la noche donde tenga las otras dos maquinas", and about the computer where this was prepared, "esta no la voy a tener".
+  - "To go on from another computer" is now "The day, from another computer", with the commands. Each step that writes, publishes or installs still asks for Nick's yes at that moment.
+  - Tried here as if it were that computer, from new clones of GitHub: the server installs and its commands reach production from an empty folder (only read), and Kairos builds as 2.0.0 (versionCode 9). Production and Habitica answered at 13:35.
+  - Not tried: that computer itself, its key and its Vercel session.
