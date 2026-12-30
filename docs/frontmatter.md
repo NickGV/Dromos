@@ -195,7 +195,7 @@ The ledger lives on your server. The notes in `<folder>/Ledger/` are for reading
 It is off until you turn it on, and it is of one device, one server and one Dromos folder. Turn it on in one device only, or two would write the same notes at once. After each sync it writes:
 
 - the rows of the last year that are not in `YYYY-MM.server.md`. In those notes, a row repeated exactly is removed when others are added;
-- the purchases and the level bonuses that are not in `Purse.md`, in the columns its table has; no row of it is changed. The gold of tasks, streaks and habits stays on the server, so the rows of the note do not add up to your gold;
+- the purchases and the level bonuses that are not in `Purse.md`, in the columns its table has; no row of it is changed. The gold of tasks, streaks and habits stays on the server, so the rows of the note do not add up to your gold: the **Gold** tab of the Shop lists every kind;
 - the derived fields of `Character.md` and of the notes in `Skills/`.
 
 It never writes over a progress your server does not have. Before each copy it looks at the notes:

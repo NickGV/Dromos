@@ -1,4 +1,4 @@
-import type { Difficulty, GameRules, LedgerSource, StatId, XpKind } from '../domain';
+import type { Difficulty, GameRules, GoldMovementKind, LedgerSource, StatId, XpKind } from '../domain';
 
 /** The shapes of the game as the server answers it (M14): the same names as its contract. Days are `YYYY-MM-DD`. */
 
@@ -173,7 +173,7 @@ export interface ServerState {
 /** One movement of the gold. */
 export interface ServerPurseEntry {
 	readonly day: string;
-	readonly kind: 'purchase' | 'bonus' | 'task' | 'streak' | 'habit' | 'opening';
+	readonly kind: GoldMovementKind;
 	readonly what: string;
 	/** Negative when it was spent or taken back. */
 	readonly gold: number;

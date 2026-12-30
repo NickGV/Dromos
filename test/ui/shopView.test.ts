@@ -11,9 +11,9 @@ const COFFEE = aReward('r-coffee', 'Coffee out', 20, { notes: 'At the corner caf
 const BOOK = aReward('r-book', 'A new book', 175);
 const ROW = { date: '2026-11-11', kind: 'purchase', what: 'Coffee out', gold: -20, level: null, offer: null } as const;
 
-const ready = (gold: number, rewards = [COFFEE, BOOK]): ShopSnapshot => ({ status: { kind: 'ready' }, gold, rewards, purchases: [], offers: [], offersUnreadable: [] });
+const ready = (gold: number, rewards = [COFFEE, BOOK]): ShopSnapshot => ({ status: { kind: 'ready' }, gold, rewards, purchases: [], movements: [], offers: [], offersUnreadable: [] });
 /** What a device that has never heard from the server shows. */
-const unknown = (status: ShopSnapshot['status']): ShopSnapshot => ({ status, gold: null, rewards: null, purchases: null, offers: [], offersUnreadable: [] });
+const unknown = (status: ShopSnapshot['status']): ShopSnapshot => ({ status, gold: null, rewards: null, purchases: null, movements: null, offers: [], offersUnreadable: [] });
 
 describe('shopView: the gold (M10 S1, S4)', () => {
 	it('shows the gold as a whole number, named in words for screen readers', () => {
@@ -207,5 +207,58 @@ describe("shopView: Esdras's offers (M10 S2)", () => {
 
 		expect(view.offers?.rows.map((row) => row.name)).toEqual(['A book of the week']);
 		expect(view.offers?.rows[0]?.buy).toBeNull();
+	});
+});
+
+describe('shopView: the movements of gold (M14 H3 S18)', () => {
+	type Movement = NonNullable<ShopSnapshot['movements']>[number];
+	const moved = (kind: Movement['kind'], what: string, gold: number, level: number | null = null): Movement => ({ date: '2026-11-11', kind, what, gold, level });
+	const rows = (movement: Movement, t = en) => shopView({ ...ready(124), movements: [movement] }, null, t).movements?.rows.map(({ what, gold, goldLabel }) => [what, gold, goldLabel])[0];
+
+	it('lists each movement with its day, what it was and its gold with the sign', () => {
+		const movements = [moved('task', 'Call the bank', 2), { ...moved('purchase', 'A film', -4), date: '2026-11-09' }];
+
+		expect(shopView({ ...ready(124), movements }, null, en).movements).toEqual({
+			title: 'Gold movements',
+			rows: [
+				{ key: '0', date: '11 Nov', what: 'Call the bank', gold: '+2', goldLabel: '2 gold earned' },
+				{ key: '1', date: '9 Nov', what: 'A film', gold: '−4', goldLabel: '4 gold spent' },
+			],
+			empty: null,
+		});
+	});
+
+	it('says where the gold of each kind came from, or why it left', () => {
+		expect(rows(moved('habit', 'Screen time', 1))).toEqual(['Screen time', '+1', '1 gold earned']);
+		expect(rows(moved('habit', 'Screen time', -5))).toEqual(['Screen time', '−5', '5 gold lost']);
+		expect(rows(moved('streak', 'Read', 5))).toEqual(['Streak: Read', '+5', '5 gold earned']);
+		expect(rows(moved('bonus', 'Level 3', 30, 3))).toEqual(['Level 3 bonus', '+30', '30 gold earned']);
+		expect(rows(moved('opening', 'Habitica', -82))).toEqual(['Adjustment from Habitica', '−82', '82 gold lost']);
+	});
+
+	it('tells what was taken back from what was done', () => {
+		expect(rows(moved('task', 'Call the bank', -1))).toEqual(['Undone: Call the bank', '−1', '1 gold lost']);
+		expect(rows(moved('streak', 'Read', -5))).toEqual(['Streak undone: Read', '−5', '5 gold lost']);
+	});
+
+	it('says it in Spanish too', () => {
+		expect(rows(moved('bonus', 'Level 3', 30, 3), es)).toEqual(['Bono del nivel 3', '+30', '30 monedas de oro ganadas']);
+		expect(rows(moved('streak', 'Leer', 5), es)?.[0]).toBe('Racha: Leer');
+		expect(rows(moved('streak', 'Leer', -5), es)?.[0]).toBe('Racha deshecha: Leer');
+		expect(rows(moved('task', 'Llamar al banco', -1), es)).toEqual(['Deshecho: Llamar al banco', '−1', '1 moneda de oro perdida']);
+		expect(rows(moved('opening', 'Habitica', 90), es)?.[0]).toBe('Ajuste desde Habitica');
+	});
+
+	it('names a bonus as the server does when it says no level', () => {
+		expect(rows(moved('bonus', 'A gift', 5))?.[0]).toBe('A gift');
+	});
+
+	it('shows them offline too, and says when there are none or it has never known them', () => {
+		expect(shopView({ ...unknown({ kind: 'offline' }), movements: [moved('task', 'Run', 2)] }, null, en).movements?.rows).toHaveLength(1);
+		expect(shopView(ready(10), null, en).movements).toMatchObject({ rows: [], empty: 'No gold has moved yet.' });
+		expect(shopView(ready(10), null, es).movements).toMatchObject({ title: 'Movimientos de oro', empty: 'Aún no se ha movido oro.' });
+		expect(shopView(unknown({ kind: 'offline' }), null, en).movements).toMatchObject({ rows: [], empty: 'The movements of your gold will show here once your server answers.' });
+		expect(shopView(unknown({ kind: 'offline' }), null, es).movements).toMatchObject({ empty: 'Los movimientos de tu oro aparecerán aquí cuando tu servidor responda.' });
+		expect(shopView(null, null, en).movements).toBeNull();
 	});
 });

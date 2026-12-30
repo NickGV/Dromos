@@ -5779,8 +5779,8 @@ body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure imag
 	.dromos-root .dromos-panel.dromos-ware-detail { position: sticky; top: 12px; }
 }
 
-/* The last purchases (M10 S3): journal lines of the purse, as the chronicle's deeds, the day in
-   small caps, the reward in ink and the gold it took in ochre ink. */
+/* The last purchases (M10 S3) and the movements of the gold (M14 H3 S18): journal lines of the purse,
+   as the chronicle's deeds, the day in small caps, what it was in ink and its gold in ochre ink. */
 .dromos-root .dromos-shop-ledger { padding: 4px 18px; }
 .dromos-root .dromos-shop-purchase-list { margin: 0; padding: 0; list-style: none; }
 .dromos-root .dromos-shop-purchase {
@@ -5809,7 +5809,8 @@ body:not(.theme-light) .dromos-root .dromos-portrait-art.has-painted-figure imag
 @container dromos-view (max-width: 472px) {
 	.dromos-root .dromos-stall-counter { padding: 16px 10px 20px; }
 	.dromos-root .dromos-stall-tabs { gap: 0; }
-	.dromos-root button.dromos-stall-tab { flex: 1 1 auto; padding: 6px 8px 9px; font-size: 16px; }
+	/* Tight enough for the four short labels to share one line at 360 px, in Spanish too. */
+	.dromos-root button.dromos-stall-tab { flex: 1 1 auto; min-width: 44px; padding: 6px 4px 9px; font-size: 16px; letter-spacing: 0.03em; }
 	.dromos-root .dromos-stall-tab-long { display: none; }
 	.dromos-root .dromos-stall-tab-short { display: inline; }
 	.dromos-root .dromos-wares { padding: 14px 8px 8px; gap: 8px; }

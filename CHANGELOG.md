@@ -15,6 +15,7 @@ Dromos leaves Habitica. The tasks, the progress and the gold live on [a server o
 - **Everything works without a connection**: what you do shows at once, waits on the device and is sent once, in order, when the server answers. What the server refuses is dropped and told. Only buying, changing your rewards and sending a task from a note need a connection.
 - **Your rewards are yours to write**: add them and delete them in the Shop.
 - **Gold for what you do**: to-dos, dailies and streaks pay gold, and habits pay or cost it. The amounts can be changed in the new `gold` section of `Rules.md`.
+- **Where your gold comes from**: a new tab of the Shop, **Gold**, lists its last movements, in and out.
 - **Copy in the vault**: a setting, off by default and for one device only, that writes the ledger, the purse and the progress into your notes after each sync, for whoever reads them there. The ledger notes of before are never touched.
 - **Check**, in the settings: asks the server whose key it is and what it can do.
 
