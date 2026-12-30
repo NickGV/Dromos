@@ -22,8 +22,8 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 |---|---|---|---|
 | T6.1 | Nick | See what the import would do with the real account, without writing (commands in `README.md` of `dromos-api`, "Importing from Habitica") | done: clean, with one fault of the importer fixed (L6, L7); the counts are those of Habitica (L11) |
 | T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | done (L2 to L5); still to be seen by Nick: that the kept passphrase opens a copy |
-| T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated without losing its data | pending |
-| T6.4 | with Nick | The rehearsal, below | in progress: steps 1 to 5 done (L8 to L14); left: revoking the keys `ensayo` and `rehearsal-phone`, and deleting the folder of the phone (6) |
+| T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated over the app of today. Another way is proposed in L15 | pending: the way is for Nick to choose |
+| T6.4 | with Nick | The rehearsal, below | done (L8 to L15) |
 | T6.5 | with Nick | The cutover, below | pending, after T6.3 and T6.4, and after Dromos 1.0.0 closes M13 (assumption: 2.0.0 comes after it) |
 
 ## The rehearsal
@@ -86,3 +86,9 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
   - Said by Nick and not measured: the messages without a connection, and that the Shop has no **Buy** then.
   - Found: a quest with one or two subtasks did not show them, so they could not be ticked. Corrected and played again on the phone (L23 of `m14-h3-plugin.md`).
   - The scheduled backup of the day had not appeared at 14:37 UTC, over five hours after its time.
+- **L15 (2026-12-30), the rehearsal is closed, and another way for Kairos.** Nick: "borra la carpeta y anula las dos claves porfavor".
+  - `logos-ensayo` was already gone from the phone when the agent looked, so nothing was deleted there. The keys `rehearsal-phone` (production) and `ensayo` (test database) are revoked, and each server answers 401 to them. The server on this computer is stopped and the agent's copy of the folder deleted. The user of the rehearsal stays in production with no active key.
+  - Nick asked: "y si borramos la app y la volvemos a cargarr sin la clave de firma?". It can be done. Read on the phone: it has Kairos 1.6.0 (versionCode 8, updated on 2026-12-12, signed with the same key as before), not the 1.3 that `HANDOFF.md` of Kairos describes. So its own backup is the complete one, and the new version reads a backup of before.
+  - That backup leaves out the sessions of the modes, the garden, the proverbs and the review of verses. The build is a debug one, so `run-as` reaches its private folder: the whole database can be copied out before and put back after. That way is **not tried yet**.
+  - Lost either way: the key of the account, which changes in the cutover anyway, and the permissions of Android, to be granted again.
+  - Nothing of Kairos was changed on the phone. To be tried first on an emulator, which this computer does not have installed.
