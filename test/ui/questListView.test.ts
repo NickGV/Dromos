@@ -200,15 +200,15 @@ describe('questPanelView: one list, dailies first, each row with its chips (game
 });
 
 describe('questListView: missions (missions S1)', () => {
-	it('gives a quest with 3 or more subtasks its mission progress, and none to the others', () => {
+	it('gives a quest its subtasks, however few (M14 H3 S12)', () => {
 		const view = questListView(
 			[aQuest('d1', { checklist: { done: 1, total: 3 } }), aQuest('t1', { type: 'todo', checklist: { done: 0, total: 2 } }), aQuest('t2', { type: 'todo' })],
 			TODAY,
 			t,
 		);
 
-		expect(view.dailies[0]?.mission).toEqual({ done: 1, total: 3 });
-		expect(view.todos.map((row) => row.mission)).toEqual([undefined, undefined]);
+		expect(view.dailies[0]?.checklist).toEqual({ done: 1, total: 3 });
+		expect(view.todos.map((row) => row.checklist)).toEqual([{ done: 0, total: 2 }, undefined]);
 	});
 
 	it('chips a mission right after its kind, with its subtasks done out of the total', () => {
@@ -265,6 +265,17 @@ describe('questPanelView: open a mission (missions S5)', () => {
 
 	it('lists the subtasks of the missions the reader opened', () => {
 		expect(questPanelView(list, t, { openMissions: new Set(['m1']) }).rows[0]?.subtasks).toEqual({ open: true, toggleLabel: 'Ocultar las subtareas de Viaje', items });
+	});
+
+	it('opens the one or two subtasks of a quest that is no mission too: Dromos is the only place to tick them (M14 H3 S12)', () => {
+		for (const count of [1, 2]) {
+			const few = questListView([aQuest('t1', { title: 'Pan', type: 'todo', checklist: { done: 1, total: count, items: items.slice(0, count) } })], TODAY, t);
+
+			expect(questPanelView(few, t).rows[0]?.subtasks).toEqual({ open: false, toggleLabel: 'Ver las subtareas de Pan', items: [] });
+			expect(questPanelView(few, t, { openMissions: new Set(['t1']) }).rows[0]?.subtasks?.items).toEqual(items.slice(0, count));
+			expect(questPanelView(few, t).rows[0]?.chips.some((chip) => chip.kind === 'mission')).toBe(false);
+			expect(questPanelView(few, t).filters?.options.find(({ id }) => id === 'missions')?.count).toBe(0);
+		}
 	});
 });
 

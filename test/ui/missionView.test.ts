@@ -25,8 +25,12 @@ describe('subtasksView (missions S5)', () => {
 		expect(subtasksView(plan, true, 'Plan the trip', es)?.toggleLabel).toBe('Ocultar las subtareas de Plan the trip');
 	});
 
-	it('gives no toggle to a checklist that does not make a mission, or that came without titles', () => {
-		expect(subtasksView({ done: 0, total: 2, items: plan.items.slice(0, 2) }, true, 'Small', en)).toBeUndefined();
+	it('opens a checklist too short to be a mission as well (M14 H3 S12)', () => {
+		expect(subtasksView({ done: 1, total: 2, items: plan.items.slice(0, 2) }, true, 'Small', en)?.items).toEqual(plan.items.slice(0, 2));
+	});
+
+	it('gives no toggle without subtasks, or when they came without titles', () => {
+		expect(subtasksView({ done: 0, total: 0, items: [] }, true, 'Empty', en)).toBeUndefined();
 		expect(subtasksView({ done: 1, total: 3 }, true, 'No titles', en)).toBeUndefined();
 		expect(subtasksView(undefined, true, 'Plain', en)).toBeUndefined();
 	});

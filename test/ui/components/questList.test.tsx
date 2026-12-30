@@ -141,6 +141,14 @@ describe('QuestList: complete, tick and take back (H3 S12)', () => {
 		expect(markup.match(/dromos-subtask-play/g)).toHaveLength(2);
 	});
 
+	it('lets the two subtasks of a small quest be ticked', () => {
+		const small = questListView([aQuest('t1', { title: 'Bake', type: 'todo', checklist: { done: 1, total: 2, items: items.slice(0, 2) } })], TODAY, en);
+		const drawn = renderToStaticMarkup(<QuestList view={questPanelView(small, en, { openMissions: new Set(['t1']) })} onPlay={noop} onTick={noop} />);
+
+		expect(drawn).toContain('aria-label="Hide the subtasks of Bake"');
+		expect(drawn.match(/dromos-subtask-play/g)).toHaveLength(2);
+	});
+
 	it('does not call a to-do that is done overdue', () => {
 		expect(markup).not.toContain('Overdue');
 	});
