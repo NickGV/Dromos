@@ -104,3 +104,4 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
   - What 1.0.0 waits for, read in the vault: no broken row is left in the ledgers of November and December, and three devices write their own file since 2026-12-28 (desktop, phone and tablet). The fourth has none. Two weeks from that day end on 2027-01-11.
   - Whether the cutover has to wait for 1.0.0 is for Nick to decide: S7 of `m14-own-backend.md` says that 1.0.0 ships with Habitica.
   - `develop` of Dromos has never been pushed. Looked at for private data before proposing it: no key, database address, email or device serial; the test data is invented; the address of the server is in L4 of this document.
+- **L18 (2026-12-30), pushed.** Nick: "dale te doy permiso", to three branches: `main` of `dromos-api` (`c0763ab`), `develop` of Kairos (`88951f9`) and `develop` of Dromos (`3d366f2`, its first push). No tag, no deploy asked for, nothing on a device.
