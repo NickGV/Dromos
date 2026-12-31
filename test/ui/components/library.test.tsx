@@ -194,7 +194,7 @@ describe('BookCard: the card in the modal (M7 S5)', () => {
 		const html = card(mere({ status: 'planning', started: null }));
 
 		expect(buttonTexts(html)).toEqual(['Empezar a leer', 'Abrir la nota']);
-		expect(html).toMatch(/<button type="button" class="dromos-btn is-primary" aria-describedby="([^"]+)">Empezar a leer<\/button><p class="dromos-book-card-hint" id="\1">Crea la tarea de lectura en Habitica<\/p>/);
+		expect(html).toMatch(/<button type="button" class="dromos-btn is-primary" aria-describedby="([^"]+)">Empezar a leer<\/button><p class="dromos-book-card-hint" id="\1">Crea la tarea de lectura en tus quests<\/p>/);
 	});
 
 	it('offers "Terminar" on a book being read', () => {
@@ -244,7 +244,7 @@ describe('BookCard: the card in the modal (M7 S5)', () => {
 	it('speaks English', () => {
 		const html = card(mere({ status: 'planning', started: null }), { start: true, finish: true }, null, en);
 		expect(buttonTexts(html)).toEqual(['Start reading', 'Open the note']);
-		expect(html).toContain('Creates the reading to-do in Habitica');
+		expect(html).toContain('Creates the reading to-do in your quests');
 	});
 });
 
@@ -328,9 +328,9 @@ describe('LibraryRoom: the habits beside the desk (ADR-017, S2)', () => {
 		expect(html.match(/<li class="dromos-habit is-/g)).toHaveLength(2);
 	});
 
-	it('offers "Enviar a Habitica" only on the habit never sent, and says "Enviando…" while it goes', () => {
-		expect(buttonTexts(roomWithHabits())).toContain('Enviar a Habitica');
-		expect(buttonTexts(roomWithHabits()).filter((text) => text === 'Enviar a Habitica')).toHaveLength(1);
+	it('offers "Enviar a tus quests" only on the habit never sent, and says "Enviando…" while it goes', () => {
+		expect(buttonTexts(roomWithHabits())).toContain('Enviar a tus quests');
+		expect(buttonTexts(roomWithHabits()).filter((text) => text === 'Enviar a tus quests')).toHaveLength(1);
 		expect(roomWithHabits(es, { areaPath: BIBLIOTHEKE, title: 'Releer notas' })).toContain('Enviando…');
 		expect(roomWithHabits(en)).toContain('>Dailies</h3>');
 	});
@@ -366,12 +366,12 @@ describe('LibraryRoom: a reading daily deleted in Habitica (ADR-021)', () => {
 	const deleted: CampaignSnapshot = {
 		campaigns: [],
 		areas: [area({ path: BIBLIOTHEKE, habits: [habit('Leer 10 minutos', { habiticaId: 'd1', repeat: ['mon', 'wed', 'fri'], checklist: ['Elegir libro'] }), habit('Releer notas')] })],
-		issues: [{ campaignPath: BIBLIOTHEKE, taskTitle: 'Leer 10 minutos', kind: 'habitica-task-deleted' }],
+		issues: [{ campaignPath: BIBLIOTHEKE, taskTitle: 'Leer 10 minutos', kind: 'task-deleted' }],
 		lastSyncedAt: new Date('2026-11-09T12:00:00Z'),
 		status: { kind: 'synced' },
 	};
 
-	it('shows its days, its items, "Borrada en Habitica" and "Enviar de nuevo"', () => {
+	it('shows its days, its items, "Borrada en tu servidor" and "Enviar de nuevo"', () => {
 		const html = renderToStaticMarkup(
 			<I18nProvider t={es}>
 				<LibraryRoom view={libraryRoomView(LIBRARY, TODAY, es)} habits={libraryHabitsView(deleted, es)} onOpenShelf={noop} onOpenCard={noop} />
@@ -379,7 +379,7 @@ describe('LibraryRoom: a reading daily deleted in Habitica (ADR-021)', () => {
 		);
 
 		expect(html).toContain('<span class="dromos-habit-meta"><span>lun · mié · vie</span><span>1 ítem</span></span>');
-		expect(html).toContain('Borrada en Habitica');
+		expect(html).toContain('Borrada en tu servidor');
 		expect(html).toContain('Enviar de nuevo');
 	});
 

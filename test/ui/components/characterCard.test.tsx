@@ -117,11 +117,12 @@ describe('CharacterPanel, the plaque (S2)', () => {
 		expect(html).not.toContain('dromos-level-medal');
 	});
 
-	it('keeps the texts of loading, missing and unreadable on the plaque, with the skills and the sync line under them', () => {
+	it('keeps the texts of loading, missing, unreadable and not known yet on the plaque, with the skills and the sync line under them', () => {
 		const states = [
 			[{ kind: 'loading' }, 'Loading the character…'],
 			[{ kind: 'missing', path: 'Dromos/Character.md' }, 'Character not found'],
 			[{ kind: 'unreadable' }, 'The character note could not be read.'],
+			[{ kind: 'no-game' }, 'The character will appear once Dromos has read your server.'],
 		] as const;
 		for (const [state, text] of states) {
 			const html = renderToStaticMarkup(<CharacterPanel state={state} skills={<p>skills</p>} footer={<p>sync line</p>} />);

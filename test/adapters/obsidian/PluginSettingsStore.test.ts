@@ -22,6 +22,9 @@ class FakePlugin implements PluginDataHost {
 const STORED: Settings = {
 	habiticaUserId: 'user-123',
 	habiticaApiToken: 'token-abc',
+	serverAddress: 'https://game.example.org',
+	serverUserId: 'user-456',
+	serverKey: 'key-def',
 	vaultFolder: 'Notas/Dromos',
 	staleAfterDays: 21,
 	language: 'es',
@@ -45,7 +48,7 @@ describe('PluginSettingsStore.load', () => {
 
 	it('uses the default for any field that is not a string', async () => {
 		const store = new PluginSettingsStore(
-			new FakePlugin({ habiticaUserId: 42, habiticaApiToken: null, vaultFolder: ['Dromos'] }),
+			new FakePlugin({ habiticaUserId: 42, habiticaApiToken: null, serverAddress: 1, serverUserId: {}, serverKey: null, vaultFolder: ['Dromos'] }),
 		);
 		expect(await store.load()).toEqual(DEFAULT_SETTINGS);
 	});

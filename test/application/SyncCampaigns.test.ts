@@ -1,528 +1,289 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CampaignState } from '../../src/application/CampaignState';
 import { SyncCampaigns } from '../../src/application/SyncCampaigns';
 import type { Area, Campaign } from '../../src/domain';
-import { TaskSourceError } from '../../src/ports/TaskSourceError';
+import { GameServerError, type ServerState, type ServerTask } from '../../src/ports';
 import { area, campaign, habit, phase, task } from '../domain/campaign/campaignFixtures';
-import { FakeTaskStatusSource } from '../fakes/FakeTaskStatusSource';
-import { FixedClock } from '../fakes/FixedClock';
 import { InMemoryAreaRepository } from '../fakes/InMemoryAreaRepository';
 import { InMemoryCampaignRepository } from '../fakes/InMemoryCampaignRepository';
-import { InMemoryLedgerRepository } from '../fakes/InMemoryLedgerRepository';
-import { row as ledgerRow } from '../domain/ledger/ledgerFixtures';
-import type { LedgerRow } from '../../src/domain';
+import { aServedGame, aServerDaily, aServerState, aServerTodo, NOW, taskId } from '../fakes/serverGame';
 
-const NOW = new Date('2026-10-31T15:00:00.000Z');
-const H1 = '3f2a1c8e-0000-4000-8000-000000000001';
-const H2 = '3f2a1c8e-0000-4000-8000-000000000002';
+const [T1, T2, T3, D1, D2, D3] = [1, 2, 3, 11, 12, 13].map(taskId) as [string, string, string, string, string, string];
+const PATH = 'P/Kairos/README.md';
+const BIBLIOTHEKE = '03 - Areas/Bibliotheke/Archeion - Bibliotheke.md';
 
-const kairos = (): Campaign =>
-	campaign({ path: 'P/Kairos/README.md', phases: [phase('mvp', 'active')], tasks: [task('a', 'mvp', { habiticaId: H1 }), task('b', 'mvp', { habiticaId: H2 }), task('c', 'mvp')] });
+const kairos = (overrides: Partial<Campaign> = {}): Campaign =>
+	campaign({ path: PATH, phases: [phase('mvp', 'active')], tasks: [task('a', 'mvp', { habiticaId: T1 }), task('b', 'mvp', { habiticaId: T2 }), task('c', 'mvp')], ...overrides });
+const salto = (): Campaign => campaign({ path: 'P/Salto/README.md', tasks: [task('Report', null, { habiticaId: T1 })], habits: [habit('Walk', { habiticaId: D1 }), habit('Unsent')] });
+const bibliotheke = (): Area => area({ path: BIBLIOTHEKE, habits: [habit('Read 10 minutes', { habiticaId: D2 }), habit('Reread notes')] });
 
-function setup(options: { campaigns?: Campaign[]; areas?: Area[]; credentials?: boolean; ledger?: LedgerRow[] } = {}) {
-	const state = new CampaignState();
-	const source = new FakeTaskStatusSource();
-	const repository = new InMemoryCampaignRepository(options.campaigns ?? [kairos()]);
-	const areas = new InMemoryAreaRepository(options.areas ?? []);
-	const ledger = new InMemoryLedgerRepository(options.ledger ?? []);
-	const sync = new SyncCampaigns({
-		repository,
-		areas,
-		source,
-		ledger,
-		clock: new FixedClock(NOW, '2026-10-31'),
-		state,
-		hasCredentials: () => options.credentials ?? true,
-	});
-	return { state, source, repository, areas, ledger, sync };
+/** `a` was done some days ago, so the state does not have it; `b` is open. */
+const DONE = aServerTodo(T1, { doneOn: '2026-10-30' });
+const OPEN = aServerTodo(T2, { title: 'b' });
+
+interface Options {
+	readonly campaigns?: Campaign[];
+	readonly areas?: Area[];
+	readonly tasks?: ServerState['tasks'];
+	readonly otherTasks?: readonly ServerTask[];
 }
 
-const completedFlags = (campaigns: readonly Campaign[] | null): boolean[] => campaigns?.[0]?.tasks.map((item) => item.completed) ?? [];
+function setup({ campaigns = [kairos()], areas: areaList = [], tasks = [OPEN], otherTasks = [DONE] }: Options = {}) {
+	const served = aServedGame(aServerState({ tasks }));
+	served.server.otherTasks = otherTasks;
+	const settings = Object.assign(served.settings, { configured: true });
+	const repository = new InMemoryCampaignRepository(campaigns);
+	const areas = new InMemoryAreaRepository(areaList);
+	/** Obsidian opened again on this device. */
+	const reopen = () => {
+		const state = new CampaignState();
+		return { state, sync: new SyncCampaigns({ repository, areas, game: served.reopen().game, clock: served.clock, state, isConfigured: () => settings.configured }) };
+	};
+	return { ...served, settings, repository, areas, ...reopen(), reopen };
+}
 
-describe('SyncCampaigns', () => {
+const completed = (campaigns: readonly Campaign[] | null): boolean[] => campaigns?.[0]?.tasks.map((item) => item.completed) ?? [];
+const streaks = (list: readonly (Campaign | Area)[] | null) => list?.map(({ habits }) => habits.map(({ streak }) => streak));
+const tasksAsked = (asked: readonly string[]) => asked.filter((question) => question.startsWith('tasks'));
+
+describe('SyncCampaigns: the linked tasks of the campaigns (H3 S9)', () => {
 	it('starts idle with no campaigns', () => {
 		expect(setup().state.snapshot()).toEqual({ campaigns: null, areas: null, issues: [], lastSyncedAt: null, status: { kind: 'idle' } });
 	});
 
-	it('lists the campaigns and applies the Habitica status of their linked tasks', async () => {
-		const { sync, source } = setup();
-		source.resolves({ [H1]: { kind: 'completed', completedOn: '2026-10-30' }, [H2]: { kind: 'open' } });
+	it('lists the campaigns with the status of their tasks, and asks only for those the state does not have', async () => {
+		const { sync, server } = setup();
 
 		const snapshot = await sync.execute();
 
-		expect(snapshot.status).toEqual({ kind: 'synced' });
-		expect(snapshot.lastSyncedAt).toEqual(NOW);
-		expect(completedFlags(snapshot.campaigns)).toEqual([true, false, false]);
+		expect(snapshot).toMatchObject({ status: { kind: 'synced' }, lastSyncedAt: NOW, issues: [], areas: [] });
+		expect(completed(snapshot.campaigns)).toEqual([true, false, false]);
 		expect(snapshot.campaigns?.[0]?.tasks[0]?.completedOn).toBe('2026-10-30');
-		expect(source.askedFor).toEqual([[H1, H2]]);
+		expect(server.asked).toEqual(['state', `tasks ${T1}`]);
 	});
 
-	it('flags a task whose Habitica task is gone and keeps the list', async () => {
-		const { sync, source } = setup();
-		source.resolves({ [H1]: { kind: 'missing' }, [H2]: { kind: 'open' } });
+	it('puts the streak on the linked habits', async () => {
+		const { sync, server } = setup({ campaigns: [salto()], tasks: [aServerTodo(T1), aServerDaily(D1, { streak: 12 })] });
+
+		expect(streaks((await sync.execute()).campaigns)).toEqual([[12, null]]);
+		expect(server.asked).toEqual(['state']);
+	});
+
+	it('flags what was deleted, and what the server does not have, and knows their ids', async () => {
+		const { sync } = setup({ campaigns: [kairos(), salto()], tasks: [], otherTasks: [aServerTodo(T2, { deletedOn: '2026-11-02' }), aServerTodo(T1)] });
 
 		const snapshot = await sync.execute();
 
-		expect(snapshot.issues).toEqual([{ campaignPath: 'P/Kairos/README.md', taskTitle: 'a', kind: 'habitica-task-missing' }]);
-		expect(snapshot.campaigns).toHaveLength(1);
+		expect(snapshot.issues).toEqual([
+			{ campaignPath: PATH, taskTitle: 'b', kind: 'task-deleted' },
+			{ campaignPath: 'P/Salto/README.md', taskTitle: 'Walk', kind: 'task-deleted' },
+		]);
+		expect([T1, T2, D1, T3].map((id) => sync.isDeleted(id))).toEqual([false, true, true, false]);
+		expect(sync.isDeleted(T2.toUpperCase())).toBe(true);
 	});
 
-	it('asks for the linked habits too and puts the streak on them', async () => {
-		const salto = campaign({ tasks: [task('a', null, { habiticaId: H1 })], habits: [habit('Stretch', { habiticaId: H2 }), habit('Unsent')] });
-		const { sync, source } = setup({ campaigns: [salto] });
-		source.resolves({ [H1]: { kind: 'open' }, [H2]: { kind: 'daily', streak: 12 } });
+	it('takes a to-do done long ago for completed, never for deleted (ADR-021)', async () => {
+		const { sync } = setup();
+
+		expect((await sync.execute()).issues).toEqual([]);
+		expect(sync.isDeleted(T1)).toBe(false);
+	});
+
+	it('never asks for an id that is not one, which would spoil the question, and flags it as missing', async () => {
+		const { sync, server } = setup({ campaigns: [kairos({ tasks: [task('a', 'mvp', { habiticaId: '[invalid]' }), task('b', 'mvp', { habiticaId: T1.toUpperCase() })] })] });
 
 		const snapshot = await sync.execute();
 
-		expect(source.askedFor).toEqual([[H1, H2]]);
-		expect(snapshot.campaigns?.[0]?.habits.map((item) => item.streak)).toEqual([12, null]);
-	});
-
-	it('makes a request for a project that only has linked habits', async () => {
-		const { sync, source } = setup({ campaigns: [campaign({ habits: [habit('Stretch', { habiticaId: H1 })] })] });
-		source.resolves({ [H1]: { kind: 'daily', streak: 3 } });
-
-		await sync.execute();
-
-		expect(source.calls).toBe(1);
-	});
-
-	it('makes no request when nothing is linked and no project task could be, and still syncs', async () => {
-		const { sync, source } = setup({ campaigns: [campaign({ tasks: [] })] });
-
-		expect((await sync.execute()).status).toEqual({ kind: 'synced' });
-		expect(source.calls).toBe(0);
-		expect(sync.openTodos()).toBeNull();
-	});
-
-	it('shows the campaigns without asking Habitica when the account is not configured', async () => {
-		const { sync, source } = setup({ credentials: false });
-
-		const snapshot = await sync.execute();
-
-		expect(snapshot.status).toEqual({ kind: 'not-configured' });
-		expect(snapshot.campaigns).toHaveLength(1);
-		expect(source.calls).toBe(0);
-	});
-
-	it('keeps the last known Habitica status when a later sync fails', async () => {
-		const { sync, source } = setup();
-		source.resolves({ [H1]: { kind: 'completed', completedOn: '2026-10-30' }, [H2]: { kind: 'open' } }).rejects(new TaskSourceError('Offline'));
-		await sync.execute();
-
-		const snapshot = await sync.execute();
-
-		expect(snapshot.status).toEqual({ kind: 'offline' });
-		expect(completedFlags(snapshot.campaigns)).toEqual([true, false, false]);
-		expect(snapshot.lastSyncedAt).toEqual(NOW);
-	});
-
-	it('maps each failure to its status', async () => {
-		const failures: [Error, unknown][] = [
-			[new TaskSourceError('Unauthorized'), { kind: 'unauthorized' }],
-			[new TaskSourceError('RateLimited', 8), { kind: 'rate-limited', retryAfterSeconds: 8 }],
-			[new TaskSourceError('Unknown'), { kind: 'error' }],
-			[new Error('boom'), { kind: 'error' }],
-		];
-		for (const [failure, status] of failures) {
-			const { sync, source } = setup();
-			source.rejects(failure);
-
-			expect((await sync.execute()).status).toEqual(status);
-		}
-	});
-
-	it('keeps the previous answer for ids the source did not answer', async () => {
-		const { sync, source } = setup();
-		source.resolves({ [H1]: { kind: 'completed', completedOn: '2026-10-30' }, [H2]: { kind: 'open' } }).resolves({ [H2]: { kind: 'open' } });
-		await sync.execute();
-
-		expect(completedFlags((await sync.execute()).campaigns)).toEqual([true, false, false]);
+		expect(tasksAsked(server.asked)).toEqual([`tasks ${T1}`]);
+		expect(snapshot).toMatchObject({ status: { kind: 'synced' }, issues: [{ campaignPath: PATH, taskTitle: 'a', kind: 'task-missing' }] });
+		expect(completed(snapshot.campaigns)).toEqual([false, true]);
+		expect(sync.isDeleted('[invalid]')).toBe(false);
 	});
 
 	it('reads the vault on every sync, so a hand edit shows up', async () => {
-		const { sync, repository, source } = setup({ campaigns: [campaign({ title: 'Old', tasks: [] })] });
+		const { sync, repository } = setup();
 		await sync.execute();
 		Object.assign(repository, { campaigns: [campaign({ title: 'New', tasks: [] })] });
-		source.resolves({});
 
 		expect((await sync.execute()).campaigns?.[0]?.title).toBe('New');
 	});
 
-	it('reports `syncing` as soon as it starts and runs one sync for concurrent calls', async () => {
-		const { sync, source, state } = setup();
-		const release = source.holds({ [H1]: { kind: 'open' }, [H2]: { kind: 'open' } });
-
-		const first = sync.execute();
-		const second = sync.execute();
-		expect(state.snapshot().status).toEqual({ kind: 'syncing' });
-		release();
-		await Promise.all([first, second]);
-
-		expect(source.calls).toBe(1);
-		expect(state.snapshot().status).toEqual({ kind: 'synced' });
-	});
-
-	it('reloads from the vault without asking Habitica and keeps the status and the progress', async () => {
-		const { sync, source, repository, state } = setup();
-		source.resolves({ [H1]: { kind: 'completed', completedOn: '2026-10-30' }, [H2]: { kind: 'open' } });
-		await sync.execute();
-		Object.assign(repository, { campaigns: [campaign({ title: 'Renamed', path: 'P/Kairos/README.md', phases: [phase('mvp', 'active')], tasks: [task('a', 'mvp', { habiticaId: H1 }), task('new', 'mvp', { habiticaId: '3f2a1c8e-0000-4000-8000-000000000009' })] })] });
-
-		const snapshot = await sync.reload();
-
-		expect(source.calls).toBe(1);
-		expect(snapshot.campaigns?.[0]?.title).toBe('Renamed');
-		expect(completedFlags(snapshot.campaigns)).toEqual([true, false]);
-		expect(snapshot.status).toEqual({ kind: 'synced' });
-		expect(snapshot.lastSyncedAt).toEqual(NOW);
-		expect(state.snapshot()).toEqual(snapshot);
-	});
-
-	it('does not start a second read while a sync is running', async () => {
-		const { sync, source } = setup();
-		const release = source.holds({ [H1]: { kind: 'open' }, [H2]: { kind: 'open' } });
+	it('reads `syncing` as soon as it starts and runs one sync for concurrent calls', async () => {
+		const { sync, server, state } = setup();
 
 		const running = sync.execute();
-		const reloaded = sync.reload();
-		release();
+		expect(sync.execute()).toBe(running);
+		expect(state.snapshot().status).toEqual({ kind: 'syncing' });
+		await running;
 
-		expect(await reloaded).toEqual(await running);
-		expect(source.calls).toBe(1);
-	});
-
-	it('answers `error` when the vault cannot be read on a reload, and never rejects', async () => {
-		const { sync, repository } = setup();
-		repository.listActive = () => Promise.reject(new Error('vault down'));
-
-		expect((await sync.reload()).status).toEqual({ kind: 'error' });
-	});
-
-	it('answers `error` and keeps the previous list when the vault cannot be read', async () => {
-		const { sync, repository, source } = setup();
-		source.resolves({ [H1]: { kind: 'open' }, [H2]: { kind: 'open' } });
-		await sync.execute();
-		repository.listActive = () => Promise.reject(new Error('vault down'));
-
-		const snapshot = await sync.execute();
-
-		expect(snapshot.status).toEqual({ kind: 'error' });
-		expect(snapshot.campaigns).toHaveLength(1);
+		expect(server.asked).toHaveLength(2);
 	});
 });
 
-describe('SyncCampaigns: the habits of the reading areas (ADR-017, S4)', () => {
-	const H3 = '3f2a1c8e-0000-4000-8000-000000000003';
-	const H4 = '3f2a1c8e-0000-4000-8000-000000000004';
-	const BIBLIOTHEKE = '03 - Areas/Bibliotheke/Archeion - Bibliotheke.md';
-	const bibliotheke = (): Area => area({ path: BIBLIOTHEKE, habits: [habit('Leer 10 minutos', { habiticaId: H3 }), habit('Releer notas')] });
-	const kairosArea = (): Area => area({ path: '03 - Areas/Kairos/Archeion - Kairos.md', title: 'Archeion - Kairos', skills: ['desarrollador'], habits: [habit('Codear', { habiticaId: H4 })] });
-
-	it('asks for the linked habits of a reading area in the same single request as the campaigns, and puts the streak on them', async () => {
-		const { sync, source } = setup({ areas: [bibliotheke()] });
-		source.resolves({ [H1]: { kind: 'open' }, [H2]: { kind: 'open' }, [H3]: { kind: 'daily', streak: 6 } });
-
-		const snapshot = await sync.execute();
-
-		expect(source.calls).toBe(1);
-		expect(source.askedFor).toEqual([[H1, H2, H3]]);
-		expect(snapshot.areas?.map((item) => item.path)).toEqual([BIBLIOTHEKE]);
-		expect(snapshot.areas?.[0]?.habits.map((item) => item.streak)).toEqual([6, null]);
-		expect(completedFlags(snapshot.campaigns)).toEqual([false, false, false]);
-		expect(snapshot.status).toEqual({ kind: 'synced' });
-	});
-
-	it('asks only for the habits whose skills, their own or else their Archeion\'s, include lector; the snapshot carries every area', async () => {
-		const H5 = '3f2a1c8e-0000-4000-8000-000000000005';
-		const H6 = '3f2a1c8e-0000-4000-8000-000000000006';
-		const learnings = area({
-			path: '03 - Areas/Learnings/Archeion - Learnings.md',
-			title: 'Archeion - Learnings',
-			skills: ['lector'],
-			habits: [habit('Repasar', { habiticaId: H4, skills: ['estudiante'] }), habit('Leer un artículo', { habiticaId: H5 })],
-		});
-		const bible = area({ path: '03 - Areas/Bible/Archeion - Bible.md', title: 'Archeion - Bible', skills: ['teologo'], habits: [habit('Orar', { habiticaId: H6 }), habit('Leer la Biblia', { habiticaId: H1, skills: ['lector'] })] });
-		const { sync, source } = setup({ campaigns: [], areas: [bible, bibliotheke(), learnings, kairosArea()] });
-		source.resolves({ [H1]: { kind: 'daily', streak: 8 }, [H3]: { kind: 'daily', streak: 2 }, [H5]: { kind: 'daily', streak: 1 } });
-
-		const snapshot = await sync.execute();
-
-		expect(source.askedFor).toEqual([[H1, H3, H5]]);
-		expect(snapshot.areas?.map((item) => item.title)).toEqual(['Archeion - Bible', 'Archeion - Bibliotheke', 'Archeion - Learnings', 'Archeion - Kairos']);
-		expect(snapshot.areas?.[0]?.habits.map((item) => item.streak)).toEqual([null, 8]);
-		expect(snapshot.areas?.[3]?.habits[0]?.streak).toBeNull();
-	});
-
-	it('makes one request for a reading-area habit even when no campaign has a linked task', async () => {
-		const { sync, source } = setup({ campaigns: [], areas: [bibliotheke()] });
-		source.resolves({ [H3]: { kind: 'daily', streak: 1 } });
-
+describe('SyncCampaigns: what this device remembers (H3 S5)', () => {
+	it('shows the notes with the last answer before the server gives a new one, also in a later session', async () => {
+		const { sync, reopen, server } = setup();
 		await sync.execute();
+		server.game = { ...server.game, version: 2, tasks: [] };
+		server.otherTasks = [DONE, { ...OPEN, doneOn: '2026-11-10' }];
+		const later = reopen();
+		const shown: unknown[] = [];
 
-		expect(source.askedFor).toEqual([[H3]]);
+		const snapshot = await later.sync.execute(() => shown.push(later.state.snapshot()));
+
+		expect(shown).toMatchObject([{ status: { kind: 'syncing' }, lastSyncedAt: NOW, campaigns: [{ tasks: [{ completed: true }, { completed: false }, { completed: false }] }] }]);
+		expect(completed(snapshot.campaigns)).toEqual([true, true, false]);
 	});
 
-	it('clears the streak of a habit whose daily is gone and flags it with the area path', async () => {
-		const { sync, source } = setup({ areas: [area({ path: BIBLIOTHEKE, habits: [habit('Leer 10 minutos', { habiticaId: H3, streak: 4 })] })] });
-		source.resolves({ [H1]: { kind: 'open' }, [H2]: { kind: 'open' }, [H3]: { kind: 'missing' } });
+	it.each([
+		[new GameServerError('offline'), { kind: 'offline' }],
+		[new GameServerError('unauthorized'), { kind: 'unauthorized' }],
+		[new GameServerError('rate-limited', { retryAfterSeconds: 8 }), { kind: 'rate-limited', retryAfterSeconds: 8 }],
+		[new GameServerError('unavailable'), { kind: 'error' }],
+	] as const)('keeps the last progress and what was deleted when the server does not answer (%s)', async (failure, status) => {
+		const { sync, server } = setup({ campaigns: [salto()], tasks: [aServerTodo(T1)] });
+		const good = await sync.execute();
+		server.failure = failure;
 
-		const snapshot = await sync.execute();
-
-		expect(snapshot.areas?.[0]?.habits[0]?.streak).toBeNull();
-		expect(snapshot.issues).toEqual([{ campaignPath: BIBLIOTHEKE, taskTitle: 'Leer 10 minutos', kind: 'habitica-task-missing' }]);
-	});
-
-	it('with no areas makes the same request as before and carries an empty list', async () => {
-		const { sync, source } = setup();
-		source.resolves({ [H1]: { kind: 'open' }, [H2]: { kind: 'open' } });
-
-		const snapshot = await sync.execute();
-
-		expect(source.askedFor).toEqual([[H1, H2]]);
-		expect(snapshot.areas).toEqual([]);
-		expect(snapshot.campaigns).toHaveLength(1);
-	});
-
-	it('carries the areas without asking Habitica when the account is not configured', async () => {
-		const { sync, source } = setup({ areas: [bibliotheke()], credentials: false });
-
-		const snapshot = await sync.execute();
-
-		expect(source.calls).toBe(0);
-		expect(snapshot.status).toEqual({ kind: 'not-configured' });
-		expect(snapshot.areas?.[0]?.habits.map((item) => item.habiticaId)).toEqual([H3, null]);
-	});
-
-	it('reloads the areas from the vault without asking Habitica, keeping the streaks already known', async () => {
-		const { sync, source, areas } = setup({ areas: [bibliotheke()] });
-		source.resolves({ [H1]: { kind: 'open' }, [H2]: { kind: 'open' }, [H3]: { kind: 'daily', streak: 6 } });
-		await sync.execute();
-		await areas.linkHabitHabiticaId(BIBLIOTHEKE, 'Releer notas', H4);
-
-		const snapshot = await sync.reload();
-
-		expect(source.calls).toBe(1);
-		expect(snapshot.areas?.[0]?.habits.map((item) => [item.habiticaId, item.streak])).toEqual([
-			[H3, 6],
-			[H4, null],
-		]);
-		expect(snapshot.status).toEqual({ kind: 'synced' });
-	});
-
-	it('answers `error` when the areas cannot be read, like the campaigns', async () => {
-		const { sync, source, areas } = setup({ areas: [bibliotheke()] });
-		areas.listAreas = () => Promise.reject(new Error('vault down'));
-
-		expect((await sync.execute()).status).toEqual({ kind: 'error' });
-		expect((await sync.reload()).status).toEqual({ kind: 'error' });
-		expect(source.calls).toBe(0);
-	});
-});
-
-describe('SyncCampaigns: what Habitica deleted (ADR-021, S3)', () => {
-	const D1 = '3f2a1c8e-0000-4000-8000-000000000011';
-	const salto = (): Campaign => campaign({ path: 'P/Salto/README.md', tasks: [task('Informe', null, { habiticaId: H1 })], habits: [habit('Caminar', { habiticaId: D1, streak: 4 })] });
-
-	it('asks for the to-dos of the tasks and the dailies of the habits apart', async () => {
-		const BIBLIOTHEKE = '03 - Areas/Bibliotheke/Archeion - Bibliotheke.md';
-		const H3 = '3f2a1c8e-0000-4000-8000-000000000003';
-		const { sync, source } = setup({ campaigns: [salto()], areas: [area({ path: BIBLIOTHEKE, habits: [habit('Leer 10 minutos', { habiticaId: H3 })] })] });
-		source.resolves({});
-
-		await sync.execute();
-
-		expect(source.requests).toEqual([{ todos: [H1], dailies: [D1, H3] }]);
-	});
-
-	it('flags a daily Habitica deleted, clears its streak and knows its id is deleted', async () => {
-		const { sync, source } = setup({ campaigns: [salto()] });
-		source.resolves({ [H1]: { kind: 'open' }, [D1]: { kind: 'deleted' } });
-
-		const snapshot = await sync.execute();
-
-		expect(snapshot.issues).toEqual([{ campaignPath: 'P/Salto/README.md', taskTitle: 'Caminar', kind: 'habitica-task-deleted' }]);
-		expect(snapshot.campaigns?.[0]?.habits[0]?.streak).toBeNull();
+		expect(await sync.execute()).toEqual({ ...good, status });
+		expect(good.issues).toHaveLength(1);
 		expect(sync.isDeleted(D1)).toBe(true);
-		expect(sync.isDeleted(H1)).toBe(false);
 	});
 
-	it('flags a to-do Habitica deleted when the ledger shows no completion, and knows its id is deleted', async () => {
-		const { sync, source } = setup({ campaigns: [salto()], ledger: [ledgerRow({ habiticaId: 'another-task' })] });
-		source.resolves({ [H1]: { kind: 'deleted' }, [D1]: { kind: 'daily', streak: 4 } });
-
-		const snapshot = await sync.execute();
-
-		expect(snapshot.issues).toEqual([{ campaignPath: 'P/Salto/README.md', taskTitle: 'Informe', kind: 'habitica-task-deleted' }]);
-		expect(snapshot.campaigns?.[0]?.tasks[0]).toMatchObject({ completed: false });
-		expect(sync.isDeleted(H1)).toBe(true);
-	});
-
-	it('takes a to-do Habitica no longer has for completed, never deleted, when the ledger shows its completion', async () => {
-		const { sync, source } = setup({
-			campaigns: [salto()],
-			ledger: [ledgerRow({ habiticaId: H1, date: '2026-10-20', skill: 'atleta' }), ledgerRow({ habiticaId: H1, date: '2026-10-20', skill: 'cuidador' })],
-		});
-		source.resolves({ [H1]: { kind: 'deleted' }, [D1]: { kind: 'daily', streak: 4 } });
-
-		const snapshot = await sync.execute();
-
-		expect(snapshot.campaigns?.[0]?.tasks[0]).toMatchObject({ completed: true, completedOn: '2026-10-20' });
-		expect(snapshot.issues).toEqual([]);
-		expect(sync.isDeleted(H1)).toBe(false);
-	});
-
-	it('takes it for deleted when its last completion in the ledger was reverted', async () => {
-		const { sync, source } = setup({
-			campaigns: [salto()],
-			ledger: [ledgerRow({ habiticaId: H1, date: '2026-10-20' }), ledgerRow({ habiticaId: H1, date: '2026-10-20', source: 'revert', xp: -10 })],
-		});
-		source.resolves({ [H1]: { kind: 'deleted' }, [D1]: { kind: 'daily', streak: 4 } });
-
-		expect((await sync.execute()).issues).toEqual([{ campaignPath: 'P/Salto/README.md', taskTitle: 'Informe', kind: 'habitica-task-deleted' }]);
-	});
-
-	it('never asks the ledger about a daily: absent from the list of dailies is deleted', async () => {
-		const { sync, source, ledger } = setup({ campaigns: [salto()], ledger: [ledgerRow({ habiticaId: D1, kind: 'daily' })] });
-		ledger.failReadWith = new Error('the ledger is not read for a daily');
-		source.resolves({ [H1]: { kind: 'open' }, [D1]: { kind: 'deleted' } });
-
-		const snapshot = await sync.execute();
-
-		expect(snapshot.issues.map((issue) => issue.kind)).toEqual(['habitica-task-deleted']);
-		expect(snapshot.status).toEqual({ kind: 'synced' });
-	});
-
-	it('keeps the last known state of a to-do Habitica no longer has while the ledger cannot be read', async () => {
-		const { sync, source, ledger } = setup({ campaigns: [salto()] });
-		source.resolves({ [H1]: { kind: 'open' }, [D1]: { kind: 'daily', streak: 4 } }).resolves({ [H1]: { kind: 'deleted' }, [D1]: { kind: 'daily', streak: 5 } });
+	it('shows the part that was answered when the rest fails', async () => {
+		const { sync, server } = setup({ campaigns: [kairos(), salto()], tasks: [OPEN, aServerDaily(D1, { streak: 3 })] });
 		await sync.execute();
-		ledger.failReadWith = new Error('vault busy');
-
-		const snapshot = await sync.execute();
-
-		expect(snapshot.issues).toEqual([]);
-		expect(snapshot.campaigns?.[0]?.tasks[0]).toMatchObject({ completed: false });
-		expect(snapshot.campaigns?.[0]?.habits[0]?.streak).toBe(5);
-		expect(sync.isDeleted(H1)).toBe(false);
-	});
-
-	it('keeps the last known state of an id Habitica did not answer: never taken for deleted', async () => {
-		const { sync, source } = setup({ campaigns: [salto()] });
-		source.resolves({ [H1]: { kind: 'open' }, [D1]: { kind: 'daily', streak: 4 } }).resolves({});
-		await sync.execute();
-
-		const snapshot = await sync.execute();
-
-		expect(snapshot.issues).toEqual([]);
-		expect(snapshot.campaigns?.[0]?.habits[0]?.streak).toBe(4);
-		expect([sync.isDeleted(H1), sync.isDeleted(D1)]).toEqual([false, false]);
-	});
-
-	it('keeps a delete already confirmed when a later sync fails', async () => {
-		const { sync, source } = setup({ campaigns: [salto()] });
-		source.resolves({ [H1]: { kind: 'open' }, [D1]: { kind: 'deleted' } }).rejects(new TaskSourceError('Offline', null, 'down'));
-		await sync.execute();
+		server.game = { ...server.game, version: 2, tasks: [OPEN, aServerDaily(D1, { streak: 4 })] };
+		vi.spyOn(server, 'tasks').mockRejectedValue(new GameServerError('offline'));
 
 		const snapshot = await sync.execute();
 
 		expect(snapshot.status).toEqual({ kind: 'offline' });
-		expect(snapshot.issues.map((issue) => issue.kind)).toEqual(['habitica-task-deleted']);
-		expect(sync.isDeleted(D1)).toBe(true);
+		expect(completed(snapshot.campaigns)).toEqual([true, false, false]);
+		expect(streaks(snapshot.campaigns)).toEqual([[], [4, null]]);
 	});
 
-	it('does not take an id that is not a Habitica id for deleted', async () => {
-		const { sync, source } = setup({ campaigns: [salto()] });
-		source.resolves({ [H1]: { kind: 'missing' }, [D1]: { kind: 'missing' } });
+	it('shows the campaigns without asking when there is no server in the settings', async () => {
+		const { sync, server, settings } = setup();
+		settings.configured = false;
+
+		expect(await sync.execute()).toMatchObject({ status: { kind: 'not-configured' }, lastSyncedAt: null, campaigns: [{ path: PATH }] });
+		expect(server.asked).toEqual([]);
+	});
+
+	it('shows nothing of the tasks of the account that was there before', async () => {
+		const { sync, server, settings } = setup();
+		await sync.execute();
+		settings.account = 'other';
+		server.failure = new GameServerError('offline');
 
 		const snapshot = await sync.execute();
 
-		expect(snapshot.issues.map((issue) => issue.kind)).toEqual(['habitica-task-missing', 'habitica-task-missing']);
-		expect([sync.isDeleted(H1), sync.isDeleted(D1)]).toEqual([false, false]);
+		expect(snapshot.lastSyncedAt).toBeNull();
+		expect(completed(snapshot.campaigns)).toEqual([false, false, false]);
+		expect(sync.openTodos()).toBeNull();
+	});
+});
+
+describe('SyncCampaigns: the vault', () => {
+	it('answers `error` and keeps the list when a note cannot be read, and asks nothing', async () => {
+		const { sync, repository, server } = setup();
+		await sync.execute();
+		const before = server.asked.length;
+		repository.listActive = () => Promise.reject(new Error('vault down'));
+
+		expect(await sync.execute()).toMatchObject({ status: { kind: 'error' }, campaigns: [{ path: PATH }] });
+		expect((await sync.reload()).status).toEqual({ kind: 'error' });
+		expect(server.asked).toHaveLength(before);
+	});
+
+	it('answers `error` when the areas cannot be read, like the campaigns', async () => {
+		const { sync, areas } = setup();
+		areas.listAreas = () => Promise.reject(new Error('vault down'));
+
+		expect((await sync.execute()).status).toEqual({ kind: 'error' });
+	});
+
+	it('reloads the notes with no request, keeping the status and what is known of the tasks', async () => {
+		const { sync, server, repository, areas, state } = setup({ areas: [bibliotheke()], tasks: [OPEN, aServerDaily(D2, { streak: 6 })] });
+		await sync.execute();
+		const before = server.asked.length;
+		await repository.linkHabiticaId(PATH, 'c', T2);
+		await areas.linkHabitHabiticaId(BIBLIOTHEKE, 'Reread notes', D3);
+
+		const snapshot = await sync.reload();
+
+		expect(server.asked).toHaveLength(before);
+		expect(snapshot).toMatchObject({ status: { kind: 'synced' }, lastSyncedAt: NOW });
+		expect(completed(snapshot.campaigns)).toEqual([true, false, false]);
+		expect(snapshot.areas?.[0]?.habits.map(({ habiticaId, streak }) => [habiticaId, streak])).toEqual([
+			[D2, 6],
+			[D3, null],
+		]);
+		expect(state.snapshot()).toBe(snapshot);
+	});
+
+	it('does not start a second read while a sync is running', async () => {
+		const { sync } = setup();
+
+		const running = sync.execute();
+
+		expect(await sync.reload()).toBe(await running);
+	});
+});
+
+describe('SyncCampaigns: the habits of the reading areas (ADR-017, S4)', () => {
+	it('puts the streak on them, asked together with the campaigns', async () => {
+		const { sync, server } = setup({ areas: [bibliotheke()] });
+		server.otherTasks = [DONE, aServerDaily(D2, { streak: 6 })];
+
+		const snapshot = await sync.execute();
+
+		expect(tasksAsked(server.asked)).toEqual([`tasks ${T1} ${D2}`]);
+		expect(streaks(snapshot.areas)).toEqual([[6, null]]);
+	});
+
+	it('are only those whose skills, their own or else those of their area, include lector; the snapshot carries every area', async () => {
+		const learnings = area({ path: 'L', title: 'Learnings', skills: ['lector'], habits: [habit('Review', { habiticaId: D1, skills: ['estudiante'] }), habit('Read an article', { habiticaId: D2 })] });
+		const bible = area({ path: 'B', title: 'Bible', skills: ['teologo'], habits: [habit('Pray', { habiticaId: T3 }), habit('Read the Bible', { habiticaId: D3, skills: ['lector'] })] });
+		const { sync, server } = setup({ campaigns: [], areas: [bible, learnings], tasks: [] });
+
+		const snapshot = await sync.execute();
+
+		expect(tasksAsked(server.asked)).toEqual([`tasks ${D3} ${D2}`]);
+		expect(snapshot.areas?.map(({ title }) => title)).toEqual(['Bible', 'Learnings']);
+		expect(snapshot.issues).toEqual([
+			{ campaignPath: 'B', taskTitle: 'Read the Bible', kind: 'task-deleted' },
+			{ campaignPath: 'L', taskTitle: 'Read an article', kind: 'task-deleted' },
+		]);
 	});
 });
 
 describe('SyncCampaigns: the open to-dos a task can link (link-existing-todo S5)', () => {
-	const P = '02 - Projects/Cheshbon/README.md';
-	const H3 = '3f2a1c8e-0000-4000-8000-000000000003';
-
-	it('asks only for the open to-do list when a project task has no id and nothing is linked', async () => {
-		const { sync, source } = setup({ campaigns: [campaign({ path: P, tasks: [task('a', null)] })] });
-		source.resolves({ [H1]: { kind: 'open', title: 'Write the report' } });
-
-		expect((await sync.execute()).status).toEqual({ kind: 'synced' });
-
-		expect(source.requests).toEqual([{ todos: [], dailies: [], openTodos: true }]);
-		expect(sync.openTodos()).toEqual([{ habiticaId: H1, title: 'Write the report' }]);
-	});
-
-	it('lists the open to-dos Habitica answered with a title, in its order, the linked ones too', async () => {
-		const { sync, source } = setup();
-		source.resolves({ [H1]: { kind: 'open', title: 'a' }, [H3]: { kind: 'open', title: 'Other' }, [H2]: { kind: 'completed', completedOn: '2026-10-30' } });
-
-		await sync.execute();
-
-		expect(source.requests).toEqual([{ todos: [H1, H2], dailies: [], openTodos: true }]);
-		expect(sync.openTodos()).toEqual([
-			{ habiticaId: H1, title: 'a' },
-			{ habiticaId: H3, title: 'Other' },
-		]);
-	});
-
-	it('does not ask for the list when every project task is linked', async () => {
-		const { sync, source } = setup({ campaigns: [campaign({ tasks: [task('a', null, { habiticaId: H1 })] })] });
-		source.resolves({ [H1]: { kind: 'open' } });
-
-		await sync.execute();
-
-		expect(source.requests).toEqual([{ todos: [H1], dailies: [] }]);
+	it('are those of the last game, in the order of the server, the linked ones too', async () => {
+		const { sync, server, reopen } = setup({ tasks: [aServerTodo(T3, { title: 'Other' }), aServerDaily(D1), OPEN, aServerTodo(T1, { doneOn: '2026-11-10' })] });
 		expect(sync.openTodos()).toBeNull();
-	});
-
-	it('keeps the last list when a later sync fails', async () => {
-		const { sync, source } = setup({ campaigns: [campaign({ path: P, tasks: [task('a', null)] })] });
-		source.resolves({ [H1]: { kind: 'open', title: 'Write the report' } }).rejects(new TaskSourceError('Offline'));
 
 		await sync.execute();
+		server.failure = new GameServerError('offline');
 		await sync.execute();
 
-		expect(sync.openTodos()).toEqual([{ habiticaId: H1, title: 'Write the report' }]);
+		const open = [
+			{ habiticaId: T3, title: 'Other' },
+			{ habiticaId: T2, title: 'b' },
+		];
+		expect(sync.openTodos()).toEqual(open);
+		expect(reopen().sync.openTodos()).toEqual(open);
 	});
 
-	it('shows a to-do linked from the list with its Habitica state on reload, with no request', async () => {
-		const checklist = { done: 1, total: 2 };
-		const { sync, source, repository } = setup({ campaigns: [campaign({ path: P, tasks: [task('a', null)] })] });
-		source.resolves({ [H1]: { kind: 'open', title: 'Write the report', checklist } });
+	it('show their state as soon as they are linked, with no request', async () => {
+		const checklist = [{ id: 'x', title: 'One', done: true }, { id: 'y', title: 'Two', done: false }];
+		const { sync, server, repository } = setup({ tasks: [OPEN, aServerTodo(T3, { checklist })] });
 		await sync.execute();
-		await repository.linkHabiticaId(P, 'a', H1);
+		const before = server.asked.length;
+		await repository.linkHabiticaId(PATH, 'c', T3);
 
-		const snapshot = await sync.reload();
-
-		expect(source.calls).toBe(1);
-		expect(snapshot.campaigns?.[0]?.tasks[0]).toMatchObject({ habiticaId: H1, completed: false, checklist });
-	});
-
-	it('reads the list on its own when nothing linked needs it, so its failure leaves the sync and the streaks as they were', async () => {
-		const BIBLIOTHEKE = '03 - Areas/Bibliotheke/Archeion - Bibliotheke.md';
-		const { sync, source } = setup({ campaigns: [campaign({ path: P, tasks: [task('a', null)] })], areas: [area({ path: BIBLIOTHEKE, habits: [habit('Leer 10 minutos', { habiticaId: H3 })] })] });
-		source.resolves({ [H3]: { kind: 'daily', streak: 6 } }).rejects(new TaskSourceError('Offline'));
-
-		const snapshot = await sync.execute();
-
-		expect(source.requests).toEqual([
-			{ todos: [], dailies: [H3] },
-			{ todos: [], dailies: [], openTodos: true },
-		]);
-		expect(snapshot.status).toEqual({ kind: 'synced' });
-		expect(snapshot.areas?.[0]?.habits[0]?.streak).toBe(6);
-		expect(sync.openTodos()).toBeNull();
-	});
-
-	it('does not read the list after the statuses already failed', async () => {
-		const BIBLIOTHEKE = '03 - Areas/Bibliotheke/Archeion - Bibliotheke.md';
-		const { sync, source } = setup({ campaigns: [campaign({ path: P, tasks: [task('a', null)] })], areas: [area({ path: BIBLIOTHEKE, habits: [habit('Leer 10 minutos', { habiticaId: H3 })] })] });
-		source.rejects(new TaskSourceError('Offline'));
-
-		expect((await sync.execute()).status).toEqual({ kind: 'offline' });
-		expect(source.calls).toBe(1);
+		expect((await sync.reload()).campaigns?.[0]?.tasks[2]).toMatchObject({ habiticaId: T3, completed: false, checklist: { done: 1, total: 2 } });
+		expect(server.asked).toHaveLength(before);
 	});
 });

@@ -1,6 +1,7 @@
 import { READING_SKILL, type Book } from '../domain';
-import type { BookRepository, Clock, LinkResult, StartReadingResult, TagCatalog, TaskCreator, TaskSourceErrorKind } from '../ports';
-import { sendAndLink, type LinkOutcome } from './sendAndLink';
+import type { BookRepository, Clock, LinkResult, StartReadingResult } from '../ports';
+import type { LinkOutcome, SendTask } from './SendTask';
+import type { FailedStatus } from './statusForFailure';
 
 /** The text of a book's reading to-do. */
 export interface ReadingTodo {
@@ -17,18 +18,16 @@ export type StartReadingOutcome =
 	| { readonly kind: 'not-found' }
 	/** The book is not pending (`planning`): nothing was created or written. */
 	| { readonly kind: 'not-pending' }
-	/** Habitica failed before the to-do existed: nothing was written (A2). */
-	| { readonly kind: 'habitica-failed'; readonly error: TaskSourceErrorKind }
-	/** The to-do exists in Habitica but the note could not be updated. */
+	/** The server did not say that the to-do was created: nothing was written (A2). */
+	| { readonly kind: 'failed'; readonly status: FailedStatus }
+	/** The to-do exists but the note could not be updated. */
 	| { readonly kind: 'write-failed'; readonly habiticaId: string }
 	/** The note was linked meanwhile, so the to-do just created is a duplicate the user has to delete. */
 	| { readonly kind: 'duplicate'; readonly habiticaId: string };
 
 export interface StartReadingDeps {
 	readonly repository: BookRepository;
-	readonly creator: TaskCreator;
-	/** Where the `skill/lector` tag is found or created. */
-	readonly tags: TagCatalog;
+	readonly send: SendTask;
 	/** Gives `started`. */
 	readonly clock: Clock;
 	/** The to-do's text for a book, built by the composition root from the UI copy. */
@@ -36,9 +35,9 @@ export interface StartReadingDeps {
 }
 
 /**
- * "Empezar a leer" (S3, S4): a pending book gets one Habitica to-do with skill `lector` and the
+ * "Empezar a leer" (S3, S4): a pending book gets one to-do with skill `lector` and the
  * reflection checklist, then `status: active`, `started` and `habitica_id`. A book that already
- * has a `habitica_id` never gets a second to-do. If Habitica fails nothing is written (A2).
+ * has a `habitica_id` never gets a second to-do. If the server fails nothing is written (A2).
  * Never rejects.
  */
 export class StartReading {
@@ -57,7 +56,7 @@ export class StartReading {
 	}
 
 	private async run(path: string): Promise<StartReadingOutcome> {
-		const { repository, creator, tags, clock, readingTodo } = this.deps;
+		const { repository, send, clock, readingTodo } = this.deps;
 		const book = (await repository.list()).find((candidate) => candidate.path === path);
 		if (!book) return { kind: 'not-found' };
 		if (book.status !== 'planning') return { kind: 'not-pending' };
@@ -66,16 +65,8 @@ export class StartReading {
 		// A to-do from a start that could not save the note: write the state, create nothing.
 		if (book.habiticaId !== null) return this.resume(path, started, book.habiticaId);
 
-		const outcome = await sendAndLink(
-			async () => {
-				// Tags first: if they fail nothing is created, so a retry cannot leave a duplicate to-do.
-				const tagIds = await tags.ensureSkillTags([READING_SKILL]);
-				const { title, notes, checklist } = readingTodo(book);
-				return creator.createTodo({ title, notes, checklist, ...(tagIds.length > 0 ? { tags: tagIds } : {}) });
-			},
-			async (habiticaId) => asLinkResult(await repository.startReading(path, { started, habiticaId })),
-		);
-		return fromLinkOutcome(outcome);
+		const todo = { ...readingTodo(book), skills: [READING_SKILL], repeat: null };
+		return fromLinkOutcome(await send.link(path, todo, async (habiticaId) => asLinkResult(await repository.startReading(path, { started, habiticaId }))));
 	}
 
 	private async resume(path: string, started: string, habiticaId: string): Promise<StartReadingOutcome> {
@@ -98,7 +89,7 @@ export class StartReading {
 	}
 }
 
-/** What `sendAndLink` needs from a book write: a missing note or one that is no longer a book could not be linked. */
+/** What `SendTask` needs from a book write: a missing note or one that is no longer a book could not be linked. */
 function asLinkResult(result: StartReadingResult): LinkResult {
 	switch (result) {
 		case 'done':
@@ -111,16 +102,16 @@ function asLinkResult(result: StartReadingResult): LinkResult {
 	}
 }
 
-/** `sendAndLink` answers only `linked`, `habitica-failed`, `write-failed` and `duplicate`. */
+/** `SendTask.link` answers only `linked`, `failed`, `write-failed` and `duplicate`. */
 function fromLinkOutcome(outcome: LinkOutcome): StartReadingOutcome {
 	switch (outcome.kind) {
 		case 'linked':
 			return { kind: 'started', habiticaId: outcome.habiticaId };
-		case 'habitica-failed':
+		case 'failed':
 		case 'write-failed':
 		case 'duplicate':
 			return outcome;
-		// Campaign checks `sendAndLink` never makes, and the resend's `changed`; listed so a new kind fails to compile here.
+		// Campaign checks `SendTask` never makes, and the resend's `changed`; listed so a new kind fails to compile here.
 		case 'already-linked':
 		case 'not-found':
 		case 'not-a-project':

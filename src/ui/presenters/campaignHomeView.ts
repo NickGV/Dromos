@@ -95,7 +95,7 @@ export interface CampaignHomeCardView {
 	readonly next: string;
 	/** "No progress for 9 days" while stale. */
 	readonly staleText: string | null;
-	/** One short line when Habitica no longer has some of its tasks or habits, so nothing is hidden. */
+	/** One short line when the server no longer has some of its tasks or habits, so nothing is hidden. */
 	readonly problem: string | null;
 }
 

@@ -25,7 +25,7 @@ export interface Skill {
 	readonly icon: string;
 	readonly stat: StatId;
 	readonly description: string;
-	/** Habitica tag, `skill/<id>`. */
+	/** The tag of the tasks that feed it, `skill/<id>`. */
 	readonly habiticaTag: string;
 	/** Five ranks in order; the levels they start at are shared (`RANK_LEVELS`). */
 	readonly ranks: readonly SkillRank[];
@@ -38,14 +38,12 @@ export interface Skill {
 
 const TAG_PREFIX = 'skill/';
 
+/** The tag of the tasks that feed a skill. */
 export function skillTag(id: string): string {
 	return `${TAG_PREFIX}${id}`;
 }
 
-/** The skill id of a `skill/<id>` tag, or `null` when the tag is not one or the id has spaces, slashes or pipes (it is a file name and a ledger cell). */
-export function skillIdFromTag(tag: string): string | null {
-	const trimmed = tag.trim().toLowerCase();
-	if (!trimmed.startsWith(TAG_PREFIX)) return null;
-	const id = trimmed.slice(TAG_PREFIX.length).trim();
-	return id === '' || /[\s/|\\]/.test(id) ? null : id;
+/** The ids of the skills some tags feed. */
+export function skillIdsOf(tags: readonly string[]): string[] {
+	return tags.filter((tag) => tag.startsWith(TAG_PREFIX) && tag !== TAG_PREFIX).map((tag) => tag.slice(TAG_PREFIX.length));
 }

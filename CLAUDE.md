@@ -1,6 +1,6 @@
 # Dromos
 
-Obsidian plugin (TypeScript, React 18, esbuild): the user's productive life as a calm RPG over the Logos vault. Character from `Dromos/Character.md`, quests from Habitica, campaigns and a scribe guide later.
+Obsidian plugin (TypeScript, React 18, esbuild): the user's productive life as a calm RPG over the Logos vault. Character from `Dromos/Character.md`, quests, progress and gold from the user's own server (`dromos-api`), campaigns and a scribe guide.
 
 Generic Obsidian plugin rules (manifest, releases, privacy, mobile, listeners) live in @AGENTS.md. This file only adds what is specific to Dromos.
 
@@ -10,30 +10,31 @@ Generic Obsidian plugin rules (manifest, releases, privacy, mobile, listeners) l
 - `npm run lint` — ESLint with `eslint-plugin-obsidianmd`.
 - `npm run build` — `tsc -noEmit` then production esbuild. Run it before saying a change is done.
 - `npm run install:local` — builds and copies `main.js`, `manifest.json`, `styles.css` into `$DROMOS_VAULT/.obsidian/plugins/dromos`. The default vault is `~/Documents/logos` (the Logos vault); set `DROMOS_VAULT` to use another one.
-- `npm run fixtures:habitica` — records anonymized Habitica fixtures into `test/fixtures/habitica/recorded/` (README, "Recording Habitica fixtures"). Only the user runs it, with their credentials; never run it on their behalf.
 
 ## Architecture (hexagonal)
 
 ```
 src/
   domain/       pure rules and models (character, quest, rules/LevelCurve, ledger, skill, campaign)
-  ports/        interfaces: Clock, GameStateRepository, SettingsStore, TaskSource, TaskSourceError
-  application/  use cases: LoadHome, SyncQuests, QuestState
-  adapters/     vault/ (Character.md via metadataCache), habitica/ (HTTP client + task source)
+  ports/        interfaces: GameServer, WriteQueue, GameCopy, Clock, SettingsStore, one repository per kind of note
+  application/  use cases: SyncGame, SyncQuests, PlayTask, TaskOutbox (what waits for a connection), CopyGame (the copy in the vault)
+  adapters/     server/ (client of the API, and what the device remembers), vault/ (the notes), obsidian/ (settings, device store)
   composition/  createDromos.ts wires adapters into use cases
   ui/           atomic design: atoms, molecules, organisms, containers, presenters
   main.ts       plugin lifecycle only
-test/           mirrors src/; fakes in test/fakes, anonymized fixtures in test/fixtures/habitica
+test/           mirrors src/; fakes in test/fakes, answers of the server in test/fixtures/server
 ```
 
 Rules that keep it honest:
 
 - Dependencies point inward: `domain` imports nothing; `application` imports `domain` and `ports`; only `adapters` and `ui/DromosView` touch `obsidian`.
-- Tests never import `obsidian`. The HTTP function is injected into `HabiticaClient`; the real one wraps `requestUrl` with `throw: false`.
+- Tests never import `obsidian`. The HTTP function is injected into `ServerClient`; the real one wraps `requestUrl` with `throw: false`.
 - UI is container/presenter: only containers (`ui/containers`) call `application/`; organisms render props; view-model logic lives in `ui/presenters` and is unit-tested.
 - Missing frontmatter fields fall back to defaults, never `NaN`. A missing `Character.md` shows an empty state naming the note, never invented data.
-- The Habitica token lives only in the plugin's `data.json` (masked input). It must never reach the console or any vault note.
-- Habitica allows 30 requests per minute: no polling, sync on open and on the manual button only.
+- The server's key lives only in the plugin's `data.json` (masked input). It must never reach the console or any vault note. So must the Habitica token an older version left there.
+- No polling: Dromos asks the server on open, on the manual button, after a write and when the connection comes back.
+- The server applies the rules and keeps the progress. The plugin computes no XP nor gold; it only decides the unlocks, whose evidence is in the notes, and tells them.
+- The contract of the API is frozen: a change begins in `dromos-api`.
 
 ## Workflow
 
@@ -46,7 +47,8 @@ Rules that keep it honest:
 ## Releases
 
 - Bump `manifest.json` and `versions.json` with `npm version`, then push a tag equal to the version, no leading `v`.
-- `release.yml` publishes the GitHub release as soon as the tag is pushed, so pushing a tag IS the release. It publishes nothing if the tag is not the version in `manifest.json`, or if the tests, the lint or the build fail. To retry, commit the fix, delete the tag here and on the remote, tag the fix commit with the same version (not `npm version`, which refuses an unchanged version) and push the tag.
+- `release.yml` publishes the GitHub release as soon as the tag is pushed, so pushing a tag IS the release. It publishes nothing if the tag is not the version in `manifest.json`, if the tagged commit is not on `main`, or if the tests, the lint or the build fail. To retry, commit the fix, delete the tag here and on the remote, tag the fix commit with the same version (not `npm version`, which refuses an unchanged version) and push the tag.
+- `develop` holds unreleased work and is never tagged. Push `main` before the tag, or together with it: the release checks the tagged commit against the remote `main`.
 - The repo is public, so BRAT needs no token. Users install through BRAT on every device, Android included.
 
 Which number goes up (Semantic Versioning, by what changed for the user, not by the size of the release):
@@ -57,7 +59,7 @@ Which number goes up (Semantic Versioning, by what changed for the user, not by 
 | Something new the user can use | `npm version minor` | 0.6.0 → 0.7.0 |
 | Something that forces the user to change their notes or data | `npm version major` | 1.0.0 → 2.0.0 |
 
-- Before 1.0 the first number stays at 0: a breaking change raises the second number and the changelog says so. 1.0.0 is the user's decision, and it closes M13. Its done criteria live in the vault (`02-Phases.md`, M13): the per-device ledger on every device and the old ledger repaired, two weeks without errors on all of them, and the docs up to date. M13 adds no features: during those two weeks only fixes are released, and a version that changes behavior restarts the count.
+- Before 1.0 the first number stays at 0: a breaking change raises the second number and the changelog says so. There is no 1.0.0: the user decided on 2026-12-30 to go from 0.37.0 straight to 2.0.0 (M14, `odd/tasks/m14-own-backend.md`, L24), without waiting for the two weeks of M13.
 - Tag only when there is something the user wants on their devices, not per commit, and only with their go-ahead, because a pushed tag publishes. Changes that do not reach the plugin (internal notes, CI) get no tag of their own.
 
 ## Vault contracts (live in the Logos vault, not here)

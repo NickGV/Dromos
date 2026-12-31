@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import type { BriefingState, CharacterState, ChooseTitle, GameEvent, GameSnapshot, HomeSnapshot, LoadAvatar, LoadHome, LoadSceneArt, LoadTitles, LoadWeekReport, QuestSnapshot, RequestBriefing, StageStanding, SyncGame, SyncQuests, TitlesReading } from '../../application';
-import type { WeekReport } from '../../domain';
+import type { BriefingState, CharacterState, ChooseTitle, EditTask, GameEvent, GameSnapshot, HomeSnapshot, LoadAvatar, LoadHome, LoadSceneArt, LoadTitles, LoadWeekReport, PlayTask, QuestSnapshot, RequestBriefing, StageStanding, SyncGame, SyncQuests, TitlesReading } from '../../application';
+import { addDays, type WeekReport } from '../../domain';
 import type { Language, Translator } from '../../i18n';
-import type { Clock, DeviceStore, PaintingReporter, WorkReporter } from '../../ports';
+import type { Clock, DeviceStore, PaintingReporter, RefusedWrite, TaskPlay, WorkReporter } from '../../ports';
 import type { IconRender } from '../atoms/Icon';
 import { LevelRibbon } from '../atoms/LevelRibbon';
 import type { MarkdownRender } from '../atoms/MarkdownBlock';
@@ -36,6 +36,7 @@ import { ceremonyView, gameNotices } from '../presenters/levelUpView';
 import { FIRST_AVATAR, type AvatarView } from '../presenters/avatar';
 import { avatarView } from '../presenters/avatarView';
 import { plaqueSkillsView } from '../presenters/plaqueSkillsView';
+import { playMessage, refusedMessage, type PlayMessage } from '../presenters/playMessage';
 import { questListView, questPanelView, type QuestFilter } from '../presenters/questListView';
 import { toggled } from '../presenters/toggled';
 import { heldProgress, visitCardView, type VisitDelta } from '../presenters/sinceVisitView';
@@ -50,11 +51,13 @@ import { scheduleLetterText, windowScheduler } from './letterText';
 import { storedOpenCampaigns, toggleCampaign } from './campaignFold';
 import { CampaignsPanel, type CampaignsDeps } from './CampaignsPanel';
 import { startClockTick } from './clockTick';
-import { readAfterSync, vaultWrittenSince, writesOf } from './homeRefresh';
+import { readAfterSync } from './homeRefresh';
 import { noteSeen, settleVisit, storedLastSeen } from './lastVisit';
 import { LibraryPanel, type CardModal, type LibraryDeps } from './LibraryPanel';
 import { ReadingDeskPanel } from './ReadingDeskPanel';
 import { ShopPanel, type ShopDeps } from './ShopPanel';
+import { newKindOf, playOf, skillChoices, tickOf } from './questActions';
+import { QuestCardForm } from './QuestCardForm';
 import type { OpenCard } from './shopActions';
 import { markTitlesSeen, newTitleNotice } from './titlesNotice';
 import { storedWeekOpen, toggleWeek } from './weekFold';
@@ -64,24 +67,34 @@ import { useCeremonyPhase } from './useCeremonyPhase';
 export interface HomeScreenDeps {
 	readonly loadHome: Pick<LoadHome, 'execute'>;
 	readonly syncQuests: Pick<SyncQuests, 'execute'>;
-	/** The game sync: ledger, unlocks and the derived fields of the notes. Never rejects. */
+	/** Completes, ticks and takes back from the quest list (H3 S12). Never rejects. */
+	readonly playTask: Pick<PlayTask, 'execute' | 'isBusy' | 'isAhead'>;
+	/** What the card of a quest reads and writes (H3 S12). Never rejects. */
+	readonly editTask: Pick<EditTask, 'find' | 'create' | 'save' | 'remove'>;
+	/** What the server refused of what waited on this device, to be told once (H3 S13). */
+	readonly takeRefused: () => readonly RefusedWrite[];
+	/** Calls `then` each time the device is online again. Returns the unsubscribe function. */
+	readonly whenOnline: (then: () => void) => () => void;
+	/** A new random id, for a quest that is about to be written. */
+	readonly newId: () => string;
+	/** The game sync: the progress, the unlocks and what is new. Never rejects. */
 	readonly syncGame: Pick<SyncGame, 'execute'>;
 	/** The session's game state right now; reads `syncing` as soon as `syncGame.execute()` returns. */
 	readonly gameSnapshot: () => GameSnapshot;
 	/**
 	 * The figure's stage and earned skills (M11 S1) and the stage card's road (stage-card S1), from one
-	 * read of the vault alone, never of Habitica. Never rejects.
+	 * read of the notes and the last game known, never from the server. Never rejects.
 	 */
 	readonly loadAvatar: Pick<LoadAvatar, 'read'>;
 	/** Opens the stage card over the workspace (stage-card S1), in the library book card's modal; the titles card too (titles S5). */
 	readonly openCard: OpenCard;
-	/** The titles Esdras granted (titles S5), read from `Titles.md` on open and after every sync, never of Habitica. Never rejects. */
+	/** The titles Esdras granted (titles S5), read from `Titles.md` on open and after every sync, never from the server. Never rejects. */
 	readonly loadTitles: Pick<LoadTitles, 'execute'>;
-	/** Writes a granted title into `Character.md`, the only value Dromos writes in `title` (ADR-020). Never rejects. */
+	/** Tells the server a granted title (ADR-020). Never rejects. */
 	readonly chooseTitle: Pick<ChooseTitle, 'execute'>;
 	/**
 	 * The card "Your week" (app-reports S1-S3): the notes Kairos and Cheshbon wrote, read from the vault on open
-	 * and after every sync, as the titles are, never of Habitica and never written. Never rejects.
+	 * and after every sync, as the titles are, never from the server and never written. Never rejects.
 	 */
 	readonly loadWeekReport: Pick<LoadWeekReport, 'execute'>;
 	/** The level-up ceremony was closed. */
@@ -122,8 +135,6 @@ export interface HomeScreenDeps {
 	readonly language: () => Language;
 	/** Calls `onChange` whenever the settings change, so the open view re-renders (a language switch applies at once). Returns the unsubscribe function. */
 	readonly subscribeSettings: (onChange: () => void) => () => void;
-	/** Calls `onChange` when something other than this screen changed the game (the rebuild command). Returns the unsubscribe function. */
-	readonly subscribeGame: (onChange: () => void) => () => void;
 }
 
 type CharacterShown = CharacterState | { readonly kind: 'loading' };
@@ -152,8 +163,9 @@ let reportCount = 0;
  * The only UI component that calls `application/` (S8). On mount and on
  * "Sincronizar" it reads the character (LoadHome, no network), renders it with
  * the session's quests, then runs one SyncQuests: it renders the `syncing`
- * snapshot first and the outcome when the sync settles. The game sync runs next to it and,
- * when it finishes, the character is read again because the sync rewrites its note. Each run
+ * snapshot first and the outcome when the sync settles. What this device remembers of the game shows
+ * until the server answers (H3 S5). The game sync runs next to it and, when it finishes, the character
+ * is read again if the game has moved. Each run
  * also bumps `syncKey`, which makes the campaigns panel sync too. No polling (S7).
  *
  * It holds the screens of the view (game-ui S1): home, campaigns, skills, the library (M7 S5), the
@@ -182,9 +194,9 @@ let reportCount = 0;
  * when the view closes. It reads nothing of its own.
  *
  * The titles (titles S5, ADR-020): `Titles.md` is read on open and after every sync, as the figure is.
- * With a readable title, the plaque's title opens the titles card, where choosing one writes it into
- * `Character.md`, reads the character again and closes the card, the focus back on the title; a write
- * that fails keeps the card open with its line. A title granted after the last one this device saw
+ * With a readable title, the plaque's title opens the titles card, where choosing one tells the
+ * server, reads the character again and closes the card, the focus back on the title; one that is not
+ * saved keeps the card open with its line. A title granted after the last one this device saw
  * shows a notice line once; one that arrives while the view is open is also said by the sync line's
  * live region. Opening the card marks the titles seen.
  *
@@ -222,6 +234,13 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 	const [chronicleExpanded, setChronicleExpanded] = useState(false);
 	const [openMissions, setOpenMissions] = useState<ReadonlySet<string>>(() => new Set());
 	const [questFilter, setQuestFilter] = useState<QuestFilter>('all');
+	// What came of the last quest touched (H3 S12).
+	// The habit whose score is on its way.
+	const [scoring, setScoring] = useState<string | null>(null);
+	const [questLine, setQuestLine] = useState<PlayMessage | null>(null);
+	// The card of a quest while it is open.
+	const questCard = useRef<CardModal | null>(null);
+	const [touchedQuest, setTouchedQuest] = useState<string>();
 	const [readMark, setReadMark] = useState<unknown>(() => storedLetterMark(deps.deviceStore));
 	// The campaign cards of home fold to one row; the ones left open are remembered on this device (home-fit S1).
 	const [openCampaigns, setOpenCampaigns] = useState<ReadonlySet<string>>(() => storedOpenCampaigns(deps.deviceStore));
@@ -327,7 +346,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 		setVisit({ kind: 'settled', delta: settleVisit(deps.deviceStore, lastSeen, snapshot, deps.clock) });
 	}, [deps, lastSeen]);
 
-	// Read on open and after every sync, never per render: it reads the ledger and scans the vault's notes.
+	// Read on open and after a sync that moved the game, never per render: it scans the vault's notes.
 	const readAvatar = useCallback(async (): Promise<void> => {
 		const reading = await deps.loadAvatar.read();
 		if (!mounted.current) return;
@@ -355,8 +374,6 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 	}, [deps]);
 
 	const refresh = useCallback(async (): Promise<void> => {
-		// Counted before anything is read, so a write that lands while the sync runs says what was read is out of date.
-		const writesBefore = writesOf(deps.gameSnapshot());
 		const home = await deps.loadHome.execute();
 		if (!mounted.current) return;
 		setCharacter(home.character);
@@ -370,8 +387,11 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 		const titlesRead = readTitles();
 		// Starting the sync first means this render already shows `syncing` next to the session's last quests.
 		setSyncKey((key) => key + 1);
+		const waited = deps.questSnapshot().waiting > 0;
 		const pending = deps.syncQuests.execute();
-		const gamePending = deps.syncGame.execute();
+		const gamePending = deps.syncGame.execute(() => {
+			if (mounted.current) setGame(deps.gameSnapshot());
+		});
 		setQuests(deps.questSnapshot());
 		setGame(deps.gameSnapshot());
 		const synced = await pending;
@@ -380,16 +400,19 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 		if (mounted.current) {
 			setQuests(synced);
 			if (opening !== null) setArrival(opening);
+			const refused = refusedMessage(deps.takeRefused(), deps.translator());
+			// Once everything is out, a line that says "not sent yet" is not true any more.
+			if (refused || (waited && synced.waiting === 0)) setQuestLine(refused);
 		}
 		await gamePending;
-		// The state as it is now: a rebuild or a closed banner may have changed it since the sync ended.
+		// The state as it is now: a closed banner may have changed it since the sync ended.
 		if (mounted.current) {
 			setGame(deps.gameSnapshot());
 			announce();
 		}
-		// The character and the figure are read again only if the sync wrote to the vault (perf S4); a sync that wrote nothing left them as read on open.
+		// The character and the figure are read again only if the game has moved since they were read (perf S4).
 		await readAfterSync({
-			wrote: vaultWrittenSince(writesBefore, deps.gameSnapshot()),
+			moved: deps.gameSnapshot().version !== home.version,
 			readHome: async () => {
 				const updated = await deps.loadHome.execute();
 				if (mounted.current) showLaterRead(updated);
@@ -402,6 +425,40 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 			readAvatar: () => void readAvatar(),
 		});
 	}, [deps, announce, showLaterRead, seeVisit, readAvatar, readTitles, readWeek]);
+
+	// The quests show it at once. The rest of the game is read when the last of them has its answer.
+	const play = useCallback(
+		async (what: TaskPlay): Promise<void> => {
+			const pending = deps.playTask.execute(what);
+			setTouchedQuest(what.taskId);
+			setQuests(deps.questSnapshot());
+			const outcome = await pending;
+			const message = playMessage(outcome, deps.translator());
+			if (!mounted.current) {
+				if (outcome.kind === 'refused' && message) deps.notify(message.text);
+				return;
+			}
+			setQuests(deps.questSnapshot());
+			setQuestLine(message);
+			setScoring((current) => (current === what.taskId ? null : current));
+			if (deps.playTask.isBusy()) return;
+			// While it waits for a reason the banner says already, there is nothing new to read.
+			if (outcome.kind === 'waiting' && !deps.playTask.isAhead() && deps.questSnapshot().status.kind === outcome.status.kind) return;
+			await refresh();
+			// A sync that was already on its way may have brought the game of before.
+			if (mounted.current && outcome.kind !== 'waiting' && !deps.playTask.isBusy() && deps.playTask.isAhead()) await refresh();
+		},
+		[deps, refresh],
+	);
+
+	// What was done without a connection goes out as soon as there is one.
+	useEffect(
+		() =>
+			deps.whenOnline(() => {
+				if (deps.questSnapshot().waiting > 0) void refresh();
+			}),
+		[deps, refresh],
+	);
 
 	// Once the view has been open a while and the window is idle, the letter's text is drawn ahead of the first unroll; leaving cancels what is pending.
 	useEffect(() => {
@@ -417,31 +474,67 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 			// Closing the view closes the stage card and the titles card left open over the workspace.
 			stagesCard.current?.close();
 			titlesCard.current?.close();
+			questCard.current?.close();
 		};
 	}, [refresh]);
-
-	useEffect(
-		() =>
-			deps.subscribeGame(() => {
-				setGame(deps.gameSnapshot());
-				announce();
-				if (visitSettled.current) noteSeen(deps.deviceStore, deps.gameSnapshot(), deps.clock);
-				void deps.loadHome.execute().then((updated) => {
-					if (mounted.current) showLaterRead(updated);
-				});
-				void readAvatar();
-			}),
-		[deps, announce, showLaterRead, readAvatar],
-	);
 
 	const home = screen === 'home';
 	const offline = quests.status.kind === 'offline';
 	// The day is an input of these views: they are drawn again when it turns, not before.
 	const today = deps.clock.today();
 	const questPanel = useMemo(
-		() => questPanelView(questListView(quests.quests, today, t, game.questPrices), t, { expanded: questsExpanded, openMissions, filter: questFilter }),
-		[quests.quests, today, t, game.questPrices, questsExpanded, openMissions, questFilter],
+		() =>
+			questPanelView(questListView(quests.quests, today, t, game.questPrices), t, {
+				expanded: questsExpanded,
+				openMissions,
+				filter: questFilter,
+				touched: touchedQuest,
+				habits: quests.habits,
+				waiting: quests.waiting,
+				scoring,
+				yesterday: questListView(quests.yesterday, addDays(today, -1), t, game.questPrices),
+			}),
+		[quests.quests, quests.yesterday, today, t, game.questPrices, questsExpanded, openMissions, questFilter, touchedQuest],
 	);
+	const score = async (habitId: string, direction: 'up' | 'down'): Promise<void> => {
+		setScoring(habitId);
+		await play({ kind: direction, taskId: habitId, day: today });
+	};
+	// `null` opens the card of a new quest. The focus goes back to what opened it, which a quest just deleted takes with it.
+	const openQuest = (questId: string | null): void => {
+		const task = questId === null ? null : deps.editTask.find(questId);
+		if (questCard.current || (questId !== null && task === null)) return;
+		const opener = frame.current?.ownerDocument.activeElement;
+		const say = (text: string): void => {
+			if (mounted.current) setQuestLine({ text, undo: null });
+			else deps.notify(text);
+		};
+		questCard.current = deps.openCard({
+			label: t(task ? 'questCard.edit' : 'questCard.new'),
+			lang: language,
+			className: 'dromos-confirm-modal',
+			content: (
+				<I18nProvider t={t}>
+					<QuestCardForm
+						editTask={deps.editTask}
+						quest={task ? { task } : { newId: deps.newId(), kind: newKindOf(questFilter) }}
+						skills={skillChoices(game.skills, task && task.kind !== 'habit' ? task.skills : [])}
+						today={today}
+						onDone={(text) => {
+							say(text);
+							questCard.current?.close();
+							if (mounted.current) void refresh();
+						}}
+						onUnsaved={say}
+					/>
+				</I18nProvider>
+			),
+			onClose: () => {
+				questCard.current = null;
+				if (opener?.instanceOf(HTMLElement) && opener.isConnected) opener.focus({ preventScroll: true });
+			},
+		});
+	};
 	const chronicle = useMemo(() => (home ? chronicleView(game.deeds, today, t, { expanded: chronicleExpanded }) : null), [home, game.deeds, today, t, chronicleExpanded]);
 	const weekCard = useMemo(() => (home ? weekReportView(week, today, t) : null), [home, week, today, t]);
 	// The time of day the scene shows, and with it the landscape's painting (landscape-art S4).
@@ -464,7 +557,8 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 	const cardVisit = visitCardView({ delta: visit.kind === 'settled' ? visit.delta : null, held, ceremony: characterCeremony?.phase ?? null, motion }, t);
 	const walker = walkerView(standing, characterCeremony === null ? (held?.fraction ?? null) : null, characterCeremony);
 	const plaqueSkills = useMemo(() => plaqueSkillsView(skills, t), [skills, t]);
-	const panel = useMemo(() => panelState(character, t), [character, t]);
+	const waiting = game.status.kind === 'syncing';
+	const panel = useMemo(() => panelState(character, waiting, t), [character, waiting, t]);
 	const owner = panel.kind === 'found' ? panel.view.name : null;
 	// Built when the portrait is selected, never per render: the road as the figure's read left it.
 	const openStages =
@@ -533,7 +627,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 	useEffect(() => {
 		if (titleChosen > 0) titlesCard.current?.close();
 	}, [titleChosen]);
-	// While open, the card follows a later read (a sync, the rebuild) and the language; with no character left it closes.
+	// While open, the card follows a later read and the language; with no character left it closes.
 	useEffect(() => {
 		const card = stagesCard.current;
 		if (!card) return;
@@ -607,7 +701,20 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 							/>
 						) : null}
 						{home ? (
-							<QuestList view={questPanel} onToggleMore={() => setQuestsExpanded((current) => !current)} onToggleSubtasks={(questId) => setOpenMissions((current) => toggled(current, questId))} onFilter={setQuestFilter} />
+							<QuestList
+								view={questPanel}
+								onToggleMore={() => setQuestsExpanded((current) => !current)}
+								onToggleSubtasks={(questId) => setOpenMissions((current) => toggled(current, questId))}
+								onFilter={setQuestFilter}
+								onPlay={(row) => void play(playOf(row, today))}
+								onPlayYesterday={(row) => void play(playOf(row, addDays(today, -1)))}
+								onTick={(questId, item) => void play(tickOf(questId, item))}
+								outcome={questLine}
+								onScore={(habitId, direction) => void score(habitId, direction)}
+								onOpen={(questId) => openQuest(questId)}
+								onCreate={() => openQuest(null)}
+								onUndo={(undo) => void play(undo)}
+							/>
 						) : null}
 					</div>
 					<div className="dromos-home-column is-end">
@@ -632,7 +739,7 @@ export function HomeScreen({ deps, initialScreen = 'home' }: { readonly deps: Ho
 					{screen === 'library' ? (
 						<LibraryPanel deps={deps.library} language={language} period={period} syncKey={syncKey} />
 					) : null}
-					{/* The Shop draws its own header card and its stall, the gold on its plaque (M10 S4, S6); it reads Habitica on open and on Sync. */}
+					{/* The Shop draws its own header card and its stall, the gold on its plaque (M10 S4, S6); it reads the server on open and on Sync. */}
 					{screen === 'shop' ? <ShopPanel deps={deps.shop} language={language} syncKey={syncKey} period={period} /> : null}
 				</main>
 				{/* Outside the screens, so it is never mounted again: it announces the line of the visit once. */}
@@ -687,8 +794,10 @@ function titlesCardFor(titles: TitlesReading | null, owner: string | null, title
 	return titles !== null && titles.titles.length > 0 && owner !== null ? titlesCardView(titles, { name: owner, title }, today, t, failed) : null;
 }
 
-function panelState(character: CharacterShown, t: Translator): CharacterPanelState {
-	return character.kind === 'found' ? { kind: 'found', view: characterCardView(character.character, t) } : character;
+/** While the first game this device hears of is on its way, the character is loading. */
+function panelState(character: CharacterShown, waiting: boolean, t: Translator): CharacterPanelState {
+	if (character.kind === 'found') return { kind: 'found', view: characterCardView(character.character, t) };
+	return character.kind === 'no-game' && waiting ? { kind: 'loading' } : character;
 }
 
 /** "Last known state · 2 h ago", with the time of the last quests fetched this session when there is one. */

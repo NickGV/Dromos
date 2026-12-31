@@ -7,7 +7,7 @@ import { campaign, phase, task } from '../domain/campaign/campaignFixtures';
 const en = createTranslator('en');
 const es = createTranslator('es');
 const TODAY = '2026-10-31';
-const ctx = { today: TODAY, defaultStaleAfterDays: 14, issues: [], canSend: true, habiticaKnown: true, t: en };
+const ctx = { today: TODAY, defaultStaleAfterDays: 14, issues: [], canSend: true, serverKnown: true, t: en };
 
 const done = (title: string, phaseId: string | null) => task(title, phaseId, { habiticaId: `h-${title}`, completed: true, completedOn: '2026-10-25' });
 const pending = (title: string, phaseId: string | null) => task(title, phaseId, { habiticaId: `h-${title}` });
@@ -109,13 +109,13 @@ describe('campaignHomeCardView: the compact card of the home screen (game-ui S7)
 
 	it('keeps one short line for the tasks Habitica no longer has, so nothing is hidden', () => {
 		const issues = [
-			{ campaignPath: kairos.path, taskTitle: 'Timer', kind: 'habitica-task-missing' as const },
-			{ campaignPath: kairos.path, taskTitle: 'Report', kind: 'habitica-task-missing' as const },
+			{ campaignPath: kairos.path, taskTitle: 'Timer', kind: 'task-missing' as const },
+			{ campaignPath: kairos.path, taskTitle: 'Report', kind: 'task-missing' as const },
 		];
 
 		expect(campaignHomeCardView(card, en).problem).toBeNull();
-		expect(campaignHomeCardView(campaignCardView(kairos, { ...ctx, issues: issues.slice(0, 1) }), en).problem).toBe('1 task or habit not found in Habitica');
-		expect(campaignHomeCardView(campaignCardView(kairos, { ...ctx, issues }), es).problem).toBe('2 tareas o hábitos no encontrados en Habitica');
+		expect(campaignHomeCardView(campaignCardView(kairos, { ...ctx, issues: issues.slice(0, 1) }), en).problem).toBe('1 task or habit not found on your server');
+		expect(campaignHomeCardView(campaignCardView(kairos, { ...ctx, issues }), es).problem).toBe('2 tareas o hábitos no encontrados en tu servidor');
 	});
 });
 

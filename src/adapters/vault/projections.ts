@@ -10,30 +10,10 @@ export function applyCharacterProjection(frontmatter: Record<string, unknown>, p
 	frontmatter.total_xp = projection.totalXp;
 	frontmatter.xp_to_next = projection.xpToNext;
 	frontmatter.stats = stats;
-	frontmatter.game_start = projection.gameStart;
+	// The day the game began is written once: the server only knows the first day something was done.
+	frontmatter.game_start = frontmatter.game_start ?? projection.gameStart;
 	if (projection.lastSync !== null) frontmatter.last_sync = projection.lastSync;
 	frontmatter.updated_by = 'dromos';
-}
-
-/** The whole text of a `Character.md` created again by a rebuild. */
-export function newCharacterNote(projection: CharacterProjection, created: string): string {
-	return [
-		'---',
-		'type: dromos-character',
-		`created: ${created}`,
-		'name: ""',
-		'title: ""',
-		`level: ${projection.level}`,
-		`total_xp: ${projection.totalXp}`,
-		`xp_to_next: ${projection.xpToNext}`,
-		'stats:',
-		...STAT_IDS.map((id) => `  ${id}: ${projection.stats[id]}`),
-		`game_start: ${projection.gameStart ?? 'null'}`,
-		`last_sync: ${projection.lastSync ?? 'null'}`,
-		'updated_by: dromos',
-		'---',
-		'',
-	].join('\n');
 }
 
 /**
@@ -47,7 +27,7 @@ export function characterProjectionChanged(frontmatter: unknown, projection: Cha
 		fields.level !== projection.level ||
 		fields.total_xp !== projection.totalXp ||
 		fields.xp_to_next !== projection.xpToNext ||
-		(fields.game_start ?? null) !== projection.gameStart ||
+		((fields.game_start ?? null) === null && projection.gameStart !== null) ||
 		STAT_IDS.some((id) => stats[id] !== projection.stats[id])
 	);
 }
@@ -69,4 +49,27 @@ export function skillProjectionChanged(frontmatter: unknown, projection: SkillPr
 		fields.xp !== projection.xp ||
 		(fields.xp_to_next ?? null) !== projection.xpToNext
 	);
+}
+
+/** True when the note holds more XP or more of a stat than `projection`, and it is not what the last copy left, with the XP `written`: it is a progress the server does not have. */
+export function isCharacterAhead(frontmatter: unknown, { totalXp, stats }: CharacterProjection, written: number | null): boolean {
+	const fields = asRecord(frontmatter);
+	const noted = asRecord(fields.stats);
+	return isXpAhead(fields.total_xp, totalXp, written) || (numberIn(fields.total_xp) !== written && STAT_IDS.some((id) => (numberIn(noted[id]) ?? 0) > stats[id]));
+}
+
+/** The same for a skill. An unlock is for ever, so a note that has it is ahead of a skill still locked. */
+export function isSkillAhead(frontmatter: unknown, { unlocked, xp }: SkillProjection, written: number | null): boolean {
+	const fields = asRecord(frontmatter);
+	return (fields.unlocked === true && !unlocked) || isXpAhead(fields.xp, xp, written);
+}
+
+function isXpAhead(noted: unknown, xp: number, written: number | null): boolean {
+	const held = numberIn(noted);
+	return held !== null && held > xp && held !== written;
+}
+
+function numberIn(value: unknown): number | null {
+	const number = typeof value === 'string' ? Number(value) : value;
+	return typeof number === 'number' && !Number.isNaN(number) ? number : null;
 }

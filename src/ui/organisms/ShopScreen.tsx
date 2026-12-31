@@ -5,8 +5,8 @@ import { StallArt } from '../atoms/StallArt';
 import { WareArt, WareLock } from '../atoms/WareArt';
 import type { DayPeriod } from '../presenters/dayPeriod';
 import type { ScenePaintingView } from '../presenters/sceneArtView';
-import type { PurchasesView } from '../presenters/shopView';
-import { nextTab, type ShopTab, type StallTabView, type StallView, type WareDetailView, type WaresView, type WareTab, type WareTileView } from '../presenters/stallView';
+import type { GoldListView } from '../presenters/shopView';
+import { nextTab, type GoldTab, type ShopTab, type StallTabView, type StallView, type WareDetailView, type WaresView, type WareTab, type WareTileView } from '../presenters/stallView';
 import { ScreenHeader } from './ScreenHeader';
 
 export interface ShopScreenProps {
@@ -21,6 +21,10 @@ export interface ShopScreenProps {
 	readonly onTab: (tab: ShopTab) => void;
 	/** A tile was clicked: it chooses the ware for the detail panel and buys nothing. */
 	readonly onChoose: (tab: WareTab, key: string) => void;
+	/** The button of a new reward was clicked (H3 S17). */
+	readonly onAdd: () => void;
+	/** Delete was clicked: the key of the chosen reward. A held Delete calls nothing. */
+	readonly onDelete: (key: string) => void;
 	/** Starts the ids of the tabs, their panels and the lines that describe Buy, unique to this screen. */
 	readonly idPrefix?: string;
 }
@@ -29,16 +33,17 @@ export interface ShopScreenProps {
  * The Shop as a stall of the era (M10 S1, S2, S4, S6): its header card, "Shop", then the stall, the
  * merchant behind his counter with the gold on a coin plaque hung at its corner, and on the counter
  * below it a note when the shop cannot sell (offline, without credentials) or is being read, then the
- * tabs: the user's Habitica rewards, Esdras's offers and the last purchases. A tab of wares holds a
+ * tabs: the user's rewards, Esdras's offers, the last purchases and the movements of the gold. A tab of wares holds a
  * grid of tiles, each the ware's drawing, name and price, locked with the gold it lacks when the gold
  * cannot reach it, and the detail panel of the chosen one: drawn large, with its notes or Esdras's
  * why and last day, its price, the gold left after it, and Buy, which names what it buys and its
  * price. Buy dearer than the gold stays focusable but held, described by how much is missing. Every
- * tab panel stays in the page, hidden but the chosen one. Offline the offers and the purchases show
- * with no Buy. Every amount is words for screen readers; the drawings are skipped. The stall shows the
+ * tab panel stays in the page, hidden but the chosen one. Offline the offers, the purchases and
+ * the movements show, with no Buy. Every amount is words for screen readers; the drawings are skipped. The stall shows the
  * user's painting of it from the vault in each theme that has one (shop-art S1, S2), the plaque over it.
  */
-export function ShopScreen({ view, period = 'day', painting = null, onBuy, onTab, onChoose, idPrefix = 'dromos-shop' }: ShopScreenProps) {
+export function ShopScreen({ view, period = 'day', painting = null, onBuy, onTab, onChoose, onAdd, onDelete, idPrefix = 'dromos-shop' }: ShopScreenProps) {
+	const does: WareActions = { onBuy, onChoose, onAdd, onDelete };
 	const selected = view.tabs.find((tab) => tab.selected)?.id ?? null;
 	return (
 		<div className="dromos-shop">
@@ -58,9 +63,10 @@ export function ShopScreen({ view, period = 'day', painting = null, onBuy, onTab
 				<div className="dromos-stall-counter">
 					{view.note ? <p className={`dromos-panel dromos-shop-note is-${view.note.tone}`}>{view.note.text}</p> : null}
 					{view.tabs.length > 0 ? tabList(view, onTab, idPrefix) : null}
-					{view.rewards ? waresPanel(view.rewards, selected === 'rewards', onBuy, onChoose, idPrefix) : null}
-					{view.offers ? waresPanel(view.offers, selected === 'offers', onBuy, onChoose, idPrefix) : null}
-					{view.purchases ? purchasesPanel(view.purchases, selected === 'purchases', idPrefix) : null}
+					{view.rewards ? waresPanel(view.rewards, selected === 'rewards', does, idPrefix) : null}
+					{view.offers ? waresPanel(view.offers, selected === 'offers', does, idPrefix) : null}
+					{view.purchases ? goldPanel('purchases', view.purchases, selected === 'purchases', idPrefix) : null}
+					{view.movements ? goldPanel('movements', view.movements, selected === 'movements', idPrefix) : null}
 				</div>
 			</div>
 		</div>
@@ -111,20 +117,31 @@ function tabList(view: StallView, onTab: (tab: ShopTab) => void, idPrefix: strin
 	);
 }
 
-function waresPanel(view: WaresView, shown: boolean, onBuy: (key: string) => void, onChoose: (tab: WareTab, key: string) => void, idPrefix: string) {
+type WareActions = Pick<ShopScreenProps, 'onBuy' | 'onChoose' | 'onAdd' | 'onDelete'>;
+
+function waresPanel(view: WaresView, shown: boolean, { onBuy, onChoose, onAdd, onDelete }: WareActions, idPrefix: string) {
+	const add = view.add ? (
+		<button type="button" className="dromos-ware-new" data-reward-add onClick={onAdd}>
+			{view.add}
+		</button>
+	) : null;
 	const unreadable = view.unreadable ? <p className="dromos-shop-unreadable is-note">{view.unreadable}</p> : null;
 	return (
 		<div role="tabpanel" id={panelId(idPrefix, view.tab)} aria-labelledby={tabId(idPrefix, view.tab)} hidden={!shown} className={`dromos-stall-panel is-${view.tab}`}>
 			{view.empty ? (
-				<p className="dromos-panel dromos-shop-empty">{view.empty}</p>
+				<>
+					<p className="dromos-panel dromos-shop-empty">{view.empty}</p>
+					{add}
+				</>
 			) : (
 				<>
 					<ul className="dromos-panel dromos-wares">
 						{view.tiles.map((tile) => (
 							<li key={tile.key}>{wareTile(tile, view.tab, onChoose)}</li>
 						))}
+						{add ? <li>{add}</li> : null}
 					</ul>
-					{view.detail ? wareDetail(view.detail, onBuy, `${idPrefix}-${view.tab}`) : null}
+					{view.detail ? wareDetail(view.detail, onBuy, onDelete, `${idPrefix}-${view.tab}`) : null}
 				</>
 			)}
 			{unreadable}
@@ -157,8 +174,8 @@ function wareTile(tile: WareTileView, tab: WareTab, onChoose: (tab: WareTab, key
 	);
 }
 
-/** The chosen ware, labelled by its name: drawn large, its words, its price, the gold left after it, and Buy. */
-function wareDetail(detail: WareDetailView, onBuy: (key: string) => void, idPrefix: string) {
+/** The chosen ware, labelled by its name: drawn large, its words, its price, the gold left after it, Buy, and Delete for a reward. */
+function wareDetail(detail: WareDetailView, onBuy: (key: string) => void, onDelete: (key: string) => void, idPrefix: string) {
 	const nameId = `${idPrefix}-detail`;
 	const reasonId = `${idPrefix}-reason`;
 	const buy = detail.buy;
@@ -202,13 +219,18 @@ function wareDetail(detail: WareDetailView, onBuy: (key: string) => void, idPref
 					{buy.text}
 				</button>
 			) : null}
+			{detail.remove ? (
+				<button type="button" className="dromos-btn is-small dromos-ware-delete" data-reward-delete={detail.key} aria-label={detail.remove.ariaLabel} aria-disabled={detail.remove.enabled ? undefined : true} onClick={detail.remove.enabled ? () => onDelete(detail.key) : undefined}>
+					{detail.remove.text}
+				</button>
+			) : null}
 		</section>
 	);
 }
 
-function purchasesPanel(view: PurchasesView, shown: boolean, idPrefix: string) {
+function goldPanel(tab: GoldTab, view: GoldListView, shown: boolean, idPrefix: string) {
 	return (
-		<div role="tabpanel" id={panelId(idPrefix, 'purchases')} aria-labelledby={tabId(idPrefix, 'purchases')} hidden={!shown} tabIndex={0} className="dromos-stall-panel is-purchases">
+		<div role="tabpanel" id={panelId(idPrefix, tab)} aria-labelledby={tabId(idPrefix, tab)} hidden={!shown} tabIndex={0} className={`dromos-stall-panel is-${tab}`}>
 			<div className="dromos-panel dromos-shop-ledger">
 				{view.empty ? <p className="dromos-shop-ledger-empty">{view.empty}</p> : null}
 				{view.rows.length > 0 ? (
@@ -225,7 +247,6 @@ function purchasesPanel(view: PurchasesView, shown: boolean, idPrefix: string) {
 						))}
 					</ul>
 				) : null}
-				{view.unreadable ? <p className="dromos-shop-unreadable">{view.unreadable}</p> : null}
 			</div>
 		</div>
 	);

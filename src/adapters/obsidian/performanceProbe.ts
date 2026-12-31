@@ -208,7 +208,7 @@ async function attempt<T>(signal: AbortSignal, work: () => Promise<T>): Promise<
 /**
  * Runs the on-demand probes of the performance report (perf-diagnostics S3), in this order so the frame
  * sample sees the idle scene before the heavy work: device, frames, vault reads, art, video. Each one
- * that throws reads `failed`. Nothing here sends a request to Habitica. `win` is the window the report
+ * that throws reads `failed`. Nothing here sends a request. `win` is the window the report
  * is shown in; aborting `signal` stops the rest.
  */
 export async function runPerformanceProbes(win: Window, deps: PerformanceProbeDeps, report: (progress: ProbeProgress) => void, signal: AbortSignal): Promise<ProbeResults> {

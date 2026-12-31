@@ -12,7 +12,7 @@ describe('questListView', () => {
 		expect(questListView(null, TODAY, t)).toEqual({
 			dailies: [],
 			todos: [],
-			emptyText: 'Las quests aparecerán después de sincronizar con Habitica.',
+			emptyText: 'Las quests aparecerán después de sincronizar con tu servidor.',
 		});
 	});
 
@@ -104,7 +104,7 @@ describe('questListView', () => {
 			todos: [{ id: 'late', title: 'Quest late', completed: false, due: { tone: 'overdue', label: 'Vencida' }, xp: null, skills: [] }],
 			emptyText: null,
 		});
-		expect(questListView(null, TODAY, t, new Map([['d1', { xp: 5, skills: [] }]]))).toEqual({ dailies: [], todos: [], emptyText: 'Las quests aparecerán después de sincronizar con Habitica.' });
+		expect(questListView(null, TODAY, t, new Map([['d1', { xp: 5, skills: [] }]]))).toEqual({ dailies: [], todos: [], emptyText: 'Las quests aparecerán después de sincronizar con tu servidor.' });
 	});
 });
 
@@ -151,7 +151,7 @@ describe('questPanelView: the header line counts dailies only (game-ui S6)', () 
 
 	it('has no header line without dailies, and none while the list is empty', () => {
 		expect(panel([aQuest('t1', { type: 'todo', dueDate: null })])).toMatchObject({ doneText: null, gainText: null });
-		expect(questPanelView(questListView(null, TODAY, en), en)).toEqual({ doneText: null, gainText: null, dayComplete: false, rows: [], emptyText: 'Quests will appear after syncing with Habitica.' });
+		expect(questPanelView(questListView(null, TODAY, en), en)).toEqual({ doneText: null, gainText: null, dayComplete: false, rows: [], emptyText: 'Quests will appear after syncing with your server.' });
 	});
 
 	it('says it in Spanish', () => {
@@ -200,15 +200,15 @@ describe('questPanelView: one list, dailies first, each row with its chips (game
 });
 
 describe('questListView: missions (missions S1)', () => {
-	it('gives a quest with 3 or more subtasks its mission progress, and none to the others', () => {
+	it('gives a quest its subtasks, however few (M14 H3 S12)', () => {
 		const view = questListView(
 			[aQuest('d1', { checklist: { done: 1, total: 3 } }), aQuest('t1', { type: 'todo', checklist: { done: 0, total: 2 } }), aQuest('t2', { type: 'todo' })],
 			TODAY,
 			t,
 		);
 
-		expect(view.dailies[0]?.mission).toEqual({ done: 1, total: 3 });
-		expect(view.todos.map((row) => row.mission)).toEqual([undefined, undefined]);
+		expect(view.dailies[0]?.checklist).toEqual({ done: 1, total: 3 });
+		expect(view.todos.map((row) => row.checklist)).toEqual([{ done: 0, total: 2 }, undefined]);
 	});
 
 	it('chips a mission right after its kind, with its subtasks done out of the total', () => {
@@ -265,6 +265,17 @@ describe('questPanelView: open a mission (missions S5)', () => {
 
 	it('lists the subtasks of the missions the reader opened', () => {
 		expect(questPanelView(list, t, { openMissions: new Set(['m1']) }).rows[0]?.subtasks).toEqual({ open: true, toggleLabel: 'Ocultar las subtareas de Viaje', items });
+	});
+
+	it('opens the one or two subtasks of a quest that is no mission too: Dromos is the only place to tick them (M14 H3 S12)', () => {
+		for (const count of [1, 2]) {
+			const few = questListView([aQuest('t1', { title: 'Pan', type: 'todo', checklist: { done: 1, total: count, items: items.slice(0, count) } })], TODAY, t);
+
+			expect(questPanelView(few, t).rows[0]?.subtasks).toEqual({ open: false, toggleLabel: 'Ver las subtareas de Pan', items: [] });
+			expect(questPanelView(few, t, { openMissions: new Set(['t1']) }).rows[0]?.subtasks?.items).toEqual(items.slice(0, count));
+			expect(questPanelView(few, t).rows[0]?.chips.some((chip) => chip.kind === 'mission')).toBe(false);
+			expect(questPanelView(few, t).filters?.options.find(({ id }) => id === 'missions')?.count).toBe(0);
+		}
 	});
 });
 
@@ -323,5 +334,57 @@ describe('questPanelView: filters (missions S6)', () => {
 		expect(panel.filteredEmptyText).toBe('No hay quests de este tipo hoy');
 		expect(questPanelView(questListView(null, TODAY, t), t)).not.toHaveProperty('filters');
 		expect(questPanelView(list, t)).not.toHaveProperty('filteredEmptyText');
+	});
+});
+
+describe('questPanelView: the quest just touched (H3 S12)', () => {
+	const quests = ['a', 'b', 'c', 'd', 'e'].map((id) => aQuest(id, { completed: id === 'a' || id === 'b' }));
+	const shown = (touched?: string) => questPanelView(questListView(quests, TODAY, createTranslator('en')), createTranslator('en'), { touched }).rows.map(({ id }) => id);
+
+	it('stays in a folded list once it is done, so its check is seen; the ones before it make room', () => {
+		expect(shown()).toEqual(['a', 'c', 'd', 'e']);
+		expect(shown('b')).toEqual(['b', 'c', 'd', 'e']);
+	});
+});
+
+describe('questPanelView: habits (H3 S12)', () => {
+	const english = createTranslator('en');
+	const habits = [{ id: 'h1', title: 'Water', up: 1, down: null }, { id: 'h2', title: 'Phone', up: 1, down: 5 }];
+	const list = questListView([aQuest('d1', {})], TODAY, english);
+	const ids = (view: ReturnType<typeof questPanelView>) => view.filters?.options.map(({ id, count, selected }) => `${id} ${count}${selected ? ' *' : ''}`);
+
+	it('have a filter of their own, and only while there are any', () => {
+		expect(ids(questPanelView(list, english, { habits }))).toEqual(['all 1 *', 'missions 0', 'todos 0', 'dailies 1', 'habits 2']);
+		expect(ids(questPanelView(list, english, { habits: [], filter: 'habits' }))).toEqual(['all 1 *', 'missions 0', 'todos 0', 'dailies 1']);
+	});
+
+	it('take the place of the quests, each with what its buttons move', () => {
+		const view = questPanelView(list, english, { habits, filter: 'habits', scoring: 'h2' });
+
+		expect(view.rows).toEqual([]);
+		expect(view.filteredEmptyText).toBeUndefined();
+		expect(view.habits).toEqual([
+			{ id: 'h1', title: 'Water', busy: false, scores: [{ direction: 'up', text: '+1', label: 'Water: +1 gold' }] },
+			{ id: 'h2', title: 'Phone', busy: true, scores: [{ direction: 'down', text: '−5', label: 'Phone: −5 gold' }, { direction: 'up', text: '+1', label: 'Phone: +1 gold' }] },
+		]);
+		expect(questPanelView(list, english, { habits }).habits).toBeUndefined();
+	});
+
+	it('can be reached on a day without quests', () => {
+		const none = questListView([], TODAY, english);
+
+		expect(questPanelView(none, english, { habits })).toMatchObject({ emptyText: english('quests.empty.none') });
+		expect(ids(questPanelView(none, english, { habits }))).toContain('habits 2');
+		expect(questPanelView(none, english, { habits, filter: 'habits' }).emptyText).toBeNull();
+	});
+});
+
+describe('questPanelView: what waits for the server (H3 S13)', () => {
+	it('says how many, and nothing when none does', () => {
+		const list = questListView([aQuest('d1', {})], TODAY, t);
+
+		expect(questPanelView(list, t, { waiting: 1 }).waiting).toBe('1 cambio espera a tu servidor');
+		expect(questPanelView(list, t, { waiting: 3 }).waiting).toBe('3 cambios esperan a tu servidor');
+		expect(questPanelView(list, t, { waiting: 0 })).not.toHaveProperty('waiting');
 	});
 });

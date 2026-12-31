@@ -3,15 +3,15 @@ import { plural, type Translator } from '../../i18n';
 import { campaignProgress, daysSince, habitProgress, isMission, isStale, lastActivity, nextAction, phaseProgress, WEEKDAYS, type Campaign, type CampaignHabit, type Checklist, type Progress, type Weekday } from '../../domain';
 import { weekdayShort } from './dates';
 
-/** How one task is shown in a campaign card: `deleted` when Habitica confirmed it no longer has it (ADR-021). */
+/** How one task is shown in a campaign card: `deleted` when the server confirmed it no longer has it (ADR-021). */
 export type TaskRowState = 'completed' | 'pending' | 'unsent' | 'missing' | 'deleted';
 
 export interface TaskRowView {
 	readonly title: string;
 	readonly state: TaskRowState;
-	/** Only a project task that was never sent to Habitica can be sent. */
+	/** Only a project task that was never sent to the server can be sent. */
 	readonly canSend: boolean;
-	/** Only a task Habitica confirmed deleted can be sent again, and only while Habitica is set up (ADR-021). */
+	/** Only a task the server confirmed deleted can be sent again, and only while the server is set up (ADR-021). */
 	readonly canResend: boolean;
 	/** A task that can be sent can also be linked to an open to-do, once the sync listed them (link-existing-todo S3). */
 	readonly canLink?: boolean;
@@ -30,9 +30,9 @@ export type HabitRowState = 'unsent' | 'missing' | 'deleted' | 'tracking' | 'bui
 export interface HabitRowView {
 	readonly title: string;
 	readonly state: HabitRowState;
-	/** Only a habit that was never sent to Habitica can be sent. */
+	/** Only a habit that was never sent to the server can be sent. */
 	readonly canSend: boolean;
-	/** Only a daily Habitica confirmed deleted can be sent again, and only while Habitica is set up (ADR-021). */
+	/** Only a daily the server confirmed deleted can be sent again, and only while the server is set up (ADR-021). */
 	readonly canResend: boolean;
 	/** "lun · mié · vie", or "Todos los días" for a daily due every day (ADR-021). */
 	readonly schedule: string;
@@ -85,10 +85,10 @@ export interface CampaignViewContext {
 	/** The plugin's `staleAfterDays` setting. */
 	readonly defaultStaleAfterDays: number;
 	readonly issues: readonly CampaignIssue[];
-	/** False while Habitica is not set up: sending a task would only fail. */
+	/** False while the server is not set up: sending a task would only fail. */
 	readonly canSend: boolean;
-	/** True once Habitica has answered this session. Until then a project's progress is unknown. */
-	readonly habiticaKnown: boolean;
+	/** True once the server has answered this session. Until then a project's progress is unknown. */
+	readonly serverKnown: boolean;
 	/** True once the campaign sync listed the open to-dos (`SyncCampaigns.openTodos`): a task can be linked to one. */
 	readonly canLink?: boolean;
 	readonly t: Translator;
@@ -99,7 +99,7 @@ export interface CampaignListView {
 	readonly cards: readonly CampaignCardView[];
 	/** Shown instead of the list when there is nothing to show, else `null`. */
 	readonly emptyText: string | null;
-	/** Why Habitica's progress may be old or missing, else `null`. */
+	/** Why the server's progress may be old or missing, else `null`. */
 	readonly notice: string | null;
 }
 
@@ -123,7 +123,7 @@ export function campaignCardView(campaign: Campaign, context: CampaignViewContex
 			const issue = gone.get(task.title);
 			const state: TaskRowState = task.completed
 				? 'completed'
-				: issue === 'habitica-task-deleted'
+				: issue === 'task-deleted'
 					? 'deleted'
 					: issue !== undefined
 						? 'missing'
@@ -136,7 +136,7 @@ export function campaignCardView(campaign: Campaign, context: CampaignViewContex
 			return isMission(task.checklist) ? { ...row, mission: task.checklist } : row;
 		}),
 		habits: campaign.habits.map((habit) => habitRow(habit, gone.get(habit.title) ?? null, context)),
-		warnings: [...gone].map(([title, kind]) => t(kind === 'habitica-task-deleted' ? 'campaign.warning.deleted' : 'campaign.warning.missing', { title })),
+		warnings: [...gone].map(([title, kind]) => t(kind === 'task-deleted' ? 'campaign.warning.deleted' : 'campaign.warning.missing', { title })),
 		deadline: campaign.deadline,
 		daysLeft: daysLeft(campaign.deadline, context.today),
 	};
@@ -150,7 +150,7 @@ function daysLeft(deadline: string | null, today: string): number | null {
 }
 
 /**
- * The problem of each task or habit of the note at `path` that Habitica no longer has, by title,
+ * The problem of each task or habit of the note at `path` that the server no longer has, by title,
  * in the order of the issues: deleted (it can be sent again) or missing.
  */
 export function goneByTitle(issues: readonly CampaignIssue[], path: string): Map<string, CampaignIssue['kind']> {
@@ -161,13 +161,13 @@ export function goneByTitle(issues: readonly CampaignIssue[], path: string): Map
 
 /**
  * One habit as `HabitRow` draws it, in a campaign card or beside the Library's desk (ADR-017,
- * ADR-021): `gone` is its problem when Habitica no longer has its daily, else `null`.
+ * ADR-021): `gone` is its problem when the server no longer has its daily, else `null`.
  */
 export function habitRow(habit: CampaignHabit, gone: CampaignIssue['kind'] | null, { canSend, t }: Pick<CampaignViewContext, 'canSend' | 't'>): HabitRowView {
 	const row = { title: habit.title, canSend: false, canResend: false, schedule: scheduleText(habit.repeat, t), items: habit.checklist.length > 0 ? plural(t, 'habit.items', habit.checklist.length) : null };
-	// A daily Habitica no longer has has no streak to show.
+	// A daily the server no longer has has no streak to show.
 	const goal = goalOf(habit.days, gone === null ? habit.streak : null, t);
-	if (gone === 'habitica-task-deleted') return { ...row, state: 'deleted', canResend: canSend, ...goal.view };
+	if (gone === 'task-deleted') return { ...row, state: 'deleted', canResend: canSend, ...goal.view };
 	if (gone !== null) return { ...row, state: 'missing', ...goal.view };
 	if (habit.habiticaId === null) return { ...row, state: 'unsent', canSend, ...goal.view };
 	return { ...row, state: goal.built ? 'built' : 'tracking', ...goal.view };
@@ -197,21 +197,21 @@ function scheduleText(repeat: readonly Weekday[], t: Translator): string {
 	return days.map((day) => weekdayShort(WEEKDAYS.indexOf(day), t)).join(' · ');
 }
 
-export function campaignListView(snapshot: CampaignSnapshot, context: Omit<CampaignViewContext, 'issues' | 'canSend' | 'habiticaKnown'>): CampaignListView {
+export function campaignListView(snapshot: CampaignSnapshot, context: Omit<CampaignViewContext, 'issues' | 'canSend' | 'serverKnown'>): CampaignListView {
 	const { t } = context;
 	const campaigns = snapshot.campaigns ?? [];
 	const canSend = snapshot.status.kind !== 'not-configured';
 	return {
-		cards: campaigns.map((campaign) => campaignCardView(campaign, { ...context, issues: snapshot.issues, canSend, habiticaKnown: snapshot.lastSyncedAt !== null })),
+		cards: campaigns.map((campaign) => campaignCardView(campaign, { ...context, issues: snapshot.issues, canSend, serverKnown: snapshot.lastSyncedAt !== null })),
 		emptyText: snapshot.campaigns === null ? t('campaign.empty.beforeSync') : campaigns.length === 0 ? t('campaign.empty.none') : null,
 		notice: noticeFor(snapshot.status.kind, t),
 	};
 }
 
-// A project that has tasks in Habitica cannot be called stale before Habitica has answered:
+// A project that has tasks on the server cannot be called stale before the server has answered:
 // its tasks read as pending only because nobody has looked yet.
 function progressUnknown(campaign: Campaign, context: CampaignViewContext): boolean {
-	return campaign.kind === 'project' && !context.habiticaKnown && campaign.tasks.some((task) => task.habiticaId !== null);
+	return campaign.kind === 'project' && !context.serverKnown && campaign.tasks.some((task) => task.habiticaId !== null);
 }
 
 // The open phase is the first one not completed, as in the headline; a completed phase is

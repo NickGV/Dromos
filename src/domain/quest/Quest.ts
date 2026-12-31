@@ -1,26 +1,25 @@
-/** Habitica task kinds Dromos shows as quests. */
+/** The kinds of task Dromos shows as quests. */
 export type QuestType = 'daily' | 'todo';
 
-/** One subtask of a task (an item of Habitica's checklist). */
+/** One subtask of a task (an item of its checklist). */
 export interface Subtask {
+	/** Its id on the server; absent where it cannot be ticked. */
+	readonly id?: string;
 	readonly title: string;
 	readonly completed: boolean;
 }
 
-/** A task's subtasks (Habitica's checklist), counted. */
+/** A task's subtasks (its checklist), counted. */
 export interface Checklist {
 	readonly done: number;
 	readonly total: number;
-	/** Every subtask in Habitica's order (missions S5); absent where a source sent only the counts. */
+	/** Every subtask in the order of its checklist (missions S5); absent where a source sent only the counts. */
 	readonly items?: readonly Subtask[];
 }
 
-/**
- * A Habitica task as Dromos reads it. Read-only: it comes from a `TaskSource`
- * and Dromos never edits it in M1.
- */
+/** A task as Dromos shows it. It comes from the server, and only the server changes it. */
 export interface Quest {
-	/** Habitica task id. */
+	/** Id of the task on the server. */
 	readonly id: string;
 	readonly title: string;
 	readonly type: QuestType;
@@ -29,7 +28,7 @@ export interface Quest {
 	/** Skill tags linked to the quest; empty when it has none. */
 	readonly skillTags: readonly string[];
 	/**
-	 * Has to be done today. Dailies: Habitica's `isDue`. To-dos: `dueDate` is today
+	 * Has to be done today. Dailies: due on its weekday. To-dos: `dueDate` is today
 	 * or earlier, derived by `selectTodaysQuests`, so sources may leave it `false`.
 	 */
 	readonly dueToday: boolean;

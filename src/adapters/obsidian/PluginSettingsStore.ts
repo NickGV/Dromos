@@ -10,7 +10,7 @@ export interface PluginDataHost {
 
 /**
  * Settings kept in the plugin's `data.json` (S3), the only place the Habitica
- * token is stored (ADR-007). Never logs any value.
+ * token and the key of the server are stored (ADR-007). Never logs any value.
  */
 export class PluginSettingsStore implements SettingsStore {
 	constructor(private readonly plugin: PluginDataHost) {}
@@ -20,8 +20,8 @@ export class PluginSettingsStore implements SettingsStore {
 	}
 
 	async save(settings: Settings): Promise<void> {
-		const { habiticaUserId, habiticaApiToken, vaultFolder, staleAfterDays, language, openOnStartup } = settings;
-		await this.plugin.saveData({ habiticaUserId, habiticaApiToken, vaultFolder, staleAfterDays, language, openOnStartup });
+		const { habiticaUserId, habiticaApiToken, serverAddress, serverUserId, serverKey, vaultFolder, staleAfterDays, language, openOnStartup } = settings;
+		await this.plugin.saveData({ habiticaUserId, habiticaApiToken, serverAddress, serverUserId, serverKey, vaultFolder, staleAfterDays, language, openOnStartup });
 	}
 }
 
@@ -31,6 +31,9 @@ function settingsFromData(data: unknown): Settings {
 	return {
 		habiticaUserId: textOr(stored.habiticaUserId, DEFAULT_SETTINGS.habiticaUserId),
 		habiticaApiToken: textOr(stored.habiticaApiToken, DEFAULT_SETTINGS.habiticaApiToken),
+		serverAddress: textOr(stored.serverAddress, DEFAULT_SETTINGS.serverAddress),
+		serverUserId: textOr(stored.serverUserId, DEFAULT_SETTINGS.serverUserId),
+		serverKey: textOr(stored.serverKey, DEFAULT_SETTINGS.serverKey),
 		vaultFolder: normalizeVaultFolder(textOr(stored.vaultFolder, DEFAULT_SETTINGS.vaultFolder)),
 		staleAfterDays: positiveIntegerOr(stored.staleAfterDays, DEFAULT_SETTINGS.staleAfterDays),
 		language: languageOrDefault(stored.language),

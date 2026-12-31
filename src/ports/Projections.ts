@@ -1,6 +1,6 @@
 import type { StatId } from '../domain';
 
-/** The fields of `Character.md` that Dromos derives from the ledger. The rest of the note is not Dromos's. */
+/** The fields of `Character.md` that Dromos copies from the server. The rest of the note is not Dromos's. */
 export interface CharacterProjection {
 	readonly level: number;
 	readonly totalXp: number;
@@ -8,13 +8,15 @@ export interface CharacterProjection {
 	readonly xpToNext: number;
 	readonly stats: Readonly<Record<StatId, number>>;
 	/**
-	 * Local date as `YYYY-MM-DD` the game started counting: the first sync. Completions before it
-	 * never count. `null` when a rebuild runs on a game that has not started.
+	 * Local date as `YYYY-MM-DD` of the first thing done, for a note without one; `null` when nothing was.
 	 */
 	readonly gameStart: string | null;
-	/** ISO date-time of the sync that wrote this; `null` from a rebuild, which leaves the field as it is. */
+	/** ISO date-time of the copy that wrote this; `null` leaves the field as it is. */
 	readonly lastSync: string | null;
 }
+
+/** Outcome of writing a projection. `ahead`: the note holds more progress than the projection and was left as it is. */
+export type ProjectionSaveResult = 'saved' | 'unchanged' | 'missing' | 'ahead';
 
 /** The fields of a skill note that Dromos derives; `requirements`, ranks and text are never touched. */
 export interface SkillProjection {

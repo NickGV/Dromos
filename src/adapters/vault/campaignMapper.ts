@@ -72,7 +72,7 @@ export function linkTarget(value: unknown): string | null {
  * Maps one campaign note. A research takes its tasks from the study sessions
  * that link to it; a project takes them from its own `tasks[]`. Missing or wrongly
  * typed fields fall back to defaults, never `NaN` and never a throw (A1).
- * Project tasks come back not completed: Habitica decides that later.
+ * Project tasks come back not completed: the server decides that later.
  */
 export function campaignFromNote(note: VaultNote, sessions: readonly VaultNote[] = []): Campaign {
 	const fields = asRecord(note.frontmatter);
@@ -140,7 +140,7 @@ export function buildCompletedCampaigns(notes: readonly VaultNote[]): Campaign[]
  * The `habits[]` of a project `index` or of an area `archeion` (ADR-017), with one schema (ADR-021):
  * an entry without a title is skipped; `days` is a positive integer or no target at all (`null`);
  * `repeat` gives its weekdays, every day without it; `checklist` its item texts. The streak is
- * unknown until Habitica answers.
+ * unknown until the server answers.
  */
 export function habitsFrom(value: unknown): CampaignHabit[] {
 	if (!Array.isArray(value)) return [];

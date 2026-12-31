@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameSnapshot, RecentEntry, SkillEntry } from '../../src/application';
-import { skillStanding, type Skill } from '../../src/domain';
+import type { Skill } from '../../src/domain';
+import { LOCKED, standingAt } from '../domain/skill/standingAt';
 import { createTranslator } from '../../src/i18n';
 import { skillDetailView, skillsPageView, skillsScreenView } from '../../src/ui/presenters/skillsView';
 import { skill } from '../domain/skill/skillFixtures';
@@ -10,7 +11,7 @@ const es = createTranslator('es');
 const RANKS = ['Novice', 'Reader', 'Scholar', 'Sage', 'Master'].map((name) => ({ name, description: `${name} of books.` }));
 
 function earned(overrides: Partial<Skill> = {}, xp = 0, recent: readonly RecentEntry[] = []): SkillEntry {
-	const standing = skillStanding(true, xp);
+	const standing = standingAt(xp);
 	return {
 		skill: skill({ id: 'lector', name: 'Reader', icon: 'book-open', stat: 'inteligencia', description: 'You read books to the end.', ranks: RANKS, unlocked: true, unlockedOn: '2026-10-20', ...overrides }),
 		xp,
@@ -25,7 +26,7 @@ function locked(id: string, name: string, done: number): SkillEntry {
 	return {
 		skill: skill({ id, name, icon: '🏃', stat: 'fuerza', description: 'You move every day.' }),
 		xp: 0,
-		standing: skillStanding(false, 0),
+		standing: LOCKED,
 		rank: null,
 		requirements: [
 			{ requirement: { kind: 'habit', days: 21 }, done, total: 21, met: false },
@@ -36,7 +37,7 @@ function locked(id: string, name: string, done: number): SkillEntry {
 }
 
 function snapshot(skills: readonly SkillEntry[]): GameSnapshot {
-	return { status: { kind: 'synced' }, lastSyncedAt: new Date('2026-11-03T12:00:00Z'), character: { level: 1, totalXp: 0, xpIntoLevel: 0, xpToNext: 100 }, skills, events: [], invalidSkills: [], unreadable: [], invalidRules: null };
+	return { status: { kind: 'synced' }, lastSyncedAt: new Date('2026-11-03T12:00:00Z'), version: 1, character: { level: 1, totalXp: 0, xpIntoLevel: 0, xpToNext: 100 }, skills, events: [], invalidSkills: [], invalidRules: null };
 }
 
 const entry = (date: string, task: string, xp: number, source: RecentEntry['source'] = 'complete'): RecentEntry => ({ date, task, xp, source });

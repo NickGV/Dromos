@@ -21,7 +21,7 @@ describe('QuestList as one panel (game-ui S6)', () => {
 		expect(html).toContain('<p class="dromos-quest-header"><span>1 of 2 dailies done</span><span>+15 XP to earn</span></p>');
 	});
 
-	it('lists dailies first, then to-dos, in one list of rows that are not buttons', () => {
+	it('lists dailies first, then to-dos, in one list, with no button while nothing can be done with them', () => {
 		expect(html.match(/<ul/g)).toHaveLength(1);
 		expect(rows.map((row) => /class="dromos-quest-title">([^<]*)/.exec(row)?.[1])).toEqual(['Morning routine', 'Read 20 pages', 'Call the dentist']);
 		// The filters above the panel are buttons (missions S6); the rows and the list never are.
@@ -121,5 +121,72 @@ describe('QuestList: filters (missions S6)', () => {
 
 		expect(empty).toContain('<p class="dromos-empty">No quests of this kind today</p>');
 		expect(empty).not.toContain('<ul');
+	});
+});
+
+describe('QuestList: complete, tick and take back (H3 S12)', () => {
+	const items = [{ id: 'a', title: 'Book the bus', completed: true }, { id: 'b', title: 'Pack', completed: false }, { title: 'No id', completed: false }];
+	const quests = [aQuest('d1', { title: 'Read' }), aQuest('m1', { title: 'Plan the trip', type: 'todo', completed: true, dueDate: '2026-11-01', checklist: { done: 1, total: 3, items } })];
+	const view = questPanelView(questListView(quests, TODAY, en), en, { openMissions: new Set(['m1']), yesterday: questListView([aQuest('d9', { title: 'Stretch' })], '2026-11-02', en) });
+	const noop = () => undefined;
+	const markup = renderToStaticMarkup(<QuestList view={view} onPlay={noop} onTick={noop} onPlayYesterday={noop} onUndo={noop} outcome={{ text: 'Read: done', undo: { label: 'Undo', ariaLabel: 'Undo: Read', play: { kind: 'undo', taskId: 'd1', day: TODAY } } }} />);
+
+	it('makes a checkbox of each circle, named after its quest', () => {
+		expect(markup).toMatch(/<button type="button" role="checkbox" aria-checked="false" aria-label="Read" class="clickable-icon dromos-play"><svg class="dromos-quest-mark"/);
+		expect(markup).toContain('aria-checked="true" aria-label="Plan the trip"');
+	});
+
+	it('makes a checkbox of the whole line of each subtask the server knows', () => {
+		expect(markup).toMatch(/<button type="button" role="checkbox" aria-checked="true" class="clickable-icon dromos-subtask-play"><svg[^>]*>.*?<\/svg><span class="dromos-subtask-title">Book the bus/);
+		expect(markup.match(/dromos-subtask-play/g)).toHaveLength(2);
+	});
+
+	it('lets the two subtasks of a small quest be ticked', () => {
+		const small = questListView([aQuest('t1', { title: 'Bake', type: 'todo', checklist: { done: 1, total: 2, items: items.slice(0, 2) } })], TODAY, en);
+		const drawn = renderToStaticMarkup(<QuestList view={questPanelView(small, en, { openMissions: new Set(['t1']) })} onPlay={noop} onTick={noop} />);
+
+		expect(drawn).toContain('aria-label="Hide the subtasks of Bake"');
+		expect(drawn.match(/dromos-subtask-play/g)).toHaveLength(2);
+	});
+
+	it('does not call a to-do that is done overdue', () => {
+		expect(markup).not.toContain('Overdue');
+	});
+
+	it('puts what was left from yesterday above, apart, and says it can still be marked', () => {
+		expect(markup).toContain('<h3 class="dromos-quest-yesterday-title">Left from yesterday<span class="dromos-quest-yesterday-note">You can still mark it today</span></h3>');
+		expect(markup.indexOf('Stretch')).toBeLessThan(markup.indexOf('dromos-quest-panel'));
+		expect(html).not.toContain('Left from yesterday');
+	});
+
+	it('says under the list what came of the last one, with a button to take it back', () => {
+		expect(markup).toContain('<div class="dromos-quest-note"><span role="status">Read: done</span><button type="button" class="dromos-btn is-small" aria-label="Undo: Read">Undo</button></div>');
+		expect(html).toContain('<div class="dromos-quest-note"><span role="status"></span></div>');
+	});
+});
+
+describe('QuestList: open and create (H3 S12)', () => {
+	const view = questPanelView(questListView([aQuest('d1', { title: 'Read' })], TODAY, en), en);
+
+	it('opens a quest from its title and makes a new one from the foot of the panel, also with no quests', () => {
+		const markup = renderToStaticMarkup(<QuestList view={view} onOpen={() => undefined} onCreate={() => undefined} />);
+		expect(markup).toContain('<button type="button" class="dromos-quest-open" aria-haspopup="dialog">Read</button>');
+		expect(markup).toContain('<button type="button" class="dromos-quest-new" aria-haspopup="dialog">New quest</button></div>');
+
+		const empty = renderToStaticMarkup(<QuestList view={questPanelView(questListView([], TODAY, en), en)} onCreate={() => undefined} />);
+		expect(empty).toContain('dromos-quest-new');
+		expect(renderToStaticMarkup(<QuestList view={view} />)).not.toContain('dromos-quest-new');
+	});
+});
+
+describe('QuestList: habits (H3 S12)', () => {
+	it('draws one button for each way it can be scored, which waits while a score is on its way', () => {
+		const habits = [{ id: 'h1', title: 'Water', up: 1, down: null }, { id: 'h2', title: 'Phone', up: null, down: 5 }];
+		const view = questPanelView(questListView([], TODAY, en), en, { habits, filter: 'habits', scoring: 'h2' });
+		const markup = renderToStaticMarkup(<QuestList view={view} onScore={() => undefined} onOpen={() => undefined} />);
+
+		expect(markup).toContain('<button type="button" class="dromos-btn dromos-habit-score" aria-label="Water: +1 gold" aria-disabled="false">+1</button>');
+		expect(markup).toContain('<button type="button" class="dromos-btn dromos-habit-score" aria-label="Phone: −5 gold" aria-disabled="true">−5</button>');
+		expect(markup).toContain('aria-haspopup="dialog">Water</button>');
 	});
 });

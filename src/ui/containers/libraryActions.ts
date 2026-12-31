@@ -22,13 +22,13 @@ export async function runBookAction(action: BookAction, path: string, load: Pick
 }
 
 /**
- * "Enviar a Habitica" for a habit beside the desk (ADR-017): the habit `title` of the area at
+ * "Enviar a tus quests" for a habit beside the desk (ADR-017): the habit `title` of the area at
  * `areaPath`. It reports its own outcome (a notice); whatever it answers, the room only reads again.
  */
 export type HabitSend = (areaPath: string, title: string) => Promise<unknown>;
 
 /**
- * Runs `send`, then re-reads the vault with no Habitica request (`reload` joins a sync already
+ * Runs `send`, then re-reads the vault with no request (`reload` joins a sync already
  * running) and answers with the new snapshot, so a habit that got its id loses its button. A
  * rejected send is read again too: the note may have changed before it failed.
  */

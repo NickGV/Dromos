@@ -12,7 +12,7 @@ import type { WalkerPaintingView } from '../presenters/walkerArtView';
 
 export interface SceneProps {
 	readonly screen: DromosScreen;
-	/** Habitica cannot be reached: the scene loses its color (S10). */
+	/** The server cannot be reached: the scene loses its color (S10). */
 	readonly offline: boolean;
 	readonly onGo: (screen: DromosScreen) => void;
 	readonly onSettings: (() => void) | null;

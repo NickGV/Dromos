@@ -1,0 +1,245 @@
+{
+	"version": 20,
+	"today": "2026-12-02",
+	"timeZone": "America/Bogota",
+	"character": {
+		"xp": 21,
+		"level": 1,
+		"xpIntoLevel": 21,
+		"xpToNext": 100,
+		"stats": {
+			"fuerza": 0,
+			"vitalidad": 0,
+			"inteligencia": 0,
+			"sabiduria": 1,
+			"espiritu": 0,
+			"disciplina": 0
+		},
+		"startedOn": "2026-12-01",
+		"completions": 3,
+		"title": "The Patient"
+	},
+	"skills": [
+		{
+			"id": "centinela",
+			"stat": "disciplina",
+			"unlockedOn": null,
+			"xp": 0,
+			"level": 0,
+			"xpIntoLevel": 0,
+			"xpToNext": null,
+			"rankIndex": null,
+			"todosDone": 0
+		},
+		{
+			"id": "escriba",
+			"stat": "sabiduria",
+			"unlockedOn": "2026-01-01",
+			"xp": 16,
+			"level": 1,
+			"xpIntoLevel": 16,
+			"xpToNext": 100,
+			"rankIndex": 0,
+			"todosDone": 0
+		}
+	],
+	"gold": 6,
+	"tasks": [
+		{
+			"id": "00000000-0000-4000-8000-000000000001",
+			"kind": "daily",
+			"title": "Write for an hour",
+			"notes": "",
+			"alias": null,
+			"tags": [
+				"skill/escriba"
+			],
+			"createdOn": "2026-12-01",
+			"difficulty": "medium",
+			"weekdays": [
+				0,
+				1,
+				2,
+				3,
+				4,
+				5,
+				6
+			],
+			"deletedOn": null,
+			"skills": [
+				"escriba"
+			],
+			"checklist": [],
+			"streak": 2,
+			"today": {
+				"due": true,
+				"done": true
+			},
+			"yesterday": {
+				"due": true,
+				"done": true,
+				"open": true
+			}
+		},
+		{
+			"id": "00000000-0000-4000-8000-000000000002",
+			"kind": "daily",
+			"title": "Review the week",
+			"notes": "With tea",
+			"alias": null,
+			"tags": [
+				"skill/centinela",
+				"skill/escriba"
+			],
+			"createdOn": "2026-12-01",
+			"difficulty": "easy",
+			"weekdays": [
+				0
+			],
+			"deletedOn": null,
+			"skills": [
+				"centinela",
+				"escriba"
+			],
+			"checklist": [],
+			"streak": 0,
+			"today": {
+				"due": false,
+				"done": false
+			},
+			"yesterday": {
+				"due": false,
+				"done": false,
+				"open": true
+			}
+		},
+		{
+			"id": "00000000-0000-4000-8000-000000000003",
+			"kind": "todo",
+			"title": "Send the draft",
+			"notes": "",
+			"alias": null,
+			"tags": [
+				"skill/escriba",
+				"work"
+			],
+			"createdOn": "2026-12-01",
+			"difficulty": "hard",
+			"dueOn": "2027-01-15",
+			"deletedOn": null,
+			"skills": [
+				"escriba"
+			],
+			"checklist": [
+				{
+					"id": "00000000-0000-4000-8000-000000000031",
+					"title": "Read it aloud",
+					"done": true
+				},
+				{
+					"id": "00000000-0000-4000-8000-000000000032",
+					"title": "Fix the ending",
+					"done": false
+				}
+			],
+			"doneOn": null
+		},
+		{
+			"id": "00000000-0000-4000-8000-000000000004",
+			"kind": "todo",
+			"title": "Buy ink",
+			"notes": "",
+			"alias": null,
+			"tags": [],
+			"createdOn": "2026-12-01",
+			"difficulty": "trivial",
+			"dueOn": null,
+			"deletedOn": null,
+			"skills": [],
+			"checklist": [],
+			"doneOn": "2026-12-02"
+		}
+	],
+	"rules": {
+		"xp": {
+			"todo": {
+				"trivial": 5,
+				"easy": 10,
+				"medium": 15,
+				"hard": 25
+			},
+			"daily": {
+				"trivial": 3,
+				"easy": 5,
+				"medium": 8,
+				"hard": 12
+			},
+			"streakBonus": {
+				"every": 7,
+				"xp": 10
+			}
+		},
+		"characterCurve": {
+			"base": 100,
+			"exponent": 1.5
+		},
+		"skillCurve": {
+			"base": 100,
+			"exponent": 1.3
+		},
+		"rankLevels": [
+			1,
+			5,
+			10,
+			15,
+			20
+		],
+		"goldPerLevel": 10,
+		"gold": {
+			"todo": {
+				"trivial": 1,
+				"easy": 2,
+				"medium": 3,
+				"hard": 5
+			},
+			"daily": {
+				"trivial": 1,
+				"easy": 1,
+				"medium": 2,
+				"hard": 3
+			},
+			"streakBonus": 5,
+			"habit": {
+				"up": 1,
+				"down": 5
+			}
+		}
+	},
+	"habits": [
+		{
+			"id": "00000000-0000-4000-8000-000000000005",
+			"kind": "habit",
+			"title": "Drink water",
+			"notes": "",
+			"alias": null,
+			"tags": [],
+			"createdOn": "2026-12-01",
+			"deletedOn": null,
+			"up": true,
+			"down": false
+		}
+	],
+	"tags": [
+		"skill/centinela",
+		"skill/escriba",
+		"work"
+	],
+	"rewards": [
+		{
+			"id": "00000000-0000-4000-8000-000000000006",
+			"name": "An evening off",
+			"notes": "",
+			"price": 20
+		}
+	]
+}

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { PurchaseOutcome, ShopSnapshot } from '../../application';
+import { SHOP_MOVEMENTS, SHOP_PURCHASES, type PurchaseOutcome, type RewardOutcome, type ShopSnapshot } from '../../application';
 import type { CardModal, CardModalOptions } from './LibraryPanel';
 
 /** Opens a card over the workspace (an Obsidian `Modal`, built in `src/adapters`). */
@@ -29,38 +29,38 @@ export function askToConfirm(open: OpenCard, options: { readonly label: string; 
 	});
 }
 
-/** Runs `buy` only when `ask` answers yes, and answers with what it bought; `null` when it was not confirmed. */
-export async function buyAfterConfirming<T>(ask: () => Promise<boolean>, buy: () => Promise<T>): Promise<T | null> {
+/** Runs `act` only when `ask` answers yes, and answers with what came of it; `null` when it was not confirmed. */
+export async function afterConfirming<T>(ask: () => Promise<boolean>, act: () => Promise<T>): Promise<T | null> {
 	if (!(await ask())) return null;
-	return buy();
+	return act();
 }
 
-/** How many purchases the Shop lists, as `LoadShop` reads them. */
-const LAST_PURCHASES = 5;
-
 /**
- * The shop once a purchase settled (M10 S1-S3), with no request: the gold Habitica returned, the
- * purchase first among the last ones when the purse kept it, and a bought offer taken off sale; a
- * refusal's gold read again. `null` when only a new read can tell: Habitica bought it without
- * saying the gold, or the purse already held the offer. Any other outcome changes nothing.
+ * The shop once a purchase settled (M10 S1-S3), until it is read again: the gold left, the purchase first among
+ * the last ones and the movements of the gold, and a bought offer taken off sale; or the gold that did not pay. Any other outcome changes nothing.
  */
-export function shopAfter(shop: ShopSnapshot, outcome: PurchaseOutcome): ShopSnapshot | null {
+export function shopAfter(shop: ShopSnapshot, outcome: PurchaseOutcome): ShopSnapshot {
 	switch (outcome.kind) {
 		case 'bought': {
-			if (outcome.gold === null) return null;
-			const { entry } = outcome;
+			const { entry, gold } = outcome;
 			return {
 				...shop,
-				gold: outcome.gold,
-				purchases: outcome.recorded ? [entry, ...shop.purchases].slice(0, LAST_PURCHASES) : shop.purchases,
-				offers: entry.offer === null ? shop.offers : shop.offers.filter((offer) => offer.id !== entry.offer),
+				gold,
+				purchases: [entry, ...(shop.purchases ?? [])].slice(0, SHOP_PURCHASES),
+				movements: [entry, ...(shop.movements ?? [])].slice(0, SHOP_MOVEMENTS),
+				offers: shop.offers.filter(({ id }) => id !== entry.offer),
 			};
 		}
 		case 'too-dear':
 			return { ...shop, gold: outcome.gold };
-		case 'already-bought':
-			return null;
 		default:
 			return shop;
 	}
+}
+
+/** The shop once a reward was added or deleted (H3 S17), until it is read again. */
+export function rewardsAfter(shop: ShopSnapshot, outcome: RewardOutcome): ShopSnapshot {
+	if (outcome.kind === 'failed') return shop;
+	const others = (shop.rewards ?? []).filter(({ id }) => id !== outcome.reward.id);
+	return { ...shop, rewards: outcome.kind === 'added' ? [...others, outcome.reward] : others };
 }

@@ -11,6 +11,7 @@ export * from './library';
 export * from './quest';
 export * from './report';
 export * from './rules/GameRules';
+export * from './rules/GoldRules';
 export * from './shop';
 export * from './rules/LevelCurve';
 export * from './rules/Ranks';

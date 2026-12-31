@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ShopSnapshot } from '../../src/application';
 import { createTranslator } from '../../src/i18n';
-import { NO_CHOICE, nextTab, stallView, WARE_OBJECTS, wareObject, type StallChoice } from '../../src/ui/presenters/stallView';
-import { LoadShop } from '../../src/application/LoadShop';
-import { aReward, FakeHabiticaShop } from '../fakes/FakeHabiticaShop';
-import { FakeTagCatalog } from '../fakes/FakeTagCatalog';
-import { FixedClock } from '../fakes/FixedClock';
-import { InMemoryDeviceStore } from '../fakes/InMemoryDeviceStore';
-import { InMemoryOfferRepository } from '../fakes/InMemoryOfferRepository';
-import { InMemoryPurseRepository } from '../fakes/InMemoryPurseRepository';
+import { deletingKey, NO_CHOICE, nextTab, stallView, WARE_OBJECTS, wareObject, type StallChoice } from '../../src/ui/presenters/stallView';
+import { aReward } from '../fakes/rewards';
 
 const en = createTranslator('en');
 const es = createTranslator('es');
@@ -19,9 +13,11 @@ const BOOK = aReward('r-book', 'A new book', 175);
 const BOOK_WEEK = { id: 'book-week', offer: 'A book of the week', price: 40, why: 'Five days of reading in a row', until: '2026-11-20' } as const;
 const WALK = { id: 'walk', offer: 'A long walk', price: 150, why: null, until: null } as const;
 const ROW = { date: '2026-11-11', kind: 'purchase', what: 'Coffee out', gold: -20, level: null, offer: null } as const;
+const RUN = { date: '2026-11-11', kind: 'task', what: 'Run', gold: 2, level: null } as const;
 
-const ready = (gold: number, rewards = [COFFEE, INSTA, BOOK], offers: ShopSnapshot['offers'] = [BOOK_WEEK, WALK]): ShopSnapshot => ({ status: { kind: 'ready' }, gold, rewards, offers, offersUnreadable: [], purchases: [ROW], purseUnreadable: [] });
-const offline = (): ShopSnapshot => ({ status: { kind: 'offline' }, gold: null, rewards: null, offers: [BOOK_WEEK, WALK], offersUnreadable: [], purchases: [ROW], purseUnreadable: [] });
+const ready = (gold: number, rewards = [COFFEE, INSTA, BOOK], offers: ShopSnapshot['offers'] = [BOOK_WEEK, WALK]): ShopSnapshot => ({ status: { kind: 'ready' }, gold, rewards, offers, offersUnreadable: [], purchases: [ROW], movements: [RUN, ROW] });
+/** Offline, on a device that has never heard from the server. */
+const offline = (): ShopSnapshot => ({ status: { kind: 'offline' }, gold: null, rewards: null, offers: [BOOK_WEEK, WALK], offersUnreadable: [], purchases: [ROW], movements: [RUN, ROW] });
 const choose = (tab: StallChoice['tab'], chosen: StallChoice['chosen'] = {}): StallChoice => ({ tab, chosen });
 
 describe('wareObject: the drawing of a ware, by its price among the wares on show (M10 S6)', () => {
@@ -87,13 +83,15 @@ describe('stallView: the tiles (M10 S6)', () => {
 		expect(stallView(ready(5), null, NO_CHOICE, es).rewards?.tiles[0]?.missing).toBe('faltan 15');
 	});
 
-	it('locks nothing offline, where the gold is unknown, and names the tiles as not for sale now', () => {
-		const tiles = stallView(offline(), null, NO_CHOICE, en).offers?.tiles ?? [];
+	it('locks nothing offline, whatever the gold it remembers, and names the tiles as not for sale now', () => {
+		for (const shop of [offline(), { ...ready(60), status: { kind: 'offline' } } as const]) {
+			const tiles = stallView(shop, null, NO_CHOICE, en).offers?.tiles ?? [];
 
-		expect(tiles.map(({ locked, missing, ariaLabel }) => ({ locked, missing, ariaLabel }))).toEqual([
-			{ locked: false, missing: null, ariaLabel: 'A book of the week, 40 gold, cannot be bought now' },
-			{ locked: false, missing: null, ariaLabel: 'A long walk, 150 gold, cannot be bought now' },
-		]);
+			expect(tiles.map(({ locked, missing, ariaLabel }) => ({ locked, missing, ariaLabel }))).toEqual([
+				{ locked: false, missing: null, ariaLabel: 'A book of the week, 40 gold, cannot be bought now' },
+				{ locked: false, missing: null, ariaLabel: 'A long walk, 150 gold, cannot be bought now' },
+			]);
+		}
 	});
 });
 
@@ -131,47 +129,55 @@ describe('stallView: the chosen ware (M10 S6)', () => {
 describe('stallView: the tabs (M10 S6)', () => {
 	const tabs = (view: ReturnType<typeof stallView>) => view.tabs.map(({ id, label, selected }) => `${id}:${label}${selected ? '*' : ''}`);
 
-	it("has three tabs, the user's Habitica rewards first and chosen when the Shop opens, then Esdras's offers and the last purchases", () => {
+	it("has four tabs, the user's rewards first and chosen when the Shop opens, then Esdras's offers, the last purchases and the movements of gold", () => {
 		const view = stallView(ready(10), null, NO_CHOICE, en);
 
 		expect(view.tabsLabel).toBe('The stall');
-		expect(tabs(view)).toEqual(["rewards:Habitica rewards*", "offers:Esdras's offers", 'purchases:Last purchases']);
-		expect(tabs(stallView(ready(10), null, NO_CHOICE, es))).toEqual(['rewards:Recompensas de Habitica*', 'offers:Ofertas de Esdras', 'purchases:Últimas compras']);
+		expect(tabs(view)).toEqual(["rewards:Your rewards*", "offers:Esdras's offers", 'purchases:Last purchases', 'movements:Gold movements']);
+		expect(tabs(stallView(ready(10), null, NO_CHOICE, es))).toEqual(['rewards:Tus recompensas*', 'offers:Ofertas de Esdras', 'purchases:Últimas compras', 'movements:Movimientos de oro']);
 	});
 
 	it('gives each tab a short label for narrow panes, which its full title holds', () => {
-		expect(stallView(ready(10), null, NO_CHOICE, en).tabs.map((tab) => tab.short)).toEqual(['Rewards', 'Offers', 'Purchases']);
-		expect(stallView(ready(10), null, NO_CHOICE, es).tabs.map((tab) => tab.short)).toEqual(['Recompensas', 'Ofertas', 'Compras']);
+		expect(stallView(ready(10), null, NO_CHOICE, en).tabs.map((tab) => tab.short)).toEqual(['Rewards', 'Offers', 'Purchases', 'Gold']);
+		expect(stallView(ready(10), null, NO_CHOICE, es).tabs.map((tab) => tab.short)).toEqual(['Recompensas', 'Ofertas', 'Compras', 'Oro']);
 		for (const t of [en, es]) for (const tab of stallView(ready(10), null, NO_CHOICE, t).tabs) expect(tab.label.toLowerCase()).toContain(tab.short.toLowerCase());
 	});
 
 	it('shows the tab the user chose', () => {
-		expect(tabs(stallView(ready(10), null, choose('purchases'), en))).toEqual(['rewards:Habitica rewards', "offers:Esdras's offers", 'purchases:Last purchases*']);
+		expect(tabs(stallView(ready(10), null, choose('purchases'), en))).toEqual(['rewards:Your rewards', "offers:Esdras's offers", 'purchases:Last purchases*', 'movements:Gold movements']);
 	});
 
-	it("keeps each tab's own contents: the rewards and the offers as tiles, the purchases as a list", () => {
+	it("keeps each tab's own contents: the rewards and the offers as tiles, the purchases and the movements as lists", () => {
 		const view = stallView(ready(10), null, NO_CHOICE, en);
 
 		expect(view.rewards?.tiles.map((tile) => tile.name)).toEqual(['Coffee out', '[GT] Instagram +30 min', 'A new book']);
 		expect(view.offers?.tiles.map((tile) => tile.name)).toEqual(['A book of the week', 'A long walk']);
 		expect(view.purchases?.rows.map((row) => row.what)).toEqual(['Coffee out']);
+		expect(view.movements?.rows.map((row) => row.what)).toEqual(['Run', 'Coffee out']);
 	});
 
-	it('has no rewards tab offline, opens on the offers and says why nothing can be bought', () => {
+	it('has no rewards tab offline when it has never known them, opens on the offers and says why nothing can be bought', () => {
 		const view = stallView(offline(), null, choose('rewards'), en);
 
-		expect(tabs(view)).toEqual(["offers:Esdras's offers*", 'purchases:Last purchases']);
+		expect(tabs(view)).toEqual(["offers:Esdras's offers*", 'purchases:Last purchases', 'movements:Gold movements']);
 		expect(view.rewards).toBeNull();
-		expect(view.note).toEqual({ text: 'Habitica cannot be reached, so nothing can be bought now. Select Sync to try again.', tone: 'warning' });
+		expect(view.note).toEqual({ text: 'Your server cannot be reached, so nothing can be bought now. Select Sync to try again.', tone: 'warning' });
 		expect(view.offline).toBe(true);
 		expect(view.gold).toBeNull();
+	});
+
+	it('keeps the tab, the rewards and the gold it remembers offline', () => {
+		const view = stallView({ ...ready(60), status: { kind: 'offline' } }, null, choose('rewards'), en);
+
+		expect(tabs(view)).toEqual(['rewards:Your rewards*', "offers:Esdras's offers", 'purchases:Last purchases', 'movements:Gold movements']);
+		expect(view).toMatchObject({ offline: true, gold: { amount: '60' }, rewards: { detail: { name: 'Coffee out', buy: null, reason: null, lines: [{ term: 'Price', value: '20 gold' }] } } });
 	});
 
 	it('has no tabs while the shop is read', () => {
 		const view = stallView(null, null, NO_CHOICE, en);
 
 		expect(view.tabs).toEqual([]);
-		expect(view.note?.text).toBe('Reading your gold and rewards from Habitica…');
+		expect(view.note?.text).toBe('Reading your gold and rewards…');
 		expect(view.offline).toBe(false);
 	});
 
@@ -179,9 +185,9 @@ describe('stallView: the tabs (M10 S6)', () => {
 		const view = stallView(ready(10), null, NO_CHOICE, en);
 
 		expect(nextTab(view.tabs, 'ArrowRight')).toBe('offers');
-		expect(nextTab(view.tabs, 'ArrowLeft')).toBe('purchases');
-		expect(nextTab(view.tabs, 'End')).toBe('purchases');
-		expect(nextTab(stallView(ready(10), null, choose('purchases'), en).tabs, 'ArrowRight')).toBe('rewards');
+		expect(nextTab(view.tabs, 'ArrowLeft')).toBe('movements');
+		expect(nextTab(view.tabs, 'End')).toBe('movements');
+		expect(nextTab(stallView(ready(10), null, choose('movements'), en).tabs, 'ArrowRight')).toBe('rewards');
 		expect(nextTab(stallView(ready(10), null, choose('purchases'), en).tabs, 'Home')).toBe('rewards');
 		expect(nextTab(view.tabs, 'Enter')).toBeNull();
 	});
@@ -205,6 +211,7 @@ describe('stallView: the detail panel (M10 S6)', () => {
 			],
 			reason: null,
 			buy: { text: 'Buy', ariaLabel: 'Buy Coffee out for 20 gold', enabled: true, reason: null, busy: false },
+			remove: { text: 'Delete', ariaLabel: 'Delete Coffee out', enabled: true },
 		});
 	});
 
@@ -257,14 +264,14 @@ describe('stallView: the detail panel (M10 S6)', () => {
 });
 
 describe('stallView: the empty states (M10 S6)', () => {
-	it('says in a sentence that Habitica has no rewards, with no tiles and no detail', () => {
-		expect(stallView(ready(10, []), null, NO_CHOICE, en).rewards).toEqual({ tab: 'rewards', tiles: [], detail: null, empty: 'No rewards in Habitica yet. Add them there, under Rewards.', unreadable: null });
+	it('says in a sentence that there are no rewards, with no tiles and no detail', () => {
+		expect(stallView(ready(10, []), null, NO_CHOICE, en).rewards).toEqual({ tab: 'rewards', tiles: [], detail: null, empty: 'You have no rewards yet.', add: 'New reward', unreadable: null });
 	});
 
 	it('says in a sentence that Esdras has no offers, and which rows of Shop.md it could not read', () => {
 		const view = stallView({ ...ready(10, [COFFEE], []), offersUnreadable: [{ path: 'Dromos/Shop.md', line: 7, text: '| x |' }] }, null, NO_CHOICE, en);
 
-		expect(view.offers).toEqual({ tab: 'offers', tiles: [], detail: null, empty: 'Esdras has no offers right now.', unreadable: '1 row of Dromos/Shop.md could not be read (line 7).' });
+		expect(view.offers).toEqual({ tab: 'offers', tiles: [], detail: null, empty: 'Esdras has no offers right now.', add: null, unreadable: '1 row of Dromos/Shop.md could not be read (line 7).' });
 	});
 
 	it('keeps the gold for the coin plaque, named in words', () => {
@@ -272,23 +279,35 @@ describe('stallView: the empty states (M10 S6)', () => {
 	});
 });
 
-describe("stallView: the rewards Kairos owns are not wares (M10 S1, L13)", () => {
-	const load = (rewards: ReturnType<typeof aReward>[]) => {
-		const habitica = new FakeHabiticaShop(30, rewards);
-		const tags = new FakeTagCatalog([{ id: 't-kairos', name: 'Kairos' }]);
-		return new LoadShop({ gold: habitica, rewards: habitica, tags, purse: new InMemoryPurseRepository(), offers: new InMemoryOfferRepository([BOOK_WEEK, WALK]), store: new InMemoryDeviceStore(), clock: new FixedClock(new Date('2026-11-11T15:00:00Z'), '2026-11-11'), hasCredentials: () => true }).execute();
-	};
-	// The cheapest ware and the dearest are Kairos's: shown, they would take the figs and the chest, and the first ware chosen.
-	const kairos = [aReward('r-k-cheap', '[GT] Instagram +30 min', 1, { tags: ['t-kairos'] }), aReward('r-k-dear', '[GT] Film night', 900, { tags: ['t-kairos'] })];
-	const own = [aReward('r-tea', 'Tea', 6), COFFEE, BOOK];
+describe('stallView: adding and deleting rewards (H3 S17)', () => {
+	it('offers a new reward and to delete the chosen one, and neither for the offers of Esdras', () => {
+		const view = stallView(ready(5), null, NO_CHOICE, en);
 
-	it('ranks the tiles and chooses the first ware as if they were not there', async () => {
-		const withKairos = stallView(await load([...kairos, ...own]), null, NO_CHOICE, en);
-		const without = stallView(await load(own), null, NO_CHOICE, en);
+		expect(view.rewards?.add).toBe('New reward');
+		expect(view.rewards?.detail?.remove).toEqual({ text: 'Delete', ariaLabel: 'Delete [GT] Instagram +30 min', enabled: true });
+		expect(view.offers?.add).toBeNull();
+		expect(view.offers?.detail?.remove).toBeNull();
+		expect(stallView(ready(5), null, NO_CHOICE, es).rewards?.add).toBe('Nueva recompensa');
+	});
 
-		expect(withKairos.rewards?.tiles.map((tile) => tile.key)).toEqual(['reward:r-tea', 'reward:r-coffee', 'reward:r-book']);
-		expect(withKairos.rewards).toEqual(without.rewards);
-		expect(withKairos.offers).toEqual(without.offers);
-		expect(withKairos.rewards?.detail?.key).toBe('reward:r-tea');
+	it('offers a new reward when there are none', () => {
+		expect(stallView(ready(5, []), null, NO_CHOICE, en).rewards).toMatchObject({ add: 'New reward', empty: 'You have no rewards yet.', detail: null });
+	});
+
+	it('offers neither while the shop cannot sell', () => {
+		const view = stallView({ ...ready(5), status: { kind: 'offline' } }, null, NO_CHOICE, en);
+
+		expect(view.rewards?.add).toBeNull();
+		expect(view.rewards?.detail?.remove).toBeNull();
+	});
+
+	it('holds Delete while something is bought or deleted, and Buy while a reward is deleted', () => {
+		const chosen = choose('rewards', { rewards: 'reward:r-coffee' });
+		const buying = stallView(ready(100), 'reward:r-coffee', chosen, en).rewards?.detail;
+		const deleting = stallView(ready(100), deletingKey('reward:r-coffee'), chosen, en).rewards?.detail;
+
+		expect(buying?.remove).toMatchObject({ text: 'Delete', enabled: false });
+		expect(deleting?.remove).toMatchObject({ text: 'Deleting…', enabled: false });
+		expect(deleting?.buy).toMatchObject({ text: 'Buy', enabled: false, busy: false });
 	});
 });

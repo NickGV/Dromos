@@ -33,7 +33,7 @@ export interface Book {
 	readonly started: string | null;
 	/** Local date as `YYYY-MM-DD`, or `null`. */
 	readonly finished: string | null;
-	/** Habitica id of the reading to-do; `null` while the book has not been started from Dromos. */
+	/** Id of the reading to-do; `null` while the book has not been started from Dromos. */
 	readonly habiticaId: string | null;
 	/** The four sections, always all four and in `REFLECTION_SECTIONS` order. */
 	readonly reflection: readonly ReflectionSection[];

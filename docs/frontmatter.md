@@ -13,7 +13,7 @@ Every note Dromos uses is plain Markdown with YAML frontmatter. A missing or wro
 | `README.md` of a project | [Project](#project) |
 | A research and its sessions | [Research](#research) |
 | A book, `type: book` | [Book](#book) |
-| `Ledger/YYYY-MM.<device>.md` | [Ledger](#ledger) |
+| `Ledger/YYYY-MM.server.md` | [Ledger](#ledger) |
 | `Briefing.md` | [Briefing](#briefing) |
 | `Rules.md` | [Changing the rules](../README.md#changing-the-rules) |
 
@@ -32,11 +32,12 @@ title: Corredor
 
 | Field | Written by | Meaning |
 |---|---|---|
-| `name`, `title` | You | Shown on the card |
-| `level`, `total_xp`, `xp_to_next` | Dromos | Derived from the ledger |
+| `name` | You | Shown on the plaque |
+| `title` | You | Not read any more: the title you choose is kept on your server |
+| `level`, `total_xp`, `xp_to_next` | Dromos, by [the copy](#copy-in-the-vault) | The progress on your server |
 | `stats` | Dromos | `fuerza`, `vitalidad`, `inteligencia`, `sabiduria`, `espiritu`, `disciplina` |
-| `game_start` | Dromos | The day of the first sync; nothing before it counts |
-| `last_sync` | Dromos | The last sync that changed something, not the last sync that ran |
+| `game_start` | Dromos | The day the game began. Written once, when the note has none |
+| `last_sync` | Dromos | The last copy that changed something, not the last one that ran |
 | `updated_by` | Dromos | `dromos` |
 
 ## Skill
@@ -69,9 +70,9 @@ requirements:
 | `type` | Must be `dromos-skill`; any other note in the folder is ignored, with no message |
 | `id` | Optional; if present it must equal the file name |
 | `stat` | Required, one of the six stats |
-| `habitica_tag` | Optional; if present it must be `skill/<id>` |
+| `habitica_tag` | Optional, and used by nothing since the server; if present it must be `skill/<id>` |
 | `ranks` | Up to five, in order; they apply at levels 1, 5, 10, 15 and 20 |
-| `requirements` | All must be met, and a skill with none never unlocks. See [what each kind counts](habitica.md#what-unlocks-a-skill) |
+| `requirements` | All must be met, and a skill with none never unlocks. See [what each kind counts](server.md#what-unlocks-a-skill) |
 
 Dromos writes `unlocked`, `unlocked_on`, `level`, `xp` and `xp_to_next`. An `unlocked: true` you set by hand also counts, and it stays.
 
@@ -111,11 +112,11 @@ habits:
 | `skill` | One id or a list; a task with no `skill` trains these | None |
 | `stale_after_days` | Overrides the setting for this campaign | The setting |
 | `phases[].status` | Same values as `status` | `planning` |
-| `tasks[].habitica_id` | Written by **Send to Habitica**, or by **Link existing** with the id of a to-do you picked; a task is done when its to-do is completed | None |
+| `tasks[].habitica_id` | The id of its to-do on your server; the name is from when it was Habitica's. Written by **Send to your quests**, or by **Link existing** with the id of a to-do you picked; a task is done when its to-do is completed | None |
 | `habits[].days` | Streak days that build the habit: with a positive whole number, a habit you are building, shown over its target and "built" once reached; without one (or with anything else), a routine, shown with its streak alone (ADR-021) | None: a routine |
 | `habits[].repeat` | The weekdays its daily repeats on: a list of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` (a single one may be written as text), in any case; an unknown or empty entry is dropped | Every day: also when the list is empty or none of its entries is a weekday |
-| `habits[].checklist` | The items of its daily's checklist, as texts; blank items are dropped. Sent only when the daily is created: editing it later changes nothing in Habitica | None |
-| `habits[].habitica_id` | Written by **Send to Habitica**, and replaced by **Send again** only while it is still the id Habitica no longer has | None |
+| `habits[].checklist` | The items of its daily's checklist, as texts; blank items are dropped. Sent only when the daily is created: editing it later changes nothing in the daily | None |
+| `habits[].habitica_id` | The id of its daily. Written by **Send to your quests**, and replaced by **Send again** only while it is still the id that was deleted | None |
 
 On screen the habits are **Dailies**: each shows its days ("Mon · Wed · Fri" or "Every day") and its checklist count ("5 items"). The same fields, rules and screen apply to the `habits` of an area note (`type: archeion`, ADR-017). The key stays `habits`: notes written before ADR-021 read as before, since they all write `days`.
 
@@ -165,7 +166,7 @@ created: 2026-11-06
 | `shelf` | Esdras, with you | One shelf, written as it should read ("Teología"). Shelves that differ only in case are one shelf, named as its first book by title writes it | No shelf ("Sin estante"), listed last |
 | `status` | Esdras creates it `planning`, or `completed` for a book you already read; then Dromos | `planning` pending, `active` reading, `paused` paused, `completed` finished. `archived` has no use yet | `planning` |
 | `started`, `finished` | Dromos, when you start and finish the book | `YYYY-MM-DD` | None |
-| `habitica_id` | Dromos, when you start the book | The reading to-do in Habitica. Dromos never replaces one that is already there | None |
+| `habitica_id` | Dromos, when you start the book | The reading to-do. Dromos never replaces one that is already there | None |
 
 ### The reflection
 
@@ -184,17 +185,32 @@ The book card shows what you wrote in each section, read-only and rendered as th
 
 ## Ledger
 
-`<folder>/Ledger/YYYY-MM.<device>.md`, one note a month for each device, for example `2026-12.phone-k3x9.md`. Dromos adds rows, and every level comes from them.
+The ledger lives on your server. The notes in `<folder>/Ledger/` are for reading it in the vault, and for the agents that read the vault: Dromos takes nothing from them.
 
-- **Each device writes only its own notes.** Its name is made once, the first time it writes the ledger: `desktop`, `phone` or `tablet`, a dash and four characters (`0-9`, `a-z`). It is kept on that device only, never in `data.json` or a note, because Obsidian Sync shares those and every device would take the same name. Before this, every device appended to one note a month, and Sync merged their simultaneous edits as text: dates grew a digit (`2026-12-099`) and rows fused on one line.
-- **Dromos reads all of them as one table.** Every note of the folder named `YYYY-MM.md` or `YYYY-MM.<device>.md` is read: by month, then the old shared `YYYY-MM.md`, then the devices by name. The same order on every device keeps repeats and levels the same everywhere.
-- **The old `YYYY-MM.md` notes** are still read and never written again.
-- **Repeats.** When it writes to its note, Dromos also removes any row of that table that repeats an earlier row cell for cell, keeping the first copy. A row repeated across notes counts once.
+- **`YYYY-MM.server.md`**, one note a month, is the copy of the game of your server. Dromos writes it only on the device where **Settings → Dromos → Copy in the vault** is on.
+- **`YYYY-MM.md` and `YYYY-MM.<device>.md`** are the notes of before the server. Dromos never touches them. Their rows came to the server with the import and are not repeated in the copy, so the notes of the folder are read together.
+
+### Copy in the vault
+
+It is off until you turn it on, and it is of one device, one server and one Dromos folder. Turn it on in one device only, or two would write the same notes at once. After each sync it writes:
+
+- the rows of the last year that are not in `YYYY-MM.server.md`. In those notes, a row repeated exactly is removed when others are added;
+- the purchases and the level bonuses that are not in `Purse.md`, in the columns its table has; no row of it is changed. The gold of tasks, streaks and habits stays on the server, so the rows of the note do not add up to your gold: the **Gold** tab of the Shop lists every kind;
+- the derived fields of `Character.md` and of the notes in `Skills/`.
+
+It never writes over a progress your server does not have. Before each copy it looks at the notes:
+
+- When `Character.md` holds more XP than the server, or the ledger notes of before begin earlier than the game of the server, it writes nothing. That server did not import your history, or something was done after the import.
+- When a skill note holds more XP than the server, or is unlocked and the server has it locked, that note is left as it is and the rest is written.
+- What the copy itself wrote can go down, since something was undone.
+- Without a `Character.md` in the folder of the settings it writes nothing.
+
+The setting says when one of these happens, and it is not turned on when the first copy could write nothing.
 
 | Column | Meaning |
 |---|---|
 | `date` | The day, `YYYY-MM-DD` |
-| `habitica_id` | The task |
+| `habitica_id` | The id of the task |
 | `task` | Its title then |
 | `kind` | `todo` or `daily` |
 | `skill` | One row per tagged skill; empty with no tag |
@@ -202,11 +218,7 @@ The book card shows what you wrote in each section, read-only and rendered as th
 | `source` | `complete`, `revert` or `streak` |
 | `n` | Which completion of that task this is |
 
-Do not edit rows by hand: a damaged row is listed as unreadable, and Dromos may add that change again. A row repeated exactly counts once, in the same note or in two. So do two rows of a to-do with the same task, source, `n` and skill but different dates, which a device that was out of date can write; only the first counts.
-
-### Repair the ledger
-
-The command **Repair the ledger** cleans the damage of the old shared notes. It looks at every unreadable line of every ledger note and lists the ones that only hold copies of rows the ledger already reads. For each Habitica id in the line, the cells from that id up to the next id (or the end of the line) must have a readable twin in any note: a row with the same id, dated on the first `YYYY-MM-DD` the line holds, whose `kind`, `skill` (an empty cell when it has none) and `xp` appear in those cells, and whose `source` appears followed by its `n`. That covers a date with an extra digit and two complete rows fused on one line. A window shows how many lines would go from each note and how many unreadable lines stay; only **Remove** changes anything, and it removes exactly those lines, after checking them again as it writes: a line whose twin has gone by then stays. It never touches a readable row, the frontmatter or the text around the table. A line with no id, a fragment with no source cell, or a row with no readable twin (a streak bonus, an uncheck, or another skill's row) stays for you to fix.
+A row of the copy that is damaged is written again under the table, and the damaged one stays. In the notes of before the server a change can be written twice: rows with the same task, source, `n` and skill (and date, for a daily) are one, and only the first counts.
 
 ## Briefing
 

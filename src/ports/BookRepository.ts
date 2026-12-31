@@ -19,7 +19,7 @@ export type StartReadingResult = BookWriteResult | 'already-linked';
 export interface StartReadingFields {
 	/** Local date as `YYYY-MM-DD`. */
 	readonly started: string;
-	/** Habitica id of the reading to-do. */
+	/** Id of the reading to-do. */
 	readonly habiticaId: string;
 }
 

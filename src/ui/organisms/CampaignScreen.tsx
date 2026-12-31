@@ -7,7 +7,7 @@ import { HabitRow } from '../molecules/HabitRow';
 import type { CampaignScreenView } from '../presenters/campaignScreenView';
 import type { LinkOutcomeView } from '../presenters/linkOutcomeView';
 
-/** A task or a habit on its way to Habitica; their titles are told apart by the kind. */
+/** A task or a habit on its way to the server; their titles are told apart by the kind. */
 export interface Sending {
 	/** `link`: a task being linked to an open to-do (link-existing-todo S3). */
 	readonly kind: 'task' | 'habit' | 'link';
@@ -18,18 +18,18 @@ export interface CampaignScreenProps {
 	readonly view: CampaignScreenView;
 	/** What is being sent right now, or `null`. */
 	readonly sending: Sending | null;
-	/** Result of the last "Send to Habitica" on the campaign shown, or `null`. */
+	/** Result of the last "Send to your quests" on the campaign shown, or `null`. */
 	readonly message: LinkOutcomeView | null;
 	/** Shows another campaign. */
 	readonly onSelect: (path: string) => void;
 	readonly onOpenNote: (path: string) => void;
 	readonly onSend: (taskTitle: string) => void;
 	readonly onSendHabit: (habitTitle: string) => void;
-	/** "Send again" for a task Habitica confirmed deleted (ADR-021). */
+	/** "Send again" for a task the server confirmed deleted (ADR-021). */
 	readonly onResend?: (taskTitle: string) => void;
 	/** "Link existing": picks an open to-do for the task with this title (link-existing-todo S3). */
 	readonly onLinkExisting?: (taskTitle: string) => void;
-	/** "Send again" for a daily Habitica confirmed deleted (ADR-021). */
+	/** "Send again" for a daily the server confirmed deleted (ADR-021). */
 	readonly onResendHabit?: (habitTitle: string) => void;
 	/** Expands or folds the phase panel with this key (missions S3). */
 	readonly onToggleGroup?: (groupKey: string) => void;

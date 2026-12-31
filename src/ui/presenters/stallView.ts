@@ -1,11 +1,11 @@
 import type { ShopSnapshot } from '../../application';
 import { canAfford, goldShort, wholeGold } from '../../domain';
 import { plural, type Translator } from '../../i18n';
-import { goldText, shopView, type PurchasesView, type ShopBuyView, type ShopGoldView, type ShopItemView, type ShopNoteView } from './shopView';
+import { goldText, shopView, spendableGold, type GoldListView, type ShopBuyView, type ShopGoldView, type ShopItemView, type ShopNoteView } from './shopView';
 
 /**
  * The drawn set of the stall's wares (M10 S6), cheaper to dearer: a basket of figs, a clay oil lamp,
- * a scroll, an amphora, a cloth of purple and a small chest. Habitica rewards carry no picture, so a
+ * a scroll, an amphora, a cloth of purple and a small chest. The rewards carry no picture, so a
  * ware is drawn by its price among the wares on show.
  */
 export const WARE_OBJECTS = ['figs', 'lamp', 'scroll', 'amphora', 'cloth', 'chest'] as const;
@@ -25,10 +25,12 @@ export function wareObject(price: number, prices: readonly number[]): WareObject
 	return WARE_OBJECTS[tier] ?? 'scroll';
 }
 
-/** The tabs over the tiles: the user's Habitica rewards, Esdras's offers, the last purchases. */
-export type ShopTab = 'rewards' | 'offers' | 'purchases';
+/** The tabs over the tiles: the user's rewards, Esdras's offers, the last purchases, the movements of the gold. */
+export type ShopTab = 'rewards' | 'offers' | 'purchases' | 'movements';
+/** A tab of lines of the purse. */
+export type GoldTab = Extract<ShopTab, 'purchases' | 'movements'>;
 /** A tab of tiles. */
-export type WareTab = Exclude<ShopTab, 'purchases'>;
+export type WareTab = Exclude<ShopTab, GoldTab>;
 
 /** What the user picked: a tab, and the ware chosen in each tab of tiles. Local to the open Shop. */
 export interface StallChoice {
@@ -43,7 +45,7 @@ export const NO_CHOICE: StallChoice = { tab: null, chosen: {} };
 
 export interface StallTabView {
 	readonly id: ShopTab;
-	/** Its full title, "Habitica rewards", shown where it fits and always its accessible name. */
+	/** Its full title, "Your rewards", shown where it fits and always its accessible name. */
 	readonly label: string;
 	/** Shown on narrow panes, "Rewards"; the full title holds it, so the name still says what is seen. */
 	readonly short: string;
@@ -57,7 +59,7 @@ export interface WareTileView {
 	/** The whole price, "20". */
 	readonly price: string;
 	readonly object: WareObject;
-	/** Out of the gold's reach: drawn with a lock. Never offline, where the gold is unknown. */
+	/** Out of the gold's reach: drawn with a lock. Never while the shop cannot sell. */
 	readonly locked: boolean;
 	/** On a locked tile, how much gold is missing, "51 more"; `null` otherwise. */
 	readonly missing: string | null;
@@ -80,10 +82,12 @@ export interface WareDetailView {
 	readonly priceLabel: string;
 	/** The price and, when the gold reaches it, the gold left after it. */
 	readonly lines: readonly { readonly term: string; readonly value: string }[];
-	/** How much gold is missing, "You need 51 more gold", also while another purchase runs; `null` when it can be bought or the gold is unknown. */
+	/** How much gold is missing, "You need 51 more gold", also while another purchase runs; `null` when it can be bought or the shop cannot sell. */
 	readonly reason: string | null;
 	/** `null` when the shop cannot sell (offline, without credentials). */
 	readonly buy: ShopBuyView | null;
+	/** Deletes the reward (H3 S17); `null` for an offer, which is Esdras's, and when the shop cannot sell. */
+	readonly remove: { readonly text: string; readonly ariaLabel: string; readonly enabled: boolean } | null;
 }
 
 /** A tab of tiles and its detail panel. */
@@ -94,6 +98,8 @@ export interface WaresView {
 	readonly detail: WareDetailView | null;
 	/** The sentence said in place of the tiles and the detail when there are no wares. */
 	readonly empty: string | null;
+	/** The button that adds a reward (H3 S17); `null` in the offers, and when the shop cannot sell. */
+	readonly add: string | null;
 	/** The rows of `Shop.md` that could not be read. */
 	readonly unreadable: string | null;
 }
@@ -101,18 +107,24 @@ export interface WaresView {
 /** The Shop as a stall (M10 S6). */
 export interface StallView {
 	readonly title: string;
-	/** The gold on the coin plaque; `null` while the shop is read, or when Habitica could not be. */
+	/** The gold on the coin plaque; `null` when this device has never known it. */
 	readonly gold: ShopGoldView | null;
 	readonly note: ShopNoteView | null;
-	/** Habitica cannot be reached: the stall loses its color and holds still, as the landscape does. */
+	/** The server cannot be reached: the stall loses its color and holds still, as the landscape does. */
 	readonly offline: boolean;
 	/** The tab list's accessible name. */
 	readonly tabsLabel: string;
-	/** Empty while the shop is read; without the rewards when they could not be read. */
+	/** Empty while the shop is read; without the rewards when this device has never known them. */
 	readonly tabs: readonly StallTabView[];
 	readonly rewards: WaresView | null;
 	readonly offers: WaresView | null;
-	readonly purchases: PurchasesView | null;
+	readonly purchases: GoldListView | null;
+	readonly movements: GoldListView | null;
+}
+
+/** What `busy` is while the reward with this key is deleted, which is not the same as buying it. */
+export function deletingKey(key: string): string {
+	return `delete:${key}`;
 }
 
 /**
@@ -122,15 +134,15 @@ export interface StallView {
  * it. The tabs are those `shopView` has sections for, in order, the first one shown unless the user
  * picked another. In each tab of tiles one ware is chosen and shown in the detail panel with Buy:
  * the one the user chose there, else the first the gold reaches, else the first. `busy` is the key of
- * the ware being bought, which holds Buy on every other one.
+ * the ware being bought, which holds Buy on every other one, or the {@link deletingKey} of a reward.
  */
 export function stallView(shop: ShopSnapshot | null, busy: string | null, choice: StallChoice, t: Translator): StallView {
 	const list = shopView(shop, busy, t);
 	const tabsLabel = t('shop.tabs.aria');
 	const offline = shop?.status.kind === 'offline';
-	if (shop === null || list.offers === null || list.purchases === null) return { title: list.title, gold: null, note: list.note, offline, tabsLabel, tabs: [], rewards: null, offers: null, purchases: null };
+	if (shop === null || list.offers === null) return { title: list.title, gold: null, note: list.note, offline, tabsLabel, tabs: [], rewards: null, offers: null, purchases: null, movements: null };
 	// The gold Buy weighs against: only when the shop can sell, as the list's buttons.
-	const gold = list.gold === null ? null : shop.gold;
+	const gold = spendableGold(shop);
 	const rows = [...(list.rewards?.rows ?? []), ...list.offers.rows];
 	const prices = rows.map((row) => row.cost);
 	const wares = (tab: WareTab, section: { readonly rows: readonly ShopItemView[]; readonly empty: string | null }, unreadable: string | null): WaresView => {
@@ -140,17 +152,18 @@ export function stallView(shop: ShopSnapshot | null, busy: string | null, choice
 		return {
 			tab,
 			tiles: tiles.map((tile) => (tile.key === chosen?.key ? { ...tile, pressed: true } : tile)),
-			detail: row ? detailView(row, prices, gold, t) : null,
+			detail: row ? { ...detailView(row, prices, gold, t), remove: tab === 'rewards' && gold !== null ? removeView(row, busy, t) : null } : null,
 			empty: tiles.length === 0 ? section.empty : null,
+			add: tab === 'rewards' && gold !== null ? t('shop.reward.new') : null,
 			unreadable,
 		};
 	};
 	const rewards = list.rewards ? wares('rewards', list.rewards, null) : null;
 	const offers = wares('offers', list.offers, list.offers.unreadable);
-	const shown: readonly ShopTab[] = rewards ? ['rewards', 'offers', 'purchases'] : ['offers', 'purchases'];
+	const shown: readonly ShopTab[] = rewards ? ['rewards', 'offers', 'purchases', 'movements'] : ['offers', 'purchases', 'movements'];
 	const selected = shown.find((tab) => tab === choice.tab) ?? shown[0];
-	const labels: Record<ShopTab, string> = { rewards: t('shop.rewards.title'), offers: t('shop.offers.title'), purchases: t('shop.purchases.title') };
-	const shorts: Record<ShopTab, string> = { rewards: t('shop.tab.rewards'), offers: t('shop.tab.offers'), purchases: t('shop.tab.purchases') };
+	const labels: Record<ShopTab, string> = { rewards: t('shop.rewards.title'), offers: t('shop.offers.title'), purchases: t('shop.purchases.title'), movements: t('shop.movements.title') };
+	const shorts: Record<ShopTab, string> = { rewards: t('shop.tab.rewards'), offers: t('shop.tab.offers'), purchases: t('shop.tab.purchases'), movements: t('shop.tab.movements') };
 	return {
 		title: list.title,
 		gold: list.gold,
@@ -161,6 +174,7 @@ export function stallView(shop: ShopSnapshot | null, busy: string | null, choice
 		rewards,
 		offers,
 		purchases: list.purchases,
+		movements: list.movements,
 	};
 }
 
@@ -179,7 +193,7 @@ function tileView(row: ShopItemView, prices: readonly number[], gold: number | n
 	};
 }
 
-function detailView(row: ShopItemView, prices: readonly number[], gold: number | null, t: Translator): WareDetailView {
+function detailView(row: ShopItemView, prices: readonly number[], gold: number | null, t: Translator): Omit<WareDetailView, 'remove'> {
 	const reaches = gold !== null && canAfford(gold, row.cost);
 	const price = { term: t('shop.confirm.price'), value: row.priceLabel };
 	return {
@@ -194,6 +208,10 @@ function detailView(row: ShopItemView, prices: readonly number[], gold: number |
 		reason: gold === null || reaches ? null : plural(t, 'shop.short', goldShort(gold, row.cost)),
 		buy: row.buy,
 	};
+}
+
+function removeView({ key, name }: ShopItemView, busy: string | null, t: Translator): WareDetailView['remove'] {
+	return { text: t(busy === deletingKey(key) ? 'shop.reward.deleting' : 'shop.reward.delete'), ariaLabel: t('shop.reward.delete.item', { name }), enabled: busy === null };
 }
 
 /**

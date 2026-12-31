@@ -10,7 +10,7 @@ import { ShopScreen, type ShopScreenProps } from '../../../src/ui/organisms/Shop
 import { sceneArtView } from '../../../src/ui/presenters/sceneArtView';
 import { purchaseConfirmView } from '../../../src/ui/presenters/shopView';
 import { NO_CHOICE, stallView, type StallChoice } from '../../../src/ui/presenters/stallView';
-import { aReward } from '../../fakes/FakeHabiticaShop';
+import { aReward } from '../../fakes/rewards';
 import { elementsOf } from './elements';
 import { homeDeps, noop } from './homeDeps';
 
@@ -19,13 +19,13 @@ const es = createTranslator('es');
 
 const COFFEE = aReward('r-coffee', 'Coffee out', 20, { notes: 'At the corner café' });
 const BOOK = aReward('r-book', 'A new book', 175);
-const READY: ShopSnapshot = { status: { kind: 'ready' }, gold: 124.62, rewards: [COFFEE, BOOK], purchases: [], purseUnreadable: [], offers: [], offersUnreadable: [] };
+const READY: ShopSnapshot = { status: { kind: 'ready' }, gold: 124.62, rewards: [COFFEE, BOOK], purchases: [], movements: [], offers: [], offersUnreadable: [] };
 
-const screen = (shop: ShopSnapshot | null, busy: string | null = null, t = en, choice: StallChoice = NO_CHOICE) => renderToStaticMarkup(<ShopScreen view={stallView(shop, busy, choice, t)} onBuy={noop} onTab={noop} onChoose={noop} />);
+const screen = (shop: ShopSnapshot | null, busy: string | null = null, t = en, choice: StallChoice = NO_CHOICE) => renderToStaticMarkup(<ShopScreen view={stallView(shop, busy, choice, t)} onBuy={noop} onTab={noop} onChoose={noop} onAdd={noop} onDelete={noop} />);
 
 /** The screen's tree, its components not called, so a test reaches its buttons' handlers. */
-const treeOf = (shop: ShopSnapshot, handlers: Partial<Pick<ShopScreenProps, 'onBuy' | 'onTab' | 'onChoose'>> = {}, choice: StallChoice = NO_CHOICE) =>
-	elementsOf(ShopScreen({ view: stallView(shop, null, choice, en), onBuy: noop, onTab: noop, onChoose: noop, ...handlers }));
+const treeOf = (shop: ShopSnapshot, handlers: Partial<Pick<ShopScreenProps, 'onBuy' | 'onTab' | 'onChoose' | 'onAdd' | 'onDelete'>> = {}, choice: StallChoice = NO_CHOICE) =>
+	elementsOf(ShopScreen({ view: stallView(shop, null, choice, en), onBuy: noop, onTab: noop, onChoose: noop, onAdd: noop, onDelete: noop, ...handlers }));
 
 /** Every `<button>` as its opening tag and its text. */
 const buttons = (html: string): { tag: string; text: string }[] => [...html.matchAll(/(<button[^>]*>)(.*?)<\/button>/g)].map((match) => ({ tag: match[1] ?? '', text: (match[2] ?? '').replace(/<[^>]+>/g, '') }));
@@ -52,7 +52,7 @@ describe('ShopScreen: the stall (M10 S1, S4, S6)', () => {
 	});
 
 	it('draws the stall for the time of day as a picture screen readers skip, and still and faded offline', () => {
-		const html = renderToStaticMarkup(<ShopScreen view={stallView(READY, null, NO_CHOICE, en)} period="dusk" onBuy={noop} onTab={noop} onChoose={noop} />);
+		const html = renderToStaticMarkup(<ShopScreen view={stallView(READY, null, NO_CHOICE, en)} period="dusk" onBuy={noop} onTab={noop} onChoose={noop} onAdd={noop} onDelete={noop} />);
 
 		expect(html).toMatch(
 			/<div class="dromos-library-scene is-shop dromos-stall" data-scene="shop" data-period="dusk"><div class="dromos-scene-layer is-background" data-layer="background" aria-hidden="true"><\/div><div class="dromos-scene-layer is-drawing" data-layer="drawing" aria-hidden="true"><svg class="dromos-stall-art[^"]*"[^>]*aria-hidden="true"/,
@@ -60,22 +60,23 @@ describe('ShopScreen: the stall (M10 S1, S4, S6)', () => {
 		expect(screen({ ...READY, status: { kind: 'offline' }, gold: null, rewards: null })).toContain('<div class="dromos-library-scene is-shop dromos-stall is-offline" data-scene="shop" data-period="day">');
 	});
 
-	it("puts the tabs in a real tab list, each controlling its panel, the user's Habitica rewards shown first and the others hidden", () => {
+	it("puts the tabs in a real tab list, each controlling its panel, the user's rewards shown first and the others hidden", () => {
 		const html = screen(READY);
 		const tabs = buttons(html).filter(({ tag }) => tag.includes('role="tab"'));
 
 		expect(html).toContain('<div class="dromos-stall-tabs" role="tablist" aria-label="The stall">');
 		expect(tabs.map(({ tag }) => [attribute(tag, 'aria-label'), attribute(tag, 'aria-selected'), attribute(tag, 'tabindex')])).toEqual([
-			['Habitica rewards', 'true', '0'],
+			['Your rewards', 'true', '0'],
 			['Esdras&#x27;s offers', 'false', '-1'],
 			['Last purchases', 'false', '-1'],
+			['Gold movements', 'false', '-1'],
 		]);
-		expect(html).toContain('<span class="dromos-stall-tab-long">Habitica rewards</span><span class="dromos-stall-tab-short">Rewards</span>');
+		expect(html).toContain('<span class="dromos-stall-tab-long">Your rewards</span><span class="dromos-stall-tab-short">Rewards</span>');
 		for (const { tag } of tabs) {
 			const panel = attribute(tag, 'aria-controls') ?? '';
 			expect(html).toMatch(new RegExp(`<div role="tabpanel" id="${panel}" aria-labelledby="${attribute(tag, 'id') ?? ''}"`));
 		}
-		expect(html.match(/<div role="tabpanel"[^>]*hidden=""/g)).toHaveLength(2);
+		expect(html.match(/<div role="tabpanel"[^>]*hidden=""/g)).toHaveLength(3);
 	});
 
 	it('shows the tab the user chose and hands a tab its click', () => {
@@ -98,8 +99,8 @@ describe('ShopScreen: the stall (M10 S1, S4, S6)', () => {
 		keyDown(event('End'));
 		keyDown(event('Tab'));
 
-		expect(chosen).toEqual(['offers', 'purchases']);
-		expect(focused).toEqual(['[data-tab="offers"]', '[data-tab="purchases"]']);
+		expect(chosen).toEqual(['offers', 'movements']);
+		expect(focused).toEqual(['[data-tab="offers"]', '[data-tab="movements"]']);
 	});
 
 	it('lists the rewards as tiles, each a button named by its ware, its price and whether it can be bought, the first affordable pressed', () => {
@@ -162,9 +163,9 @@ describe('ShopScreen: the stall (M10 S1, S4, S6)', () => {
 	});
 
 	it('says offline that nothing can be bought, and draws no Buy', () => {
-		const html = screen({ status: { kind: 'offline' }, gold: null, rewards: null, purchases: [], purseUnreadable: [], offers: [], offersUnreadable: [] });
+		const html = screen({ status: { kind: 'offline' }, gold: null, rewards: null, purchases: [], movements: [], offers: [], offersUnreadable: [] });
 
-		expect(html).toContain('Habitica cannot be reached, so nothing can be bought now. Select Sync to try again.');
+		expect(html).toContain('Your server cannot be reached, so nothing can be bought now. Select Sync to try again.');
 		expect(buttons(html).filter(({ tag }) => tag.includes('data-shop-key'))).toEqual([]);
 		expect(html).not.toContain('Your gold');
 	});
@@ -172,14 +173,14 @@ describe('ShopScreen: the stall (M10 S1, S4, S6)', () => {
 	it('says while reading that it is reading, and draws no tabs', () => {
 		const html = screen(null);
 
-		expect(html).toContain('Reading your gold and rewards from Habitica…');
+		expect(html).toContain('Reading your gold and rewards…');
 		expect(html).not.toContain('role="tablist"');
 	});
 
 	it('says in a sentence when Habitica has no rewards, with no tiles and no detail', () => {
 		const html = screen({ ...READY, rewards: [] });
 
-		expect(shownPanels(html)).toContain('No rewards in Habitica yet. Add them there, under Rewards.');
+		expect(shownPanels(html)).toContain('You have no rewards yet.');
 		expect(tiles(html)).toEqual([]);
 		expect(shownPanels(html)).not.toContain('dromos-ware-detail');
 	});
@@ -238,11 +239,27 @@ describe('ShopScreen: the last purchases (M10 S3, S4)', () => {
 		expect(shownPanels(html)).toMatch(/<li class="dromos-shop-purchase"><span class="dromos-shop-purchase-day">11 Nov<\/span><span class="dromos-shop-purchase-what">Coffee out<\/span><span class="dromos-shop-purchase-gold"><span aria-hidden="true">−20<\/span><span class="dromos-visually-hidden">20 gold spent<\/span><\/span><\/li>/);
 	});
 
-	it('says when nothing was bought yet, and which rows of the purse it could not read', () => {
-		const html = screen({ ...READY, purseUnreadable: [{ path: 'Dromos/Purse.md', line: 9, text: '| x |' }] }, null, en, ON_PURCHASES);
+	it('says when nothing was bought yet', () => {
+		const html = screen(READY, null, en, ON_PURCHASES);
 
 		expect(shownPanels(html)).toContain('Nothing bought yet.');
-		expect(shownPanels(html)).toContain('1 row of Dromos/Purse.md could not be read (line 9).');
+	});
+});
+
+describe('ShopScreen: the movements of gold (M14 H3 S18)', () => {
+	const ON_MOVEMENTS: StallChoice = { tab: 'movements', chosen: {} };
+
+	it('lists them in their own tab, what came in and what left', () => {
+		const html = screen({ ...READY, movements: [{ date: '2026-11-11', kind: 'task', what: 'Call the bank', gold: 2, level: null }, { date: '2026-11-10', kind: 'purchase', what: 'A film', gold: -4, level: null }] }, null, en, ON_MOVEMENTS);
+		const shown = shownPanels(html);
+
+		expect(shown).toMatch(/aria-labelledby="[^"]*-tab-movements"/);
+		expect(shown).toMatch(/<span class="dromos-shop-purchase-what">Call the bank<\/span><span class="dromos-shop-purchase-gold"><span aria-hidden="true">\+2<\/span><span class="dromos-visually-hidden">2 gold earned<\/span>/);
+		expect(shown).toContain('4 gold spent');
+	});
+
+	it('says when no gold has moved yet', () => {
+		expect(shownPanels(screen(READY, null, en, ON_MOVEMENTS))).toContain('No gold has moved yet.');
 	});
 });
 
@@ -279,7 +296,7 @@ describe('ShopConfirm (M10 S1)', () => {
 
 describe('ShopScreen: paintings from the vault (shop-art S1-S4)', () => {
 	const shopArt = (painting: ScenePainting) => sceneArtView({ ...NO_SCENE_ART, shop: painting }).shop;
-	const stall = (painting: ShopScreenProps['painting']) => renderToStaticMarkup(<ShopScreen view={stallView(READY, null, NO_CHOICE, en)} onBuy={noop} onTab={noop} onChoose={noop} painting={painting} />);
+	const stall = (painting: ShopScreenProps['painting']) => renderToStaticMarkup(<ShopScreen view={stallView(READY, null, NO_CHOICE, en)} onBuy={noop} onTab={noop} onChoose={noop} onAdd={noop} onDelete={noop} painting={painting} />);
 	const painted = stall(shopArt({ light: 'app://v/shop-light.webp', dark: 'app://v/shop-dark.webp', lightVideo: null, darkVideo: 'app://v/shop-dark.webm' }));
 	const layers = (html: string): string[] => [...html.slice(html.indexOf('data-scene="shop"')).matchAll(/data-layer="(\w+)"/g)].slice(0, 3).map((match) => match[1] ?? '');
 
@@ -314,7 +331,7 @@ describe('HomeScreen: the Shop screen (M10 S4)', () => {
 
 		expect(html).toMatch(/<button type="button" class="dromos-plank is-current" aria-current="page">Shop<\/button>/);
 		expect(html).toMatch(/<h2[^>]*>Shop<\/h2>/);
-		expect(html).toContain('Reading your gold and rewards from Habitica…');
+		expect(html).toContain('Reading your gold and rewards…');
 		// Whole class names: the stall's own layers are `dromos-library-scene` (shop-art S1), which is not the Library.
 		for (const section of ['dromos-quests', 'dromos-campaigns', 'dromos-skills', 'dromos-chronicle', 'dromos-library']) expect(html).not.toMatch(new RegExp(`[" ]${section}[" ]`));
 	});
@@ -330,5 +347,31 @@ describe('HomeScreen: the Shop screen (M10 S4)', () => {
 
 	it('keeps the shop off the other screens', () => {
 		for (const screen of ['home', 'campaigns', 'skills', 'library', 'chronicle'] as const) expect(renderToStaticMarkup(<HomeScreen deps={homeDeps()} initialScreen={screen} />)).not.toContain('dromos-shop');
+	});
+});
+
+describe('ShopScreen: adding and deleting rewards (H3 S17)', () => {
+	it('puts a new reward after the tiles, and Delete under Buy, named by its reward', () => {
+		const html = shownPanels(screen(READY));
+
+		expect(html).toMatch(/A new book.*<li><button type="button" class="dromos-ware-new" data-reward-add="true">New reward<\/button><\/li><\/ul>/);
+		expect(html).toMatch(/>Buy<\/button><button type="button" class="dromos-btn is-small dromos-ware-delete" data-reward-delete="reward:r-coffee" aria-label="Delete Coffee out">Delete<\/button>/);
+	});
+
+	it('puts it under the sentence that says there are none', () => {
+		expect(shownPanels(screen({ ...READY, rewards: [] }))).toMatch(/You have no rewards yet\.<\/p><button type="button" class="dromos-ware-new" data-reward-add="true">New reward<\/button>/);
+	});
+
+	it('hands back the clicks, and none while something is under way', () => {
+		const calls: string[] = [];
+		const handlers = { onAdd: () => calls.push('add'), onDelete: (key: string) => calls.push(`delete ${key}`), onBuy: () => calls.push('buy') };
+		const click = (tree: ReturnType<typeof treeOf>, name: string) => (tree.find((element) => element.props[name] !== undefined)?.props.onClick as (() => void) | undefined)?.();
+		const tree = treeOf(READY, handlers);
+		click(tree, 'data-reward-add');
+		click(tree, 'data-reward-delete');
+		const busy = elementsOf(ShopScreen({ view: stallView(READY, 'reward:r-coffee', NO_CHOICE, en), onTab: noop, onChoose: noop, ...handlers }));
+		click(busy, 'data-reward-delete');
+
+		expect(calls).toEqual(['add', 'delete reward:r-coffee']);
 	});
 });

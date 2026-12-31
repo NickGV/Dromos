@@ -2,15 +2,14 @@ import type { XpKind } from '../rules/XpRules';
 
 /**
  * What produced a ledger row. `complete` and `revert` are the two states of a
- * Habitica task; `streak` is the bonus of a daily streak milestone.
+ * task; `streak` is the bonus of a daily streak milestone.
  */
 export type LedgerSource = 'complete' | 'revert' | 'streak';
 
 /**
- * One row of `Dromos/Ledger/YYYY-MM.md`: a state transition of a Habitica task,
+ * One row of the ledger, as the server gives it and `Dromos/Ledger/YYYY-MM.md` holds it: a state transition of a task,
  * never an edit. A quest with several skills writes one row per skill that share
- * `date`, `habiticaId`, `source` and `n`; `transitionKey` names the transition (a to-do's
- * without its date, since its `n` grows over its whole history).
+ * `date`, `habiticaId`, `source` and `n`.
  */
 export interface LedgerRow {
 	/** Local date as `YYYY-MM-DD`. */

@@ -3,7 +3,8 @@ import {
 	applyCharacterProjection,
 	applySkillProjection,
 	characterProjectionChanged,
-	newCharacterNote,
+	isCharacterAhead,
+	isSkillAhead,
 	skillProjectionChanged,
 } from '../../../src/adapters/vault/projections';
 import type { CharacterProjection, SkillProjection } from '../../../src/ports';
@@ -98,37 +99,6 @@ describe('a rebuild writing the character (S17)', () => {
 
 		expect(characterProjectionChanged(note, rebuild)).toBe(false);
 	});
-
-	it('a note created again has type, created, empty name and title and the derived fields', () => {
-		expect(newCharacterNote({ ...CHARACTER, lastSync: null }, '2026-11-09')).toBe(
-			[
-				'---',
-				'type: dromos-character',
-				'created: 2026-11-09',
-				'name: ""',
-				'title: ""',
-				'level: 3',
-				'total_xp: 400',
-				'xp_to_next: 520',
-				'stats:',
-				'  fuerza: 5',
-				'  vitalidad: 0',
-				'  inteligencia: 25',
-				'  sabiduria: 0',
-				'  espiritu: 10',
-				'  disciplina: 0',
-				'game_start: 2026-11-01',
-				'last_sync: null',
-				'updated_by: dromos',
-				'---',
-				'',
-			].join('\n'),
-		);
-	});
-
-	it('a note created for a game that has not started says so', () => {
-		expect(newCharacterNote(rebuild, '2026-11-09')).toContain('game_start: null\n');
-	});
 });
 
 describe('characterProjectionChanged', () => {
@@ -151,11 +121,14 @@ describe('characterProjectionChanged', () => {
 		expect(characterProjectionChanged(frontmatter, { ...CHARACTER, stats: { ...CHARACTER.stats, sabiduria: 1 } })).toBe(true);
 	});
 
-	it('is true when game_start differs or is missing', () => {
+	it('keeps the day the game began that the note has, and is true when it has none', () => {
 		const frontmatter: Record<string, unknown> = NOTE();
 		applyCharacterProjection(frontmatter, CHARACTER);
+		const later = { ...CHARACTER, gameStart: '2026-11-02' };
 
-		expect(characterProjectionChanged(frontmatter, { ...CHARACTER, gameStart: '2026-11-02' })).toBe(true);
+		expect(characterProjectionChanged(frontmatter, later)).toBe(false);
+		applyCharacterProjection(frontmatter, later);
+		expect(frontmatter.game_start).toBe('2026-11-01');
 		expect(characterProjectionChanged({ ...frontmatter, game_start: undefined }, CHARACTER)).toBe(true);
 	});
 
@@ -222,5 +195,33 @@ describe('skillProjectionChanged', () => {
 		expect(skillProjectionChanged(frontmatter, { ...UNLOCKED, level: 2 })).toBe(true);
 		expect(skillProjectionChanged(frontmatter, { ...UNLOCKED, xp: 40 })).toBe(true);
 		expect(skillProjectionChanged(frontmatter, LOCKED)).toBe(true);
+	});
+});
+
+describe('a note that holds more progress than what is to be written (H3 S14)', () => {
+	it('is ahead with more XP, unless that is what was written last', () => {
+		expect(isCharacterAhead({ total_xp: 401 }, CHARACTER, null)).toBe(true);
+		expect(isCharacterAhead({ total_xp: '401' }, CHARACTER, 390)).toBe(true);
+		expect(isCharacterAhead({ total_xp: 401 }, CHARACTER, 401)).toBe(false);
+		expect(isSkillAhead({ unlocked: true, xp: 40 }, UNLOCKED, null)).toBe(true);
+		expect(isSkillAhead({ unlocked: true, xp: 40 }, UNLOCKED, 40)).toBe(false);
+	});
+
+	it('is not ahead with the same XP, less, or none that can be read', () => {
+		for (const total_xp of [400, 0, undefined, null, 'many', Number.NaN]) expect(isCharacterAhead({ total_xp }, CHARACTER, null)).toBe(false);
+		expect(isCharacterAhead(undefined, CHARACTER, null)).toBe(false);
+		expect(isSkillAhead(undefined, LOCKED, null)).toBe(false);
+	});
+
+	it('is ahead with more in one stat, though its XP is less: the server lacks what fed it', () => {
+		const stats = { ...CHARACTER.stats, fuerza: 6 };
+
+		expect(isCharacterAhead({ total_xp: 300, stats }, CHARACTER, null)).toBe(true);
+		expect(isCharacterAhead({ total_xp: 300, stats }, CHARACTER, 300)).toBe(false);
+		expect(isCharacterAhead({ total_xp: 300, stats: CHARACTER.stats }, CHARACTER, null)).toBe(false);
+	});
+
+	it('an unlock is for ever: a skill unlocked in its note is never locked', () => {
+		expect(isSkillAhead({ unlocked: true, xp: 0 }, LOCKED, 0)).toBe(true);
 	});
 });

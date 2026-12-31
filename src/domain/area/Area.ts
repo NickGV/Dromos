@@ -7,7 +7,7 @@ export const READING_SKILL = 'lector';
 /**
  * An area hub: an `archeion` note that is not archived (ADR-013, ADR-017). It is never a campaign:
  * it has no phases or tasks, only the habits it asks to build, with the schema and rules of a
- * campaign habit (a Habitica daily, 21 days by default, a strict streak).
+ * campaign habit (a daily, 21 days by default, a strict streak).
  */
 export interface Area {
 	/** Vault path of the note. */

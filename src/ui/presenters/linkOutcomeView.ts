@@ -1,8 +1,8 @@
-import type { LinkOutcome } from '../../application';
+import type { FailedStatus, LinkOutcome } from '../../application';
 import type { Translator } from '../../i18n';
 import type { BannerTone } from './syncBanner';
 
-/** The message shown after pressing "Enviar a Habitica" or "Enviar de nuevo". */
+/** The message shown after pressing "Enviar" or "Enviar de nuevo". */
 export interface LinkOutcomeView {
 	readonly tone: BannerTone;
 	readonly message: string;
@@ -18,8 +18,8 @@ export function linkOutcomeView(outcome: LinkOutcome, t: Translator): LinkOutcom
 			return { tone: 'warning', message: t('link.notFound') };
 		case 'not-a-project':
 			return { tone: 'warning', message: t('link.notAProject') };
-		case 'habitica-failed':
-			return habiticaFailureView(outcome.error, t);
+		case 'failed':
+			return sendFailureView(outcome.status, t);
 		case 'duplicate':
 			return { tone: 'warning', message: t('link.duplicate', { id: outcome.habiticaId }) };
 		case 'write-failed':
@@ -29,16 +29,16 @@ export function linkOutcomeView(outcome: LinkOutcome, t: Translator): LinkOutcom
 	}
 }
 
-/** A Habitica failure while sending a task, in the same words wherever Dromos sends one. */
-export function habiticaFailureView(error: Extract<LinkOutcome, { kind: 'habitica-failed' }>['error'], t: Translator): LinkOutcomeView {
-	switch (error) {
-		case 'Offline':
+/** Why a task could not be sent, in the same words wherever Dromos sends one. */
+export function sendFailureView(status: FailedStatus, t: Translator): LinkOutcomeView {
+	switch (status.kind) {
+		case 'offline':
 			return { tone: 'warning', message: t('link.offline') };
-		case 'Unauthorized':
+		case 'unauthorized':
 			return { tone: 'error', message: t('link.unauthorized') };
-		case 'RateLimited':
+		case 'rate-limited':
 			return { tone: 'warning', message: t('link.rateLimited') };
-		case 'Unknown':
+		case 'error':
 			return { tone: 'error', message: t('link.unknown') };
 	}
 }

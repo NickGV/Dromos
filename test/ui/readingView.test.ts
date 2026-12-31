@@ -38,7 +38,7 @@ describe('readingOutcomeView: the toast after "Empezar a leer" and "Terminar"', 
 	const t = createTranslator('es');
 
 	it('confirms a start and a finish', () => {
-		expect(readingOutcomeView({ kind: 'started', habiticaId: ID }, t)).toEqual({ tone: 'success', message: 'Empezaste a leer. La tarea de lectura está en Habitica.' });
+		expect(readingOutcomeView({ kind: 'started', habiticaId: ID }, t)).toEqual({ tone: 'success', message: 'Empezaste a leer. La tarea de lectura está en tus quests.' });
 		expect(readingOutcomeView({ kind: 'finished' }, t)).toEqual({ tone: 'success', message: 'Libro terminado.' });
 	});
 
@@ -48,20 +48,20 @@ describe('readingOutcomeView: the toast after "Empezar a leer" and "Terminar"', 
 		expect(readingOutcomeView({ kind: 'not-reading' }, t)).toEqual({ tone: 'neutral', message: 'Ese libro no se está leyendo.' });
 	});
 
-	it('explains a Habitica failure with the same words as "Enviar a Habitica"', () => {
-		const outcome: StartReadingOutcome = { kind: 'habitica-failed', error: 'Offline' };
-		expect(readingOutcomeView(outcome, t)).toEqual({ tone: 'warning', message: 'Sin conexión: no se pudo enviar la tarea.' });
-		expect(readingOutcomeView({ kind: 'habitica-failed', error: 'Unauthorized' }, t).tone).toBe('error');
+	it('explains a failure of the server with the same words as "Enviar a tus quests"', () => {
+		const outcome: StartReadingOutcome = { kind: 'failed', status: { kind: 'offline' } };
+		expect(readingOutcomeView(outcome, t)).toEqual({ tone: 'warning', message: 'Tu servidor no respondió. Inténtalo de nuevo.' });
+		expect(readingOutcomeView({ kind: 'failed', status: { kind: 'unauthorized' } }, t).tone).toBe('error');
 	});
 
 	it('keeps the id of a to-do that was created but not saved, so nothing is lost', () => {
 		expect(readingOutcomeView({ kind: 'write-failed', habiticaId: ID }, t)).toEqual({
 			tone: 'error',
-			message: `La tarea de lectura se creó en Habitica, pero no se pudo guardar en la nota. Id: ${ID}`,
+			message: `La tarea de lectura está en tus quests, pero no se pudo guardar en la nota. Id: ${ID}`,
 		});
 		expect(readingOutcomeView({ kind: 'duplicate', habiticaId: ID }, t)).toEqual({
 			tone: 'warning',
-			message: `El libro ya tenía su tarea de lectura, así que se creó otra en Habitica. Bórrala allí. Id: ${ID}`,
+			message: `El libro ya tenía su tarea de lectura, así que se creó otra. Bórrala de tus quests. Id: ${ID}`,
 		});
 	});
 

@@ -1,7 +1,7 @@
 import { STAT_IDS, type StatId } from '../character/Character';
-import { uniqueRows, type SkillXpSource } from './foldLedger';
 import type { LedgerRow } from './LedgerRow';
 import { recentDeeds, type Deed } from './recentRows';
+import { uniqueRows } from './uniqueRows';
 
 /** How many weeks the history of the chronicle shows at most, the current one last (M9 S1). */
 export const HISTORY_WEEKS = 12;
@@ -36,9 +36,9 @@ const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
  *   add up to the XP the character counts over them. Every row counts on the date it was written.
  * - The XP by stat sums every skill row, as each skill gains the deed's XP; the deeds with no skill
  *   keep their own share. The stat comes from the skill as the vault knows it now.
- * - A repeat of the same transition and skill counts once, as in `foldLedger` (`uniqueRows`). A row whose date cannot be read is left out.
+ * - A repeat of the same transition and skill counts once (`uniqueRows`). A row whose date cannot be read is left out.
  */
-export function weeklyHistory(rows: readonly LedgerRow[], skills: readonly Pick<SkillXpSource, 'id' | 'stat'>[], today: string, limit = HISTORY_WEEKS): WeekTally[] {
+export function weeklyHistory(rows: readonly LedgerRow[], skills: readonly { readonly id: string; readonly stat: StatId }[], today: string, limit = HISTORY_WEEKS): WeekTally[] {
 	const dated = uniqueRows(rows).filter((row) => LOCAL_DATE.test(row.date));
 	if (dated.length === 0 || !LOCAL_DATE.test(today)) return [];
 

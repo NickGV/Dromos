@@ -23,7 +23,7 @@ export interface RulesReading {
 const DIFFICULTIES: readonly Difficulty[] = ['trivial', 'easy', 'medium', 'hard'];
 
 /** What the note holds, and what any note may carry next to it. */
-const NOTE_FIELDS = ['xp', 'level_curve', 'skill_curve', 'rank_levels', 'gold_per_level', 'stages', 'type', 'created', 'updated', 'tags', 'aliases', 'cssclasses', 'position'];
+const NOTE_FIELDS = ['xp', 'level_curve', 'skill_curve', 'rank_levels', 'gold_per_level', 'gold', 'stages', 'type', 'created', 'updated', 'tags', 'aliases', 'cssclasses', 'position'];
 
 /** Below 1 a curve can round to 0 XP per level, and `LevelCurve.progressFor` would never end. */
 const MIN_CURVE_BASE = 1;
@@ -35,8 +35,8 @@ const STAGE_FIELDS = ['level', 'days', 'skills', 'skills_at_rank', 'campaigns', 
 /**
  * Maps the frontmatter of `Rules.md` to the rules of the game (S16). Each field stands on its
  * own: a missing one takes its default, and a wrong or unknown one is reported, so a typo or
- * broken YAML shows up instead of quietly playing by other numbers; rows priced meanwhile
- * could never be priced again. XP values must be whole numbers the ledger can read back.
+ * broken YAML shows up instead of quietly playing by other numbers. XP and gold must be whole
+ * numbers. The names are the ones the server takes.
  */
 export function rulesFromFrontmatter(frontmatter: unknown): RulesReading {
 	const fields = asRecord(frontmatter);
@@ -44,6 +44,8 @@ export function rulesFromFrontmatter(frontmatter: unknown): RulesReading {
 	const invalid = Object.keys(fields).filter((key) => !NOTE_FIELDS.includes(key));
 	const xp = section(fields.xp, 'xp', ['todo', 'daily', 'streak_bonus'], invalid);
 	const bonus = section(xp.streak_bonus, 'xp.streak_bonus', ['every', 'xp'], invalid);
+	const gold = section(fields.gold, 'gold', ['todo', 'daily', 'streak_bonus', 'habit'], invalid);
+	const habit = section(gold.habit, 'gold.habit', ['up', 'down'], invalid);
 	const defaults = DEFAULT_RULES;
 	const todo = difficulties(xp.todo, defaults.xp.todo, 'xp.todo', invalid);
 	const daily = difficulties(xp.daily, defaults.xp.daily, 'xp.daily', invalid);
@@ -59,6 +61,15 @@ export function rulesFromFrontmatter(frontmatter: unknown): RulesReading {
 			rankLevels: rankLevels(fields.rank_levels, invalid),
 			// `gold_per_level`, snake case like the note's other fields (ADR-019); a whole number above 0, else the default 10 (M10 S3).
 			goldPerLevel: wholeNumber(fields.gold_per_level, defaults.goldPerLevel, 'gold_per_level', invalid),
+			gold: {
+				todo: difficulties(gold.todo, defaults.gold.todo, 'gold.todo', invalid),
+				daily: difficulties(gold.daily, defaults.gold.daily, 'gold.daily', invalid),
+				streakBonus: wholeNumber(gold.streak_bonus, defaults.gold.streakBonus, 'gold.streak_bonus', invalid),
+				habit: {
+					up: wholeNumber(habit.up, defaults.gold.habit.up, 'gold.habit.up', invalid),
+					down: wholeNumber(habit.down, defaults.gold.habit.down, 'gold.habit.down', invalid),
+				},
+			},
 			stages: stages(fields.stages, defaults.stages, invalid),
 		},
 		invalidFields: invalid,

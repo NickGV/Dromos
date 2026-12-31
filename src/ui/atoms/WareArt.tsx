@@ -3,7 +3,7 @@ import type { WareObject } from '../presenters/stallView';
 
 /*
  * The drawn wares of the stall (M10 S6), in the library's line: umber outlines on token fills, a
- * faint shadow under each. Habitica rewards carry no picture, so the stall draws each ware as one of
+ * faint shadow under each. The rewards carry no picture, so the stall draws each ware as one of
  * these, by its price (`wareObject`). Each is a drawing beside the ware's name: screen readers skip it.
  */
 

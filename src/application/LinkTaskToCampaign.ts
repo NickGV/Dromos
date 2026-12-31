@@ -1,25 +1,23 @@
 import { effectiveSkills, type Campaign, type CampaignTask } from '../domain';
-import type { CampaignRepository, TagCatalog, TaskCreator } from '../ports';
-import { sendAndLink, sendAndRelink, type LinkOutcome } from './sendAndLink';
+import type { CampaignRepository } from '../ports';
+import type { LinkOutcome, SendTask, TaskToSend } from './SendTask';
 
 export interface LinkTaskToCampaignDeps {
 	readonly repository: CampaignRepository;
-	readonly creator: TaskCreator;
+	readonly send: SendTask;
 	/** A link that opens the campaign note, put in the to-do's notes. Built by the composition root. */
 	readonly noteLink: (campaignPath: string) => string;
-	/** Where the `skill/<id>` tags of the to-do are found or created. */
-	readonly tags: TagCatalog;
 	/**
-	 * True when Habitica confirmed in the last sync that it no longer has this id, and the ledger
-	 * shows no completion of it (ADR-021): the only id "Enviar de nuevo" may replace.
+	 * True when the server said in the last sync that it does not have this id any more (ADR-021): the
+	 * only id "Enviar de nuevo" may replace.
 	 */
 	readonly deleted: (habiticaId: string) => boolean;
 }
 
 /**
- * "Enviar a Habitica" (S6): creates the to-do of a project task and writes its id back
+ * "Enviar" (S6): creates the to-do of a project task and writes its id back
  * into the note. Idempotent: a task that already has an id is never created again, but by
- * `resend`, and only once Habitica confirmed it deleted (ADR-021). Never rejects.
+ * `resend`, and only once the server said it was deleted (ADR-021). Never rejects.
  */
 export class LinkTaskToCampaign {
 	private readonly inFlight = new Map<string, Promise<LinkOutcome>>();
@@ -32,9 +30,9 @@ export class LinkTaskToCampaign {
 	}
 
 	/**
-	 * "Enviar de nuevo" (ADR-021): creates again, as a first send does, the to-do Habitica confirmed
-	 * deleted, and replaces its id in the note only while the note still holds that id. A task whose
-	 * id Habitica did not confirm deleted, or that the note no longer holds, is `changed` and nothing
+	 * "Enviar de nuevo" (ADR-021): creates again, as a first send does, the to-do the server said
+	 * is deleted, and replaces its id in the note only while the note still holds that id. A task whose
+	 * id the server did not say is deleted, or that the note no longer holds, is `changed` and nothing
 	 * is created. A second call joins the one running.
 	 */
 	resend(campaignPath: string, taskTitle: string): Promise<LinkOutcome> {
@@ -51,7 +49,8 @@ export class LinkTaskToCampaign {
 	}
 
 	private async run(campaignPath: string, taskTitle: string, again: boolean): Promise<LinkOutcome> {
-		const { repository, deleted } = this.deps;
+		const { repository, send, deleted } = this.deps;
+		const place = `${campaignPath}\u0000${taskTitle}`;
 		const campaign = (await repository.listActive()).find((candidate) => candidate.path === campaignPath);
 		if (!campaign) return { kind: 'not-found' };
 		if (campaign.kind !== 'project') return { kind: 'not-a-project' };
@@ -63,31 +62,23 @@ export class LinkTaskToCampaign {
 			const target = tasks.find((task) => task.habiticaId !== null && deleted(task.habiticaId));
 			const oldId = target?.habiticaId;
 			if (!target || !oldId) return { kind: 'changed', habiticaId: null };
-			return sendAndRelink(
-				() => this.createTodo(campaign, target),
-				(newId) => repository.relinkHabiticaId(campaignPath, taskTitle, oldId, newId),
-			);
+			return send.relink(place, oldId, this.todoOf(campaign, target), (newId) => repository.relinkHabiticaId(campaignPath, taskTitle, oldId, newId));
 		}
 
 		// The task `linkHabiticaId` will link: the first one with that title and no id yet.
 		const target = tasks.find((task) => task.habiticaId === null);
 		if (!target) return { kind: 'already-linked' };
-		return sendAndLink(
-			() => this.createTodo(campaign, target),
-			(habiticaId) => repository.linkHabiticaId(campaignPath, taskTitle, habiticaId),
-		);
+		return send.link(place, this.todoOf(campaign, target), (habiticaId) => repository.linkHabiticaId(campaignPath, taskTitle, habiticaId));
 	}
 
-	/** Creates the to-do of `task` in Habitica, tagged with its skills (or the campaign's), and resolves with its id. */
-	private async createTodo(campaign: Campaign, task: CampaignTask): Promise<string> {
-		const { creator, noteLink, tags } = this.deps;
-		const skills = effectiveSkills(campaign, task);
-		// Tags first: if they fail nothing is created, so a retry cannot leave a duplicate to-do.
-		const tagIds = skills.length > 0 ? await tags.ensureSkillTags(skills) : [];
-		return creator.createTodo({
+	/** The to-do of `task`, with its skills or the campaign's. */
+	private todoOf(campaign: Campaign, task: CampaignTask): TaskToSend {
+		return {
 			title: task.title,
-			notes: `Dromos · ${campaign.title}\n${noteLink(campaign.path)}`,
-			...(tagIds.length > 0 ? { tags: tagIds } : {}),
-		});
+			notes: `Dromos · ${campaign.title}\n${this.deps.noteLink(campaign.path)}`,
+			skills: effectiveSkills(campaign, task),
+			checklist: [],
+			repeat: null,
+		};
 	}
 }

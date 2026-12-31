@@ -1,8 +1,8 @@
-/** Stands in for a `habitica_id` that is not text, so the Habitica check flags it instead of hiding it. */
+/** Stands in for a `habitica_id` that is not text, so the check of the server flags it instead of hiding it. */
 const INVALID_ID = '[invalid]';
 
 /**
- * True when a task has not been sent to Habitica: `habitica_id` is missing, `null` or blank
+ * True when a task has not been sent to the server: `habitica_id` is missing, `null` or blank
  * text. Any other value counts as linked, so Dromos never overwrites it, whatever its type.
  * The mapper (what the card shows) and the writer (what gets saved) share this rule.
  */

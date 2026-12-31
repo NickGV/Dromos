@@ -6,12 +6,12 @@ import { aQuest } from '../fakes/quests';
 
 const NOW = new Date('2026-10-30T14:00:00Z');
 const minutesAgo = (minutes: number): Date => new Date(NOW.getTime() - minutes * 60_000);
-const STALE_NOTE = 'Se muestra la última lista traída en esta sesión';
+const STALE_NOTE = 'Se muestra el último estado recibido';
 
 /** A snapshot with the given status; `syncedMinutesAgo` adds a list synced that long ago. */
 function snapshot(status: SyncStatus, syncedMinutesAgo: number | null = null): QuestSnapshot {
-	if (syncedMinutesAgo === null) return { quests: null, lastSyncedAt: null, status };
-	return { quests: [aQuest('d1')], lastSyncedAt: minutesAgo(syncedMinutesAgo), status };
+	if (syncedMinutesAgo === null) return { quests: null, yesterday: [], habits: [], waiting: 0, lastSyncedAt: null, status };
+	return { quests: [aQuest('d1')], yesterday: [], habits: [], waiting: 0, lastSyncedAt: minutesAgo(syncedMinutesAgo), status };
 }
 
 const t = createTranslator('es');
@@ -53,11 +53,11 @@ describe('the announcement of the banner', () => {
 		expect(atSix.announcement).toBe('Misiones sincronizadas');
 	});
 
-	it('is the message for every other status, which carries no time', () => {
+	it('is the status for every other one, without a time', () => {
 		const statuses: SyncStatus[] = [{ kind: 'idle' }, { kind: 'syncing' }, { kind: 'not-configured' }, { kind: 'offline' }, { kind: 'unauthorized' }, { kind: 'rate-limited', retryAfterSeconds: 30 }, { kind: 'error' }];
 		for (const status of statuses) {
 			const view = syncBannerView(snapshot(status, 12), NOW, t);
-			expect(view.announcement).toBe(view.message);
+			expect(view.announcement).toBe(syncBannerView(snapshot(status), NOW, t).message);
 		}
 	});
 });
@@ -69,7 +69,7 @@ describe('the prominence of the banner', () => {
 		}
 	});
 
-	it('is prominent when Habitica could not be reached or the account is not set', () => {
+	it('is prominent when the server could not be reached or is not set', () => {
 		const statuses: SyncStatus[] = [{ kind: 'not-configured' }, { kind: 'offline' }, { kind: 'unauthorized' }, { kind: 'rate-limited', retryAfterSeconds: 30 }, { kind: 'error' }];
 		for (const status of statuses) {
 			expect(syncBannerView(snapshot(status, 3), NOW, t).prominent).toBe(true);
@@ -92,17 +92,15 @@ describe('syncBannerView', () => {
 		expect(syncBannerView(snapshot({ kind: 'synced' }, 0.5), NOW, t).message).toBe('Sincronizado hace menos de 1 min');
 	});
 
-	it('shows "Sincronizando…" while a sync runs, even with an older list', () => {
-		expect(syncBannerView(snapshot({ kind: 'syncing' }, 3), NOW, t)).toEqual({
-			tone: 'neutral',
-			message: 'Sincronizando…',
-			announcement: 'Sincronizando…',
-			prominent: false,
-			detail: null,
-		});
+	it('says how old the state shown is while a sync runs, only when it is not of just now', () => {
+		const syncing = { tone: 'neutral', message: 'Sincronizando…', announcement: 'Sincronizando…', prominent: false, detail: null };
+
+		expect(syncBannerView(snapshot({ kind: 'syncing' }), NOW, t)).toEqual(syncing);
+		expect(syncBannerView(snapshot({ kind: 'syncing' }, 0.5), NOW, t)).toEqual(syncing);
+		expect(syncBannerView(snapshot({ kind: 'syncing' }, 180), NOW, t)).toEqual({ ...syncing, message: 'Sincronizando… Último estado: hace 3 h' });
 	});
 
-	it('shows "Sin conexión" with no detail when nothing was fetched in this session', () => {
+	it('shows "Sin conexión" with no detail when nothing was ever received', () => {
 		expect(syncBannerView(snapshot({ kind: 'offline' }), NOW, t)).toEqual({
 			tone: 'warning',
 			message: 'Sin conexión',
@@ -112,7 +110,7 @@ describe('syncBannerView', () => {
 		});
 	});
 
-	it('says the list shown is the last one fetched in this session when offline', () => {
+	it('says how old the state shown is when offline', () => {
 		expect(syncBannerView(snapshot({ kind: 'offline' }, 12), NOW, t)).toEqual({
 			tone: 'warning',
 			message: 'Sin conexión',
@@ -122,37 +120,37 @@ describe('syncBannerView', () => {
 		});
 	});
 
-	it('shows "Token inválido" with a hint to check the settings', () => {
+	it('shows that the server did not let it in, with a hint to check the settings', () => {
 		expect(syncBannerView(snapshot({ kind: 'unauthorized' }), NOW, t)).toEqual({
 			tone: 'error',
-			message: 'Token inválido',
-			announcement: 'Token inválido',
+			message: 'El servidor no dejó entrar a Dromos',
+			announcement: 'El servidor no dejó entrar a Dromos',
 			prominent: true,
-			detail: 'Revisa el ID de usuario y el token de API de Habitica en los ajustes de Dromos.',
+			detail: 'Revisa la dirección, el ID de usuario y la clave en los ajustes de Dromos.',
 		});
 	});
 
 	it('adds the stale-list note after the hint when a failed sync keeps an older list', () => {
 		expect(syncBannerView(snapshot({ kind: 'unauthorized' }, 2), NOW, t).detail).toBe(
-			`Revisa el ID de usuario y el token de API de Habitica en los ajustes de Dromos. ${STALE_NOTE} (hace 2 min).`,
+			`Revisa la dirección, el ID de usuario y la clave en los ajustes de Dromos. ${STALE_NOTE} (hace 2 min).`,
 		);
 	});
 
-	it('asks for the Habitica credentials when they are not configured', () => {
+	it('asks for the server when they are not configured', () => {
 		expect(syncBannerView(snapshot({ kind: 'not-configured' }), NOW, t)).toEqual({
 			tone: 'neutral',
-			message: 'Conecta tu cuenta de Habitica',
-			announcement: 'Conecta tu cuenta de Habitica',
+			message: 'Conecta tu servidor',
+			announcement: 'Conecta tu servidor',
 			prominent: true,
-			detail: 'Escribe tu ID de usuario y tu token de API de Habitica en los ajustes de Dromos.',
+			detail: 'Escribe su dirección, tu ID de usuario y tu clave en los ajustes de Dromos.',
 		});
 	});
 
-	it('asks to wait the seconds Habitica sent when rate limited', () => {
+	it('asks to wait the seconds the server sent when rate limited', () => {
 		expect(syncBannerView(snapshot({ kind: 'rate-limited', retryAfterSeconds: 42 }), NOW, t)).toEqual({
 			tone: 'warning',
-			message: 'Demasiadas solicitudes a Habitica',
-			announcement: 'Demasiadas solicitudes a Habitica',
+			message: 'Demasiadas solicitudes al servidor',
+			announcement: 'Demasiadas solicitudes al servidor',
 			prominent: true,
 			detail: 'Espera 42 segundos antes de volver a sincronizar.',
 		});
@@ -161,17 +159,17 @@ describe('syncBannerView', () => {
 		);
 	});
 
-	it('asks to wait a moment when Habitica sent no delay', () => {
+	it('asks to wait a moment when the server sent no delay', () => {
 		expect(syncBannerView(snapshot({ kind: 'rate-limited', retryAfterSeconds: null }), NOW, t).detail).toBe(
 			'Espera un momento antes de volver a sincronizar.',
 		);
 	});
 
-	it('shows "No se pudo sincronizar con Habitica" for any other failure', () => {
+	it('shows "No se pudo sincronizar con el servidor" for any other failure', () => {
 		expect(syncBannerView(snapshot({ kind: 'error' }), NOW, t)).toEqual({
 			tone: 'error',
-			message: 'No se pudo sincronizar con Habitica',
-			announcement: 'No se pudo sincronizar con Habitica',
+			message: 'No se pudo sincronizar con el servidor',
+			announcement: 'No se pudo sincronizar con el servidor',
 			prominent: true,
 			detail: 'Inténtalo de nuevo en unos minutos.',
 		});

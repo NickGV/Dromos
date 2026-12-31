@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { appendLedgerRows, compareLedgerNotes, formatLedgerRow, ledgerMonthOf, ledgerNoteName, newLedgerNote, parseLedgerNote, parseLedgerNoteName, rowsByMonth } from '../../../src/adapters/vault/ledgerNote';
-import { uniqueRows } from '../../../src/domain/ledger/foldLedger';
+import { appendLedgerRows, formatLedgerRow, ledgerMonthOf, ledgerNoteName, newLedgerNote, parseLedgerNote, parseLedgerNoteName, rowsByMonth } from '../../../src/adapters/vault/ledgerNote';
+import { uniqueRows } from '../../../src/domain/ledger/uniqueRows';
 import { row } from '../../domain/ledger/ledgerFixtures';
 
 const NOTE = `---
@@ -267,17 +267,5 @@ describe('ledger note names', () => {
 
 	it('reads a device part of letters, digits, dashes and underscores, whatever its case', () => {
 		expect(parseLedgerNoteName('2026-12.Desktop_X.md')).toEqual({ month: '2026-12', device: 'Desktop_X' });
-	});
-
-	it('orders by code unit: an uppercase device name before a lowercase one', () => {
-		expect(compareLedgerNotes({ month: '2026-12', device: 'B' }, { month: '2026-12', device: 'a' })).toBeLessThan(0);
-	});
-
-	it('orders by month, then the shared note first, then the devices by name', () => {
-		const names = ['2026-12.tablet-zzzz.md', '2027-01.md', '2026-12.phone-bbbb.md', '2026-12.md', '2026-11.md', '2026-12.desktop-aaaa.md'];
-
-		const sorted = names.map((name) => parseLedgerNoteName(name)!).sort(compareLedgerNotes).map((note) => ledgerNoteName(note.month, note.device));
-
-		expect(sorted).toEqual(['2026-11.md', '2026-12.md', '2026-12.desktop-aaaa.md', '2026-12.phone-bbbb.md', '2026-12.tablet-zzzz.md', '2027-01.md']);
 	});
 });

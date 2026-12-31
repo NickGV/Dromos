@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PurchaseOutcome, ShopSnapshot } from '../../src/application';
 import { createTranslator } from '../../src/i18n';
 import { purchaseConfirmView, purchaseMessage, shopView } from '../../src/ui/presenters/shopView';
-import { aReward } from '../fakes/FakeHabiticaShop';
+import { aReward } from '../fakes/rewards';
 
 const en = createTranslator('en');
 const es = createTranslator('es');
@@ -11,8 +11,9 @@ const COFFEE = aReward('r-coffee', 'Coffee out', 20, { notes: 'At the corner caf
 const BOOK = aReward('r-book', 'A new book', 175);
 const ROW = { date: '2026-11-11', kind: 'purchase', what: 'Coffee out', gold: -20, level: null, offer: null } as const;
 
-const ready = (gold: number, rewards = [COFFEE, BOOK]): ShopSnapshot => ({ status: { kind: 'ready' }, gold, rewards, purchases: [], purseUnreadable: [], offers: [], offersUnreadable: [] });
-const failed = (status: ShopSnapshot['status']): ShopSnapshot => ({ status, gold: null, rewards: null, purchases: [], purseUnreadable: [], offers: [], offersUnreadable: [] });
+const ready = (gold: number, rewards = [COFFEE, BOOK]): ShopSnapshot => ({ status: { kind: 'ready' }, gold, rewards, purchases: [], movements: [], offers: [], offersUnreadable: [] });
+/** What a device that has never heard from the server shows. */
+const unknown = (status: ShopSnapshot['status']): ShopSnapshot => ({ status, gold: null, rewards: null, purchases: null, movements: null, offers: [], offersUnreadable: [] });
 
 describe('shopView: the gold (M10 S1, S4)', () => {
 	it('shows the gold as a whole number, named in words for screen readers', () => {
@@ -32,11 +33,11 @@ describe('shopView: the gold (M10 S1, S4)', () => {
 
 		expect(view.gold).toBeNull();
 		expect(view.rewards).toBeNull();
-		expect(view.note).toEqual({ text: 'Reading your gold and rewards from Habitica…', tone: 'quiet' });
+		expect(view.note).toEqual({ text: 'Reading your gold and rewards…', tone: 'quiet' });
 	});
 });
 
-describe('shopView: the Habitica rewards (M10 S1)', () => {
+describe('shopView: the rewards (M10 S1)', () => {
 	it('lists each reward with its name, its notes and its price, and a button that names what it buys and its price', () => {
 		const rows = shopView(ready(124.62), null, en).rewards?.rows ?? [];
 
@@ -63,23 +64,28 @@ describe('shopView: the Habitica rewards (M10 S1)', () => {
 		expect(rows[1]?.buy).toMatchObject({ enabled: false, busy: false, reason: null });
 	});
 
-	it('says where to add rewards when Habitica has none', () => {
-		expect(shopView(ready(10, []), null, en).rewards).toEqual({ title: 'Habitica rewards', rows: [], empty: 'No rewards in Habitica yet. Add them there, under Rewards.' });
+	it('says when there are no rewards', () => {
+		expect(shopView(ready(10, []), null, en).rewards).toEqual({ title: 'Your rewards', rows: [], empty: 'You have no rewards yet.' });
 	});
 
-	it('lets nothing be bought offline or without credentials, and says so', () => {
+	it('lets nothing be bought without an answer of the server, and says why, over what this device remembers', () => {
 		const cases = [
-			[{ kind: 'offline' }, 'Habitica cannot be reached, so nothing can be bought now. Select Sync to try again.', 'warning'],
-			[{ kind: 'not-configured' }, 'Connect your Habitica account to shop: enter your user ID and API token in the Dromos settings.', 'warning'],
-			[{ kind: 'unauthorized' }, 'Habitica rejected the credentials: check them in the Dromos settings.', 'error'],
-			[{ kind: 'rate-limited', retryAfterSeconds: 30 }, 'Too many requests to Habitica: wait 30 seconds, then select Sync.', 'warning'],
-			[{ kind: 'error' }, 'Could not read the shop from Habitica. Try Sync again in a few minutes.', 'error'],
+			[{ kind: 'reading' }, 'Reading your gold and rewards…', 'quiet'],
+			[{ kind: 'offline' }, 'Your server cannot be reached, so nothing can be bought now. Select Sync to try again.', 'warning'],
+			[{ kind: 'not-configured' }, 'Connect your server to shop: write its address, your user ID and your key in the Dromos settings.', 'warning'],
+			[{ kind: 'unauthorized' }, 'The server did not let Dromos in: check the address, the user ID and the key in the Dromos settings.', 'error'],
+			[{ kind: 'rate-limited', retryAfterSeconds: 30 }, 'Too many requests to the server: wait 30 seconds, then select Sync.', 'warning'],
+			[{ kind: 'error' }, 'Could not read the shop from the server. Try Sync again in a few minutes.', 'error'],
 		] as const;
 		for (const [status, text, tone] of cases) {
-			const view = shopView(failed(status), null, en);
-			expect(view.note).toEqual({ text, tone });
-			expect(view.gold).toBeNull();
-			expect(view.rewards).toBeNull();
+			expect(shopView(unknown(status), null, en)).toMatchObject({ note: { text, tone }, gold: null, rewards: null });
+
+			const view = shopView({ ...ready(124), status }, null, en);
+			expect(view).toMatchObject({ note: { text, tone }, gold: { amount: '124' } });
+			expect(view.rewards?.rows.map(({ name, buy }) => [name, buy])).toEqual([
+				['Coffee out', null],
+				['A new book', null],
+			]);
 		}
 	});
 });
@@ -106,34 +112,24 @@ describe('purchaseConfirmView (M10 S1)', () => {
 describe('purchaseMessage (M10 S1)', () => {
 	const message = (outcome: PurchaseOutcome) => purchaseMessage(outcome, en);
 
-	it('says what was bought and the gold Habitica returned', () => {
-		expect(message({ kind: 'bought', item: COFFEE, gold: 104.62, recorded: true, entry: ROW })).toBe('Bought Coffee out. You have 104 gold left.');
-		expect(message({ kind: 'bought', item: COFFEE, gold: null, recorded: true, entry: ROW })).toBe('Bought Coffee out.');
-	});
-
-	it('says when the purse could not keep the purchase (M10 S3)', () => {
-		expect(message({ kind: 'bought', item: COFFEE, gold: 104.62, recorded: false, entry: ROW })).toBe('Bought Coffee out. You have 104 gold left. Purse.md could not be written.');
+	it('says what was bought and the gold left', () => {
+		expect(message({ kind: 'bought', item: COFFEE, gold: 104, entry: ROW })).toBe('Bought Coffee out. You have 104 gold left.');
 	});
 
 	it('says why nothing was bought', () => {
 		expect(message({ kind: 'too-dear', item: BOOK, gold: 60 })).toBe('A new book costs 175 gold and you have 60 gold. Nothing was bought.');
-		expect(message({ kind: 'not-configured' })).toBe('Connect your Habitica account to shop.');
-		expect(message({ kind: 'failed', item: COFFEE, status: { kind: 'unauthorized' } })).toBe('Habitica refused the purchase: check the credentials in the Dromos settings. Nothing was bought.');
-		expect(message({ kind: 'failed', item: COFFEE, status: { kind: 'rate-limited', retryAfterSeconds: 1 } })).toBe('Too many requests to Habitica: wait 1 second and try again. Nothing was bought.');
-		expect(message({ kind: 'failed', item: COFFEE, status: { kind: 'error' } })).toBe('Habitica could not complete the purchase. Nothing was bought.');
+		expect(message({ kind: 'gone', item: COFFEE })).toBe('Coffee out is not there any more. Nothing was bought.');
+		expect(message({ kind: 'failed', item: COFFEE, status: { kind: 'unauthorized' } })).toBe('The server refused the purchase: check the key in the Dromos settings. Nothing was bought.');
+		expect(message({ kind: 'failed', item: COFFEE, status: { kind: 'rate-limited', retryAfterSeconds: 1 } })).toBe('Too many requests to the server: wait 1 second and try again. Nothing was bought.');
 	});
 
-	it('does not claim nothing was bought when Habitica did not answer', () => {
-		expect(message({ kind: 'failed', item: COFFEE, status: { kind: 'offline' } })).toBe('No answer from Habitica. Check your gold there before buying again.');
+	it('does not claim nothing was bought when the server did not say it', () => {
+		expect(message({ kind: 'failed', item: COFFEE, status: { kind: 'error' } })).toBe('The server could not complete the purchase. Look at your last purchases before buying again.');
+		expect(message({ kind: 'failed', item: COFFEE, status: { kind: 'offline' } })).toBe('Your server did not answer. Look at your last purchases before buying again.');
 	});
 
 	it('says nothing for a click that came while another purchase ran', () => {
 		expect(message({ kind: 'busy' })).toBeNull();
-	});
-
-	it('says the purse could not be read, and that nothing was bought (L8)', () => {
-		expect(message({ kind: 'purse-unreadable', item: { name: 'A book of the week', price: 40 } })).toBe('Purse.md could not be read, so nothing was bought.');
-		expect(purchaseMessage({ kind: 'purse-unreadable', item: { name: 'Un libro', price: 40 } }, es)).toBe('No se pudo leer Purse.md, así que no se compró nada.');
 	});
 
 	it('says an offer was already bought (M10 S2)', () => {
@@ -158,22 +154,18 @@ describe('shopView: the last purchases (M10 S3, S4)', () => {
 				{ key: '1', date: '9 Nov', what: 'A book of the week', gold: '−75', goldLabel: '75 gold spent' },
 			],
 			empty: null,
-			unreadable: null,
 		});
 	});
 
 	it('shows them offline too, and says when there are none', () => {
-		expect(shopView({ ...failed({ kind: 'offline' }), purchases }, null, en).purchases?.rows).toHaveLength(2);
+		expect(shopView({ ...unknown({ kind: 'offline' }), purchases }, null, en).purchases?.rows).toHaveLength(2);
 		expect(shopView(ready(10), null, en).purchases).toMatchObject({ rows: [], empty: 'Nothing bought yet.' });
 		expect(shopView(ready(10), null, es).purchases).toMatchObject({ title: 'Últimas compras', empty: 'Aún no has comprado nada.' });
 	});
 
-	it('says how many rows of Purse.md it could not read', () => {
-		const one = shopView({ ...ready(10), purseUnreadable: [{ path: 'Dromos/Purse.md', line: 9, text: '| x |' }] }, null, en);
-		expect(one.purchases?.unreadable).toBe('1 row of Dromos/Purse.md could not be read (line 9).');
-
-		const two = shopView({ ...ready(10), purseUnreadable: [{ path: 'Dromos/Purse.md', line: 9, text: '| x |' }, { path: 'Dromos/Purse.md', line: 12, text: '| y |' }] }, null, es);
-		expect(two.purchases?.unreadable).toBe('No se pudieron leer 2 filas de Dromos/Purse.md (líneas 9, 12).');
+	it('does not say there are none on a device that has never known them', () => {
+		expect(shopView(unknown({ kind: 'offline' }), null, en).purchases).toMatchObject({ rows: [], empty: 'Your purchases will show here once your server answers.' });
+		expect(shopView(unknown({ kind: 'offline' }), null, es).purchases).toMatchObject({ empty: 'Tus compras aparecerán aquí cuando tu servidor responda.' });
 	});
 
 	it('has nothing to show while the shop is read', () => {
@@ -211,9 +203,62 @@ describe("shopView: Esdras's offers (M10 S2)", () => {
 	});
 
 	it('shows the offers offline without a button to buy them', () => {
-		const view = shopView({ ...failed({ kind: 'offline' }), offers: [BOOK_WEEK] }, null, en);
+		const view = shopView({ ...unknown({ kind: 'offline' }), offers: [BOOK_WEEK] }, null, en);
 
 		expect(view.offers?.rows.map((row) => row.name)).toEqual(['A book of the week']);
 		expect(view.offers?.rows[0]?.buy).toBeNull();
+	});
+});
+
+describe('shopView: the movements of gold (M14 H3 S18)', () => {
+	type Movement = NonNullable<ShopSnapshot['movements']>[number];
+	const moved = (kind: Movement['kind'], what: string, gold: number, level: number | null = null): Movement => ({ date: '2026-11-11', kind, what, gold, level });
+	const rows = (movement: Movement, t = en) => shopView({ ...ready(124), movements: [movement] }, null, t).movements?.rows.map(({ what, gold, goldLabel }) => [what, gold, goldLabel])[0];
+
+	it('lists each movement with its day, what it was and its gold with the sign', () => {
+		const movements = [moved('task', 'Call the bank', 2), { ...moved('purchase', 'A film', -4), date: '2026-11-09' }];
+
+		expect(shopView({ ...ready(124), movements }, null, en).movements).toEqual({
+			title: 'Gold movements',
+			rows: [
+				{ key: '0', date: '11 Nov', what: 'Call the bank', gold: '+2', goldLabel: '2 gold earned' },
+				{ key: '1', date: '9 Nov', what: 'A film', gold: '−4', goldLabel: '4 gold spent' },
+			],
+			empty: null,
+		});
+	});
+
+	it('says where the gold of each kind came from, or why it left', () => {
+		expect(rows(moved('habit', 'Screen time', 1))).toEqual(['Screen time', '+1', '1 gold earned']);
+		expect(rows(moved('habit', 'Screen time', -5))).toEqual(['Screen time', '−5', '5 gold lost']);
+		expect(rows(moved('streak', 'Read', 5))).toEqual(['Streak: Read', '+5', '5 gold earned']);
+		expect(rows(moved('bonus', 'Level 3', 30, 3))).toEqual(['Level 3 bonus', '+30', '30 gold earned']);
+		expect(rows(moved('opening', 'Habitica', -82))).toEqual(['Adjustment from Habitica', '−82', '82 gold lost']);
+	});
+
+	it('tells what was taken back from what was done', () => {
+		expect(rows(moved('task', 'Call the bank', -1))).toEqual(['Undone: Call the bank', '−1', '1 gold lost']);
+		expect(rows(moved('streak', 'Read', -5))).toEqual(['Streak undone: Read', '−5', '5 gold lost']);
+	});
+
+	it('says it in Spanish too', () => {
+		expect(rows(moved('bonus', 'Level 3', 30, 3), es)).toEqual(['Bono del nivel 3', '+30', '30 monedas de oro ganadas']);
+		expect(rows(moved('streak', 'Leer', 5), es)?.[0]).toBe('Racha: Leer');
+		expect(rows(moved('streak', 'Leer', -5), es)?.[0]).toBe('Racha deshecha: Leer');
+		expect(rows(moved('task', 'Llamar al banco', -1), es)).toEqual(['Deshecho: Llamar al banco', '−1', '1 moneda de oro perdida']);
+		expect(rows(moved('opening', 'Habitica', 90), es)?.[0]).toBe('Ajuste desde Habitica');
+	});
+
+	it('names a bonus as the server does when it says no level', () => {
+		expect(rows(moved('bonus', 'A gift', 5))?.[0]).toBe('A gift');
+	});
+
+	it('shows them offline too, and says when there are none or it has never known them', () => {
+		expect(shopView({ ...unknown({ kind: 'offline' }), movements: [moved('task', 'Run', 2)] }, null, en).movements?.rows).toHaveLength(1);
+		expect(shopView(ready(10), null, en).movements).toMatchObject({ rows: [], empty: 'No gold has moved yet.' });
+		expect(shopView(ready(10), null, es).movements).toMatchObject({ title: 'Movimientos de oro', empty: 'Aún no se ha movido oro.' });
+		expect(shopView(unknown({ kind: 'offline' }), null, en).movements).toMatchObject({ rows: [], empty: 'The movements of your gold will show here once your server answers.' });
+		expect(shopView(unknown({ kind: 'offline' }), null, es).movements).toMatchObject({ empty: 'Los movimientos de tu oro aparecerán aquí cuando tu servidor responda.' });
+		expect(shopView(null, null, en).movements).toBeNull();
 	});
 });

@@ -37,11 +37,6 @@ export function ledgerFolderPath(folder: string): string {
 	return `${normalizeVaultFolder(folder)}/Ledger`;
 }
 
-/** Vault path of the ledger note of a `YYYY-MM` month, for example `Dromos/Ledger/2026-11.md`. */
-export function ledgerNotePath(folder: string, month: string): string {
-	return `${ledgerFolderPath(folder)}/${month}.md`;
-}
-
 /** Vault path of the purse under the given folder setting, for example `Dromos/Purse.md` (M10 S3). */
 export function purseNotePath(folder: string): string {
 	return `${normalizeVaultFolder(folder)}/Purse.md`;

@@ -1,5 +1,5 @@
 import type { CampaignRepository } from '../ports';
-import type { LinkOutcome } from './sendAndLink';
+import type { LinkOutcome } from './SendTask';
 import { resendHabit, sendHabit, type SendHabitDeps } from './sendHabit';
 
 export interface LinkHabitToCampaignDeps extends SendHabitDeps {
@@ -7,10 +7,10 @@ export interface LinkHabitToCampaignDeps extends SendHabitDeps {
 }
 
 /**
- * "Enviar a Habitica" for a habit (S8): creates the daily a campaign asks to build, tagged
+ * "Enviar" for a habit (S8): creates the daily a campaign asks to build, tagged
  * with the skills of the habit (or the campaign's), and writes its id back into the note.
  * Idempotent: a habit that already has an id is never created again, but by `resend`, and only
- * once Habitica confirmed it deleted (ADR-021). Never rejects.
+ * once the server said it was deleted (ADR-021). Never rejects.
  */
 export class LinkHabitToCampaign {
 	private readonly inFlight = new Map<string, Promise<LinkOutcome>>();
@@ -23,7 +23,7 @@ export class LinkHabitToCampaign {
 	}
 
 	/**
-	 * "Enviar de nuevo" (ADR-021): creates again the daily Habitica confirmed deleted and replaces its
+	 * "Enviar de nuevo" (ADR-021): creates again the daily the server said is deleted and replaces its
 	 * id in the note, only while the note still holds that id. A second call joins the one running.
 	 */
 	resend(campaignPath: string, habitTitle: string): Promise<LinkOutcome> {

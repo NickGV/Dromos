@@ -16,13 +16,13 @@ const markup = (props: Partial<Parameters<typeof CampaignTaskRow>[0]> = {}): str
 const buttons = (html: string): string[] => [...html.matchAll(/<button type="button" class="(dromos-send-button|dromos-link-button)"[^>]*>(.*?)<\/button>/g)].map((match) => `${match[1]}: ${match[2]?.replace(/<[^>]+>/g, '')}`);
 
 describe('CampaignTaskRow: "Link existing" (link-existing-todo S3)', () => {
-	it('shows "Link existing" right after "Send to Habitica" when the row can link', () => {
-		expect(buttons(markup())).toEqual(['dromos-send-button: Send to Habitica', 'dromos-link-button: Link existing']);
+	it('shows "Link existing" right after "Send to your quests" when the row can link', () => {
+		expect(buttons(markup())).toEqual(['dromos-send-button: Send to your quests', 'dromos-link-button: Link existing']);
 	});
 
-	it('shows only "Send to Habitica" when the row cannot link', () => {
-		expect(buttons(markup({ row: row({ canLink: false }) }))).toEqual(['dromos-send-button: Send to Habitica']);
-		expect(buttons(markup({ row: row({ canLink: undefined }) }))).toEqual(['dromos-send-button: Send to Habitica']);
+	it('shows only "Send to your quests" when the row cannot link', () => {
+		expect(buttons(markup({ row: row({ canLink: false }) }))).toEqual(['dromos-send-button: Send to your quests']);
+		expect(buttons(markup({ row: row({ canLink: undefined }) }))).toEqual(['dromos-send-button: Send to your quests']);
 	});
 
 	it('is busy while linking, and both buttons ignore clicks while either runs', () => {
