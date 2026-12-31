@@ -2,7 +2,7 @@
 
 All notable changes to Dromos are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-31
 
 Dromos leaves Habitica. The tasks, the progress and the gold live on [a server of your own](docs/server.md), and quests are played from the tab.
 
