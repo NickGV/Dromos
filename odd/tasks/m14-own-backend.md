@@ -77,7 +77,7 @@ Operation and safety:
 | H3 | S15, S19, S20 | Plugin on the API: adapters, task actions, offline, vault copy | own ODD document here: `odd/tasks/m14-h3-plugin.md` | done on the local `develop`, not published: the plugin plays on the server, also without a connection, can copy the game into the vault, and adds and deletes rewards in the Shop; 2.0.0 is prepared and not tagged. What only a real device can show is left for H6 |
 | H4 | S13, S21 | Kairos on the API (parallel to H3) | own ODD document there: `odd/tasks/m14-h4-server.md`, on its local `develop` | done and verified on the local `develop` of Kairos, not installed. The phone needs its signing key first (H6) |
 | H5 | S18 | Esdras: MCP endpoint and the `study-research` skill (parallel to H3) | own ODD document: `odd/tasks/h5-mcp.md` in `dromos-api` | endpoint done and verified on the local `main` of `dromos-api`; the skill and the configuration of the vault are written by Esdras when Nick asks there, at the cutover |
-| H6 | S25 | Rehearsal with imported data, then the cutover | own ODD document here: `odd/tasks/m14-h6-cutover.md` | pending: every step needs Nick |
+| H6 | S25 | Rehearsal with imported data, then the cutover | own ODD document here: `odd/tasks/m14-h6-cutover.md` | done (cutover document, L23); backups watched until 2027-01-14 |
 | H7 | S20, S21 | Cleanup: Habitica out of code and docs; then Cheshbon and reminders | here and in each repository | pending |
 
 Forecast: H0 is documents and one CI check, well under 400 authored lines in this repository. H3 is far over it and will be sliced in its own document.

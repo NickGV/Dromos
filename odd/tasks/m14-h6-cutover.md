@@ -24,7 +24,7 @@ Quoted text is Nick's or an accepted decision of the master document. What says 
 | T6.2 | with Nick's go-ahead, step by step | `dromos-api` ready for production (T1.6 of `h1-server-base.md`): push `main`; the two secrets of the backup, created by Nick; one green run; a separate database for previews; a limit by address at the edge; the production deploy | done (L2 to L5, L13); the daily backup ran on its own (L20) |
 | T6.3 | Nick, on the Omarchy machine | The signing key of Kairos: `HANDOFF.md` of Kairos, "Firma del APK". Without it the phone cannot be updated over the app of today. Not needed if Kairos is reinstalled with its data (L16) | replaced by L16; the key stays as the other way |
 | T6.4 | with Nick | The rehearsal, below | done (L8 to L15) |
-| T6.5 | with Nick | The cutover, below | set for the night of 2026-12-30, from another computer (L22). It does not wait for Dromos 1.0.0 (L21) |
+| T6.5 | with Nick | The cutover, below | done 2026-12-31 to 2027-01-02 (L23); the 14 days of backups run until 2027-01-14 |
 
 ## The rehearsal
 
@@ -224,3 +224,10 @@ The phone first, then the tablet, each with Nick's yes.
   - "To go on from another computer" is now "The day, from another computer", with the commands. Each step that writes, publishes or installs still asks for Nick's yes at that moment.
   - Tried here as if it were that computer, from new clones of GitHub: the server installs and its commands reach production from an empty folder (only read), and Kairos builds as 2.0.0 (versionCode 9). Production and Habitica answered at 13:35.
   - Not tried: that computer itself, its key and its Vercel session.
+- **L23 (2026-12-31 to 2027-01-02), the cutover.** Run from the Omarchy machine.
+  - 12-31, A to E3. The dry run had no warning or problem; `--write` was run by Nick: 206 to-dos (36 forgotten by Habitica), 4 dailies, 0 habits, 4 rewards (46 of Kairos left out), 18 tags, 14 skills, 222 ledger rows, 1865 XP, level 5, 220 gold in 5 entries. A manual backup was green. Nick made the seven keys. Dromos 2.0.0 was published (`f814490`, tag `2.0.0`, release run 52983419586).
+  - A4 looks at the wrong file on this machine: Gradle signs with `~/.config/.android/debug.keystore`, which matches the phone and the tablet (`07:45:27:DA...`), not with `~/.android/debug.keystore`. So Camino B: `install -r`, nothing uninstalled.
+  - 01-01, F, phone. Data, installed APK and `.kbk` copied and checked (19 tables, 2412 rows, integrity ok). Kairos 2.0.0 installed over 1.6.0, account verified, protection in the foreground, one real purchase seen in the Gold tab.
+  - 01-01, F, tablet. Data and APK copied and checked (111 rows); no `.kbk`, Nick's choice. Kairos 2.0.0 installed over 1.6.0, protection in the foreground.
+  - 01-02, Nick: the accounts of the tablet, the phone and the desktops are set, the copy in the vault is on, the quest with Undo was tried, and Esdras is connected. Not seen from here. Not confirmed: on the tablet, auto-start allowed and no score rule or Obsidian folder.
+  - Scheduled backups green up to 01-02. To be looked at until 2027-01-14; then H7.
